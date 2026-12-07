@@ -188,3 +188,9 @@ The embedded tab connects to an existing FinOps pipeline. The default Compass de
 ### FinOps charge storage
 
 Existing deployments read `FinOpsDashboardFiles`. For a new dedicated table, set `create_finops_table=true` and `finops_table_name=FinOpsCharges`. The destination defaults to the Compass compartment. Set the same table and compartment on the external ingestion and refresh Functions. Set `finops_charge_storage=nosql` on Compass and `FINOPS_CHARGE_STORAGE=nosql` on those Functions to skip weekly bucket copies. The default `rolling` preserves existing deployments. Verify migrated rows before switching readers.
+
+## Apply a GitHub update to an existing stack
+
+Open the existing stack in Resource Manager and run **Plan** against the tracked GitHub branch. Check the commit and resource changes, then choose **Apply** with that plan. Reuse the existing compartment, prefix and state. Each changed application archive gets a new checksum-based object name so Terraform updates the Functions. Review any proposed resource replacements before applying.
+
+Enable **Start scheduled scans and Audit ingestion** to create the recurring scan. The default is 8 PM America/Chicago each day. The orchestrator dispatches every eligible compartment and resource type in the configured rule scope using direct collectors. Existing schedules retain operator timing changes made through Resource Scheduler.
