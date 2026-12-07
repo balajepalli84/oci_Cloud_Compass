@@ -120,7 +120,7 @@ resource "oci_functions_function" "viewer" {
       archive_source_type = "OBJECT_STORAGE_ARCHIVE"
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
-      object              = coalesce(var.viewer_code_object, var.code_object)
+      object              = coalesce(var.viewer_code_object, local.application_code_object)
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode
@@ -164,7 +164,7 @@ resource "oci_functions_function" "admin" {
       archive_source_type = "OBJECT_STORAGE_ARCHIVE"
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
-      object              = coalesce(var.admin_code_object, var.code_object)
+      object              = coalesce(var.admin_code_object, local.application_code_object)
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode

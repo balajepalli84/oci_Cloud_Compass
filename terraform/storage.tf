@@ -115,7 +115,7 @@ resource "oci_objectstorage_bucket" "code" {
   defined_tags   = local.use_nosql && length(var.defined_tags) == 0 ? null : var.defined_tags
 
   dynamic "retention_rules" {
-    for_each = local.use_nosql ? [var.nosql_code_retention_days] : []
+    for_each = local.use_nosql && var.code_object != "" ? [var.nosql_code_retention_days] : []
     content {
       display_name = "worm-function-code"
       duration {

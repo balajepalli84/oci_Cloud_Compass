@@ -3,10 +3,11 @@ data "oci_objectstorage_namespace" "ns" {
 }
 
 locals {
-  prefix            = var.name_prefix
-  namespace         = data.oci_objectstorage_namespace.ns.namespace
-  functions_enabled = var.code_object != ""
-  home_region       = var.home_region != "" ? var.home_region : var.region
+  prefix                  = var.name_prefix
+  namespace               = data.oci_objectstorage_namespace.ns.namespace
+  functions_enabled       = var.deploy_application
+  application_code_object = var.code_object != "" ? var.code_object : try(oci_objectstorage_object.bundled_release[0].object, "")
+  home_region             = var.home_region != "" ? var.home_region : var.region
 
   # Near-real-time capture needs the event function, which must run in the home region: Audit is
   # regional and IAM events (users, groups) are only logged there.

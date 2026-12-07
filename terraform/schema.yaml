@@ -18,7 +18,7 @@ variableGroups:
       - ${admin_client_secret_version}
   - title: Application release
     variables:
-      - ${code_object}
+      - ${deploy_application}
   - title: Scans and Audit
     variables:
       - ${activate_ingestion}
@@ -79,10 +79,14 @@ variables:
     visible:
       not:
         - ${admin_create_app}
+  deploy_application:
+    type: boolean
+    title: Deploy the bundled application
+    description: Uploads the application from the GitHub checkout and deploys it automatically.
+    default: true
   code_object:
     type: string
-    title: Application ZIP object name
-    description: Leave blank on the first apply. After uploading compass-release.zip to the stack's code bucket, enter its object name here.
+    visible: false
   v3_cursor_key:
     type: password
     visible: false

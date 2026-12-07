@@ -19,7 +19,7 @@ resource "oci_functions_function" "bootstrap" {
       archive_source_type = "OBJECT_STORAGE_ARCHIVE"
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
-      object              = var.code_object
+      object              = local.application_code_object
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode
