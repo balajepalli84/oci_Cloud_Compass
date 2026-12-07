@@ -1,0 +1,107 @@
+title: OCI Cloud Compass
+description: Deploy the prebuilt security and FinOps portal in a new tenancy.
+schemaVersion: "1.1.0"
+locale: en
+variableGroups:
+  - title: Deployment
+    variables:
+      - ${compartment_ocid}
+      - ${region}
+      - ${home_region}
+      - ${name_prefix}
+  - title: Sign-in
+    variables:
+      - ${admin_domain_url}
+      - ${admin_create_app}
+      - ${admin_client_id}
+      - ${admin_client_secret_id}
+      - ${admin_client_secret_version}
+  - title: Application release
+    variables:
+      - ${code_object}
+  - title: Scans and Audit
+    variables:
+      - ${activate_ingestion}
+      - ${enable_realtime_events}
+      - ${schedule_cron}
+      - ${schedule_time_zone}
+variables:
+  tenancy_ocid:
+    type: string
+    visible: false
+  compartment_ocid:
+    type: oci:identity:compartment:id
+    title: Compass compartment
+    required: true
+  region:
+    type: oci:identity:region:name
+    title: Deployment region
+    description: Region that will run Compass. Create the Resource Manager stack in this region.
+    required: true
+  home_region:
+    type: oci:identity:region:name
+    title: Tenancy home region
+    description: Set this to the actual home region when it differs from the deployment region. IAM writes run here.
+  name_prefix:
+    type: string
+    title: Resource name prefix
+    description: Keep this value the same for later applies.
+    default: compass
+    required: true
+  admin_domain_url:
+    type: string
+    title: Identity Domain URL
+    description: Enter the HTTPS URL of the Identity Domain users will sign in through.
+    required: true
+  admin_create_app:
+    type: boolean
+    title: Create the sign-in application
+    default: true
+  admin_client_id:
+    type: string
+    title: Existing OAuth client ID
+    visible:
+      not:
+        - ${admin_create_app}
+    required: true
+  admin_client_secret_id:
+    type: string
+    title: Vault secret OCID
+    visible:
+      not:
+        - ${admin_create_app}
+    required: true
+  admin_client_secret_version:
+    type: integer
+    title: Vault secret version
+    minimum: 1
+    default: 1
+    visible:
+      not:
+        - ${admin_create_app}
+  code_object:
+    type: string
+    title: Application ZIP object name
+    description: Leave blank on the first apply. After uploading compass-release.zip to the stack's code bucket, enter its object name here.
+  v3_cursor_key:
+    type: password
+    visible: false
+  activate_ingestion:
+    type: boolean
+    title: Start scheduled scans and Audit ingestion
+    description: Enable after the application apply and sign-in check succeed.
+    default: false
+  enable_realtime_events:
+    type: boolean
+    title: Include Audit ingestion
+    description: The built-in connector is created only when deploying in the tenancy home region.
+    default: true
+  schedule_cron:
+    type: string
+    title: Initial scan recurrence
+    description: A five-field UNIX cron expression. Edit the existing schedule in OCI Resource Scheduler after deployment.
+    default: "0 20 * * *"
+  schedule_time_zone:
+    type: string
+    title: Initial scan time zone
+    default: America/Chicago

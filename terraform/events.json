@@ -1,0 +1,886 @@
+{
+  "triggers": [
+    {
+      "operation": "activatemfatotpdevice",
+      "label": "MFA device activated",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "ActivateMfaTotpDevice",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "cancelkeyversiondeletion",
+      "label": "cancelkeyversiondeletion",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "CancelKeyVersionDeletion",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createapikey",
+      "label": "API key added",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "CreateApiKey",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createapp",
+      "label": "CreateApp",
+      "resource_types": [],
+      "audit_event_name": "CreateApp",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createappclientsecretregenerator",
+      "label": "CreateAppClientSecretRegenerator",
+      "resource_types": [],
+      "audit_event_name": "CreateAppClientSecretRegenerator",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createautonomousdatabase",
+      "label": "Autonomous Database created",
+      "resource_types": [
+        "autonomous_database"
+      ],
+      "audit_event_name": "CreateAutonomousDatabase",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createcustomersecretkey",
+      "label": "Customer secret key created",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "CreateCustomerSecretKey",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createkeyversion",
+      "label": "createkeyversion",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "CreateKeyVersion",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createlimitsincreaserequest",
+      "label": "CreateLimitsIncreaseRequest",
+      "resource_types": [],
+      "audit_event_name": "CreateLimitsIncreaseRequest",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createmfatotpdevice",
+      "label": "MFA device registration started",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "CreateMfaTotpDevice",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createoauthclientcredential",
+      "label": "createoauthclientcredential",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "CreateOAuthClientCredential",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createorresetuipassword",
+      "label": "Console password created or reset",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "CreateOrResetUIPassword",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createquota",
+      "label": "CreateQuota",
+      "resource_types": [],
+      "audit_event_name": "CreateQuota",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createregionsubscription",
+      "label": "Region subscription requested",
+      "resource_types": [],
+      "audit_event_name": "CreateRegionSubscription",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "createswiftpassword",
+      "label": "Swift password created",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "CreateSwiftPassword",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "deleteapp",
+      "label": "DeleteApp",
+      "resource_types": [],
+      "audit_event_name": "DeleteApp",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "deleteautonomousdatabase",
+      "label": "Autonomous Database deleted",
+      "resource_types": [
+        "autonomous_database"
+      ],
+      "audit_event_name": "DeleteAutonomousDatabase",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "deletecustomersecretkey",
+      "label": "Customer secret key deleted",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "DeleteCustomerSecretKey",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "deletemfatotpdevice",
+      "label": "MFA device removed",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "DeleteMfaTotpDevice",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "deleteoauthclientcredential",
+      "label": "deleteoauthclientcredential",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "DeleteOAuthClientCredential",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "deletequota",
+      "label": "DeleteQuota",
+      "resource_types": [],
+      "audit_event_name": "DeleteQuota",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "deleteswiftpassword",
+      "label": "deleteswiftpassword",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "DeleteSwiftPassword",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "generatetotpseed",
+      "label": "MFA seed generated",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "GenerateTotpSeed",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "getappclientsecretregenerator",
+      "label": "GetAppClientSecretRegenerator",
+      "resource_types": [],
+      "audit_event_name": "GetAppClientSecretRegenerator",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "importkey",
+      "label": "importkey",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "ImportKey",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "importkeyversion",
+      "label": "importkeyversion",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "ImportKeyVersion",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "patchapp",
+      "label": "PatchApp",
+      "resource_types": [],
+      "audit_event_name": "PatchApp",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "putapp",
+      "label": "PutApp",
+      "resource_types": [],
+      "audit_event_name": "PutApp",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "regenerateappclientsecret",
+      "label": "RegenerateAppClientSecret",
+      "resource_types": [],
+      "audit_event_name": "RegenerateAppClientSecret",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "resetappclientsecret",
+      "label": "ResetAppClientSecret",
+      "resource_types": [],
+      "audit_event_name": "ResetAppClientSecret",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "restorekeyfrombackup",
+      "label": "restorekeyfrombackup",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "RestoreKeyFromBackup",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "restorekeyfromobjectstore",
+      "label": "restorekeyfromobjectstore",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "RestoreKeyFromObjectStore",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "schedulekeyversiondeletion",
+      "label": "schedulekeyversiondeletion",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "ScheduleKeyVersionDeletion",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updateanalyticsinstance",
+      "label": "UpdateAnalyticsInstance",
+      "resource_types": [],
+      "audit_event_name": "UpdateAnalyticsInstance",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updateapp",
+      "label": "UpdateApp",
+      "resource_types": [],
+      "audit_event_name": "UpdateApp",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updateautonomousdatabase",
+      "label": "Autonomous Database updated",
+      "resource_types": [
+        "autonomous_database"
+      ],
+      "audit_event_name": "UpdateAutonomousDatabase",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatebootvolume",
+      "label": "UpdateBootVolume",
+      "resource_types": [],
+      "audit_event_name": "UpdateBootVolume",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatecluster",
+      "label": "UpdateCluster",
+      "resource_types": [],
+      "audit_event_name": "UpdateCluster",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatecompartment",
+      "label": "UpdateCompartment",
+      "resource_types": [],
+      "audit_event_name": "UpdateCompartment",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updateconfiguration",
+      "label": "Cloud Guard configuration updated",
+      "resource_types": [
+        "cloud_guard"
+      ],
+      "audit_event_name": "UpdateConfiguration",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatecustomersecretkey",
+      "label": "updatecustomersecretkey",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "UpdateCustomerSecretKey",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatedbsystem",
+      "label": "UpdateDbSystem",
+      "resource_types": [],
+      "audit_event_name": "UpdateDbSystem",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatedomain",
+      "label": "UpdateDomain",
+      "resource_types": [],
+      "audit_event_name": "UpdateDomain",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatefilesystem",
+      "label": "UpdateFileSystem",
+      "resource_types": [],
+      "audit_event_name": "UpdateFileSystem",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updategateway",
+      "label": "UpdateGateway",
+      "resource_types": [],
+      "audit_event_name": "UpdateGateway",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updateinstance",
+      "label": "UpdateInstance",
+      "resource_types": [],
+      "audit_event_name": "UpdateInstance",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updateintegrationinstance",
+      "label": "UpdateIntegrationInstance",
+      "resource_types": [],
+      "audit_event_name": "UpdateIntegrationInstance",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updateloadbalancer",
+      "label": "UpdateLoadBalancer",
+      "resource_types": [],
+      "audit_event_name": "UpdateLoadBalancer",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatequota",
+      "label": "UpdateQuota",
+      "resource_types": [],
+      "audit_event_name": "UpdateQuota",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatesecret",
+      "label": "UpdateSecret",
+      "resource_types": [],
+      "audit_event_name": "UpdateSecret",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatesubnet",
+      "label": "UpdateSubnet",
+      "resource_types": [],
+      "audit_event_name": "UpdateSubnet",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updateswiftpassword",
+      "label": "updateswiftpassword",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "UpdateSwiftPassword",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatevault",
+      "label": "UpdateVault",
+      "resource_types": [],
+      "audit_event_name": "UpdateVault",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatevcn",
+      "label": "UpdateVcn",
+      "resource_types": [],
+      "audit_event_name": "UpdateVcn",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "updatevolume",
+      "label": "UpdateVolume",
+      "resource_types": [],
+      "audit_event_name": "UpdateVolume",
+      "via": "audit",
+      "event_type": null
+    },
+    {
+      "operation": "addnetworksecuritygroupsecurityrules",
+      "label": "NSG rules added",
+      "resource_types": [
+        "network_security_group"
+      ],
+      "audit_event_name": "AddNetworkSecurityGroupSecurityRules",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.addnetworksecuritygroupsecurityrules"
+    },
+    {
+      "operation": "addusertogroup",
+      "label": "User added to group",
+      "resource_types": [
+        "iam_group",
+        "iam_user"
+      ],
+      "audit_event_name": "AddUserToGroup",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.addusertogroup"
+    },
+    {
+      "operation": "cancelkeydeletion",
+      "label": "Key deletion cancelled",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "CancelKeyDeletion",
+      "via": "events",
+      "event_type": "com.oraclecloud.keymanagementservice.cancelkeydeletion"
+    },
+    {
+      "operation": "createauthtoken",
+      "label": "Auth token created",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "CreateAuthToken",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.createauthtoken"
+    },
+    {
+      "operation": "createbucket",
+      "label": "Bucket created",
+      "resource_types": [
+        "object_storage_bucket"
+      ],
+      "audit_event_name": "CreateBucket",
+      "via": "events",
+      "event_type": "com.oraclecloud.objectstorage.createbucket"
+    },
+    {
+      "operation": "creategroup",
+      "label": "Group created",
+      "resource_types": [
+        "iam_group"
+      ],
+      "audit_event_name": "CreateGroup",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.creategroup"
+    },
+    {
+      "operation": "createinternetgateway",
+      "label": "Internet gateway created",
+      "resource_types": [
+        "internet_gateway"
+      ],
+      "audit_event_name": "CreateInternetGateway",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.createinternetgateway"
+    },
+    {
+      "operation": "createkey",
+      "label": "Key created",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "CreateKey",
+      "via": "events",
+      "event_type": "com.oraclecloud.keymanagementservice.createkey"
+    },
+    {
+      "operation": "createnetworksecuritygroup",
+      "label": "Network security group created",
+      "resource_types": [
+        "network_security_group"
+      ],
+      "audit_event_name": "CreateNetworkSecurityGroup",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.createnetworksecuritygroup"
+    },
+    {
+      "operation": "createpolicy",
+      "label": "Policy created",
+      "resource_types": [
+        "iam_policy"
+      ],
+      "audit_event_name": "CreatePolicy",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.createpolicy"
+    },
+    {
+      "operation": "createsecuritylist",
+      "label": "Security list created",
+      "resource_types": [
+        "security_list"
+      ],
+      "audit_event_name": "CreateSecurityList",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.createsecuritylist"
+    },
+    {
+      "operation": "createuser",
+      "label": "User created",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "CreateUser",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.createuser"
+    },
+    {
+      "operation": "deleteapikey",
+      "label": "API key deleted",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "DeleteApiKey",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.deleteapikey"
+    },
+    {
+      "operation": "deleteauthtoken",
+      "label": "Auth token deleted",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "DeleteAuthToken",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.deleteauthtoken"
+    },
+    {
+      "operation": "deletebucket",
+      "label": "Bucket deleted",
+      "resource_types": [
+        "object_storage_bucket"
+      ],
+      "audit_event_name": "DeleteBucket",
+      "via": "events",
+      "event_type": "com.oraclecloud.objectstorage.deletebucket"
+    },
+    {
+      "operation": "deletegroup",
+      "label": "Group deleted",
+      "resource_types": [
+        "iam_group"
+      ],
+      "audit_event_name": "DeleteGroup",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.deletegroup"
+    },
+    {
+      "operation": "deleteinternetgateway",
+      "label": "Internet gateway deleted",
+      "resource_types": [
+        "internet_gateway"
+      ],
+      "audit_event_name": "DeleteInternetGateway",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.deleteinternetgateway"
+    },
+    {
+      "operation": "deletenetworksecuritygroup",
+      "label": "Network security group deleted",
+      "resource_types": [
+        "network_security_group"
+      ],
+      "audit_event_name": "DeleteNetworkSecurityGroup",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.deletenetworksecuritygroup"
+    },
+    {
+      "operation": "deletepolicy",
+      "label": "Policy deleted",
+      "resource_types": [
+        "iam_policy"
+      ],
+      "audit_event_name": "DeletePolicy",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.deletepolicy"
+    },
+    {
+      "operation": "deletesecuritylist",
+      "label": "Security list deleted",
+      "resource_types": [
+        "security_list"
+      ],
+      "audit_event_name": "DeleteSecurityList",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.deletesecuritylist"
+    },
+    {
+      "operation": "deleteuser",
+      "label": "User deleted",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "DeleteUser",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.deleteuser"
+    },
+    {
+      "operation": "disablekey",
+      "label": "Key disabled",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "DisableKey",
+      "via": "events",
+      "event_type": "com.oraclecloud.keymanagementservice.disablekey"
+    },
+    {
+      "operation": "enablekey",
+      "label": "Key enabled",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "EnableKey",
+      "via": "events",
+      "event_type": "com.oraclecloud.keymanagementservice.enablekey"
+    },
+    {
+      "operation": "removenetworksecuritygroupsecurityrules",
+      "label": "NSG rules removed",
+      "resource_types": [
+        "network_security_group"
+      ],
+      "audit_event_name": "RemoveNetworkSecurityGroupSecurityRules",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.removenetworksecuritygroupsecurityrules"
+    },
+    {
+      "operation": "removeuserfromgroup",
+      "label": "User removed from group",
+      "resource_types": [
+        "iam_group",
+        "iam_user"
+      ],
+      "audit_event_name": "RemoveUserFromGroup",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.removeuserfromgroup"
+    },
+    {
+      "operation": "schedulekeydeletion",
+      "label": "Key scheduled for deletion",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "ScheduleKeyDeletion",
+      "via": "events",
+      "event_type": "com.oraclecloud.keymanagementservice.schedulekeydeletion"
+    },
+    {
+      "operation": "updateauthtoken",
+      "label": "Auth token updated",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "UpdateAuthToken",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.updateauthtoken"
+    },
+    {
+      "operation": "updatebucket",
+      "label": "Bucket updated",
+      "resource_types": [
+        "object_storage_bucket"
+      ],
+      "audit_event_name": "UpdateBucket",
+      "via": "events",
+      "event_type": "com.oraclecloud.objectstorage.updatebucket"
+    },
+    {
+      "operation": "updategroup",
+      "label": "Group updated",
+      "resource_types": [
+        "iam_group"
+      ],
+      "audit_event_name": "UpdateGroup",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.updategroup"
+    },
+    {
+      "operation": "updateinternetgateway",
+      "label": "Internet gateway updated",
+      "resource_types": [
+        "internet_gateway"
+      ],
+      "audit_event_name": "UpdateInternetGateway",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.updateinternetgateway"
+    },
+    {
+      "operation": "updatekey",
+      "label": "Key updated",
+      "resource_types": [
+        "kms_key"
+      ],
+      "audit_event_name": "UpdateKey",
+      "via": "events",
+      "event_type": "com.oraclecloud.keymanagementservice.updatekey"
+    },
+    {
+      "operation": "updatenetworksecuritygroup",
+      "label": "Network security group updated",
+      "resource_types": [
+        "network_security_group"
+      ],
+      "audit_event_name": "UpdateNetworkSecurityGroup",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.updatenetworksecuritygroup"
+    },
+    {
+      "operation": "updatenetworksecuritygroupsecurityrules",
+      "label": "NSG rules updated",
+      "resource_types": [
+        "network_security_group"
+      ],
+      "audit_event_name": "UpdateNetworkSecurityGroupSecurityRules",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.updatenetworksecuritygroupsecurityrules"
+    },
+    {
+      "operation": "updatepolicy",
+      "label": "Policy updated",
+      "resource_types": [
+        "iam_policy"
+      ],
+      "audit_event_name": "UpdatePolicy",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.updatepolicy"
+    },
+    {
+      "operation": "updatesecuritylist",
+      "label": "Security list updated",
+      "resource_types": [
+        "security_list"
+      ],
+      "audit_event_name": "UpdateSecurityList",
+      "via": "events",
+      "event_type": "com.oraclecloud.virtualnetwork.updatesecuritylist"
+    },
+    {
+      "operation": "updateuser",
+      "label": "User updated",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "UpdateUser",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.updateuser"
+    },
+    {
+      "operation": "updateusercapabilities",
+      "label": "User permissions to use credentials changed",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "UpdateUserCapabilities",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.updateusercapabilities"
+    },
+    {
+      "operation": "updateuserstate",
+      "label": "User blocked or unblocked",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "UpdateUserState",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.updateuserstate"
+    },
+    {
+      "operation": "uploadapikey",
+      "label": "API key added",
+      "resource_types": [
+        "iam_user"
+      ],
+      "audit_event_name": "UploadApiKey",
+      "via": "events",
+      "event_type": "com.oraclecloud.identitycontrolplane.uploadapikey"
+    }
+  ]
+}
