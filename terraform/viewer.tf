@@ -145,6 +145,8 @@ resource "oci_functions_function" "admin" {
     FINOPS_NAMESPACE             = local.namespace
     FINOPS_WEB_BUCKET            = local.admin_domain_access ? var.finops_web_bucket : ""
     FINOPS_COMPARTMENT           = local.finops_data_compartment
+    FINOPS_TABLE_NAME            = var.finops_table_name
+    FINOPS_CHARGE_STORAGE        = var.finops_charge_storage
     FINOPS_CHILD_BUDGETS         = "1"
     USE_AUDIT                    = "false"
     AUDIT_ALERTS_ENABLED         = tostring(var.enable_admin_audit_alerts && local.audit_connector_enabled)

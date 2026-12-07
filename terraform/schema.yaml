@@ -9,19 +9,16 @@ variableGroups:
       - ${region}
       - ${home_region}
       - ${name_prefix}
-  - title: Sign-in
-    variables:
       - ${admin_domain_url}
+      - ${activate_ingestion}
+  - title: Advanced settings
+    visible: false
+    variables:
       - ${admin_create_app}
       - ${admin_client_id}
       - ${admin_client_secret_id}
       - ${admin_client_secret_version}
-  - title: Application release
-    variables:
       - ${deploy_application}
-  - title: Scans and Audit
-    variables:
-      - ${activate_ingestion}
       - ${enable_realtime_events}
       - ${schedule_cron}
       - ${schedule_time_zone}

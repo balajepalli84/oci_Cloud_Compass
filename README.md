@@ -16,7 +16,7 @@ Deploy the prebuilt Compass application through OCI Resource Manager. The stack 
 ## Create the stack and verify it
 
 1. In the target deployment region, open **Resource Manager → Stacks → Create stack**. Select **Source code control system → GitHub**, the GitHub provider, and `balajepalli84/oci_Cloud_Compass`. Set **Branch** to `main`, **Working directory** to `terraform`, and **Terraform version** to **1.5.x**. The Console stack name and stack compartment control where you manage the Resource Manager job. **Compass compartment** in the variables form controls where the application resources are provisioned. [Create a stack from Git](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-stack-git.htm)
-2. Fill in the [Console inputs](#console-inputs). Keep **Deploy the bundled application** on and **Start scheduled scans and Audit ingestion** off for the first Apply.
+2. Fill in the [Console inputs](#console-inputs). The bundled application deploys automatically. Leave **Start scheduled scans and Audit ingestion** off for the first Apply.
 3. Run **Plan**, review the resources, then **Apply** using the reviewed plan. Under **Show advanced options**, set **Maximum number of parallel operations** to **1** for the infrastructure and application deployment. If an Apply partially succeeds, re-plan the same stack so Terraform can reuse resources it already created. [Resource Manager Apply jobs](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-job-apply.htm)
 4. Open **Outputs** on the completed Apply job and follow `admin_url`. Check that sign-in works and that the starter rules appear. `code_bucket` identifies the private release bucket, and `nosql_deployment` describes the stack's scan and ingestion resources.
 5. Enable **Start scheduled scans and Audit ingestion** and apply again. Verify the first completed scan. For a home-region deployment with **Include Audit ingestion** enabled, also verify the connector reaches **ACTIVE** and a matching Audit event appears in Activity.
@@ -24,6 +24,8 @@ Deploy the prebuilt Compass application through OCI Resource Manager. The stack 
 The release uses a checksum-based object name. Terraform can replace the Git-managed object on upgrades. Deployers who intentionally reference a separately managed archive can use the advanced `code_object` input.
 
 ## Console inputs
+
+The form asks for compartment, deployment and home regions, resource prefix, identity domain URL, and whether to start ingestion. Application deployment, OAuth app creation, Audit and schedule settings below use their Terraform defaults and are hidden from the form.
 
 Defaults below are for this GitHub stack, including [its Terraform overrides](terraform/stack_override.tf).
 
@@ -182,3 +184,7 @@ The embedded tab connects to an existing FinOps pipeline. The default Compass de
 | `finops_data_compartment_id` | Compass compartment when blank | Compartment OCID of the existing `FinOpsDashboardFiles` NoSQL table, when it is hosted outside the Compass compartment. |
 | `consolidate_root_iam` | `false` | Merges the optional FinOps read grants into the root scanner policy. The default keeps the grants in a separate FinOps policy. |
 | `finops_dashboard_url` | Blank | Legacy HTTPS dashboard-link input. This module validates its format but does not wire it into the embedded FinOps tab. |
+
+### FinOps charge storage
+
+Existing deployments read `FinOpsDashboardFiles`. For a new dedicated table, set `create_finops_table=true` and `finops_table_name=FinOpsCharges`. The destination defaults to the Compass compartment. Set the same table and compartment on the external ingestion and refresh Functions. Set `finops_charge_storage=nosql` on Compass and `FINOPS_CHARGE_STORAGE=nosql` on those Functions to skip weekly bucket copies. The default `rolling` preserves existing deployments. Verify migrated rows before switching readers.
