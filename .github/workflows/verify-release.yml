@@ -26,6 +26,8 @@ jobs:
           python-version: '3.12'
       - name: Build application and UI against the pinned Linux runtime
         run: python scripts/build_release.py
+      - name: Test finding suppression on refresh
+        run: node --test tests/finding-suppression.test.mjs
       - name: Validate the Resource Manager stack
         working-directory: terraform
         run: |

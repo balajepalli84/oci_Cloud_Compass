@@ -280,7 +280,7 @@ function historyFinding(f, rules, manualStates) {
   if (!item) return row;
   const { owner, ticket, history, ...status } = item;
   row.manual_history = history ? [...history] : item.at ? [{ at: item.at, by: item.by, action: "suppressed", reason: item.reason }] : [];
-  if (row.status === "RESOLVED") return row;
+  if (row.status === "RESOLVED" || item.state === "CLEARED") return row;
   if (item.state === "RESOLVED") {
     if (row.status !== "OPEN") return row;
     if (Date.parse(row.lastSeen) > Date.parse(item.at)) {
