@@ -1,0 +1,47 @@
+name: Verify and attest Compass release
+on:
+  push:
+    branches: [main, security/function-identity-and-iam]
+    paths: ['release/**', 'function/**', '.github/workflows/verify-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify release checksum and sources
+        run: |
+          set -eu
+          archive=release/compass-console-release.zip
+          echo "$(cat "$archive.sha256")  $archive" | sha256sum -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP/compass"
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          tree = Path(os.environ["RUNNER_TEMP"]) / "compass"
+          for file in (tree / "function").rglob("*"):
+              if file.suffix in {".py", ".json", ".html"}:
+                  source = Path(file.relative_to(tree))
+                  assert source.read_bytes().replace(b"\r\n", b"\n") == file.read_bytes().replace(b"\r\n", b"\n"), source
+          PY
+      - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
+        with:
+          path: ${{ runner.temp }}/compass
+          format: spdx-json
+          output-file: compass.spdx.json
+          upload-release-assets: false
+      - uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661
+        with:
+          subject-path: release/compass-console-release.zip
+      - uses: actions/attest-sbom@51e74621a501c89df81fc1391c5a8f4cfc9fab2f
+        with:
+          subject-path: release/compass-console-release.zip
+          sbom-path: compass.spdx.json

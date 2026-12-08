@@ -1,0 +1,549 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OCI Config Guard rules document",
+  "type": "object",
+  "required": [
+    "version",
+    "rules"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": "1.0"
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "regions": {
+          "$ref": "#/$defs/stringList",
+          "description": "Default regions for rules without scope.regions. Use [\"all\"] for every subscribed region."
+        },
+        "notification_topics": {
+          "type": "object",
+          "description": "Named ONS topics. The name 'default' is pre-filled by the deployment.",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^ocid1\\.onstopic\\."
+          }
+        },
+        "min_notification_severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "notify_on_resolved": {
+          "type": "boolean"
+        },
+        "max_findings_per_notification": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "use_search_prune": {
+          "type": "boolean",
+          "description": "Use OCI Search to skip compartments that contain no resources of a type."
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    },
+    "change_tracking": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Record configuration changes as immutable change records in the WORM history bucket, attributed to the OCI Audit event when one is found.",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "resource_types": {
+          "$ref": "#/$defs/stringList",
+          "description": "Resource types to track. Defaults to a security-relevant set."
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "regions": {
+              "$ref": "#/$defs/stringList"
+            }
+          }
+        },
+        "ignore_attributes": {
+          "$ref": "#/$defs/stringList",
+          "description": "Attribute names or dotted paths (glob allowed) whose changes are not recorded. Added to built-in defaults."
+        },
+        "activity_ignore_fields": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "description": "Exact, case-sensitive field paths hidden from Activity comparisons. No defaults or wildcard matches.",
+          "items": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_:-]+(\\.[A-Za-z0-9_:-]+)*$"
+          }
+        },
+        "use_audit": {
+          "type": "boolean"
+        },
+        "audit_margin_minutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 240
+        },
+        "audit_max_pages": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "attribution_retry_hours": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 168
+        },
+        "alert_all_changes": {
+          "type": "boolean",
+          "description": "Alert on every recorded change, not only on watch matches."
+        },
+        "default_severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "notify": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "topic": {
+              "type": "string"
+            }
+          }
+        },
+        "watch": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "categories": {
+                "$ref": "#/$defs/categories"
+              },
+              "categories_provisional": {
+                "type": "boolean"
+              },
+              "preventive_control": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "severity": {
+                "$ref": "#/$defs/severity"
+              },
+              "resource_types": {
+                "$ref": "#/$defs/stringList"
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "created",
+                    "deleted",
+                    "added",
+                    "removed",
+                    "changed"
+                  ]
+                }
+              },
+              "paths": {
+                "$ref": "#/$defs/stringList",
+                "description": "Glob patterns for changed attribute paths, e.g. ingress_rules[]"
+              },
+              "when": {
+                "$ref": "#/$defs/condition",
+                "description": "Evaluated against the added/removed element, or {path, op, before, after, value} for other changes."
+              },
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              },
+              "notify": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "topic": {
+                    "type": "string"
+                  }
+                }
+              },
+              "audit_event_name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$",
+                "description": "Exact OCI Audit operation name for an alert created from Audit logs."
+              },
+              "audit_events": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^com\\.oraclecloud\\.[A-Za-z0-9_.-]+$"
+                },
+                "description": "Alert when one of these Audit log event types is seen (for example com.oraclecloud.identityControlPlane.UpdatePolicy). Not tied to a resource type."
+              }
+            }
+          }
+        }
+      }
+    },
+    "custom_checks": {
+      "type": "array",
+      "description": "Customer code authorized to run in the custom function. Each entry pins the SHA-256 of one file in the custom bucket.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "file",
+          "sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,40}$"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,80}\\.py$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "scope": {
+            "enum": [
+              "regional",
+              "tenancy"
+            ]
+          },
+          "sharded": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "approved_by": {
+            "type": "string"
+          },
+          "approved_at": {
+            "type": "string"
+          },
+          "policy": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "compartment_id": {
+                "type": "string"
+              },
+              "statements": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "policy_id": {
+                "type": "string"
+              }
+            }
+          },
+          "uploaded": {
+            "type": "boolean"
+          },
+          "settings": {
+            "type": "object",
+            "description": "Input saved with the check. Delivered to the code as ctx.settings; a rule that uses the check can override single keys."
+          },
+          "submitted_by": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pending_custom_checks": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "sha256",
+          "submitted_by",
+          "request"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,80}\\.py$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "submitted_by": {
+            "type": "string"
+          },
+          "request": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stringList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "categories": {
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 48
+      }
+    },
+    "severity": {
+      "enum": [
+        "INFO",
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+        "CRITICAL"
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string"
+        },
+        "categories": {
+          "$ref": "#/$defs/categories"
+        },
+        "categories_provisional": {
+          "type": "boolean"
+        },
+        "preventive_control": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "resource_type": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "regions": {
+              "$ref": "#/$defs/stringList"
+            }
+          }
+        },
+        "violation_when": {
+          "$ref": "#/$defs/condition"
+        },
+        "compliant_when": {
+          "$ref": "#/$defs/condition"
+        },
+        "notify": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "topic": {
+              "type": "string"
+            },
+            "mode": {
+              "enum": [
+                "on_new",
+                "on_every_scan",
+                "none"
+              ]
+            }
+          }
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "references": {
+          "$ref": "#/$defs/stringList"
+        },
+        "resource_types": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "description": "Apply the same rule to several resource types."
+        },
+        "plugin": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$",
+          "description": "Name of a custom or built-in plugin check (see docs/PLUGINS.md)."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Settings passed to the plugin as ctx.settings."
+        }
+      },
+      "not": {
+        "required": [
+          "violation_when",
+          "compliant_when"
+        ]
+      }
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "all"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "all": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "any"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "any": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/leaf"
+        }
+      ]
+    },
+    "leaf": {
+      "type": "object",
+      "required": [
+        "attr",
+        "op"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "attr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "op": {
+          "enum": [
+            "eq",
+            "ne",
+            "in",
+            "not_in",
+            "exists",
+            "not_exists",
+            "contains",
+            "not_contains",
+            "starts_with",
+            "ends_with",
+            "matches",
+            "not_matches",
+            "gt",
+            "gte",
+            "lt",
+            "lte",
+            "older_than_days",
+            "newer_than_days",
+            "intersects",
+            "any_match",
+            "all_match",
+            "none_match"
+          ]
+        },
+        "value": {},
+        "where": {
+          "$ref": "#/$defs/condition"
+        },
+        "ignore_case": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

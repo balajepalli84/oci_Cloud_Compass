@@ -15,11 +15,28 @@ import hmac
 import json
 import os
 import secrets
+from functools import lru_cache
 from dataclasses import dataclass
 
 from .schema import SCHEMA
 
-_KEY = (os.environ.get("COMPASS_CURSOR_KEY") or "").encode() or secrets.token_bytes(32)
+@lru_cache(maxsize=1)
+def _cursor_key():
+    secret_id = os.environ.get("COMPASS_CURSOR_SECRET_ID")
+    if secret_id:
+        import oci
+        signer = oci.auth.signers.get_resource_principals_signer()
+        client = oci.secrets.SecretsClient({"region": signer.region}, signer=signer)
+        bundle = client.get_secret_bundle(secret_id, stage="CURRENT").data
+        key = base64.b64decode(bundle.secret_bundle_content.content, validate=True)
+        if len(key) < 32:
+            raise ValueError("Invalid cursor signing key in Vault")
+        return key
+    if os.environ.get("V3_READ") == "true":
+        raise RuntimeError("Configure the cursor signing secret for v3 reads")
+    return secrets.token_bytes(32)
+
+
 MAX_LIMIT = 200
 PRIMARY_KEYS = {
     "resource": ("tid", "rkey"),
@@ -112,4 +129,4 @@ def decode(token: str, scope: str) -> list:
 
 
 def _sign(body: str, scope: str) -> str:
-    return hmac.new(_KEY, f"{scope}\n{body}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(_cursor_key(), f"{scope}\n{body}".encode(), hashlib.sha256).hexdigest()[:32]

@@ -10,7 +10,7 @@ over lists of scalars (for example IAM policy statements).
 """
 from __future__ import annotations
 
-import re
+import regex
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
@@ -51,7 +51,7 @@ def referenced_fields(cond: dict) -> set[str]:
 
 @lru_cache(maxsize=512)
 def _regex(pattern: str, ignore_case: bool):
-    return re.compile(pattern, re.IGNORECASE if ignore_case else 0)
+    return regex.compile(pattern, regex.IGNORECASE if ignore_case else 0)
 
 
 def _norm(v: Any, ic: bool) -> Any:
@@ -151,9 +151,9 @@ def _leaf(leaf: dict, resource: dict, now: datetime | None) -> bool:
     if op == "ends_with":
         return isinstance(actual, str) and _norm(actual, ic).endswith(_norm(value, ic))
     if op == "matches":
-        return actual is not None and bool(_regex(value, ic).search(str(actual)))
+        return actual is not None and bool(_regex(value, ic).search(str(actual), timeout=0.05))
     if op == "not_matches":
-        return actual is None or not _regex(value, ic).search(str(actual))
+        return actual is None or not _regex(value, ic).search(str(actual), timeout=0.05)
     if op in ("gt", "gte", "lt", "lte"):
         a, b = _num(actual), _num(value)
         if a is None or b is None:

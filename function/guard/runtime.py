@@ -150,6 +150,17 @@ def _run_custom_role(payload) -> dict:
     from . import custom
     env = os.environ
     ctx = OciContext.from_env()
+    if env.get("DATA_BACKEND") == "nosql":
+        from .nosql_store import NoSqlStore
+        config = NoSqlStore(ctx, env["CONFIG_BUCKET"], compartment_id=env["DATA_COMPARTMENT"], versions=True)
+    else:
+        config = ObjectStore(ctx, env["NAMESPACE"], env["CONFIG_BUCKET"])
+    approved = (config.get_json("rules.json") or {}).get("custom_checks") or []
+    if not isinstance(payload, dict) or not any(
+        all(entry.get(field) == payload.get(field) for field in ("name", "file", "sha256"))
+        for entry in approved
+    ):
+        return {"ok": False, "error": "This custom check version is not approved."}
     return custom.run_custom(ctx, ObjectStore(ctx, env["NAMESPACE"], env["CUSTOM_BUCKET"]),
                              payload if isinstance(payload, dict) else {})
 

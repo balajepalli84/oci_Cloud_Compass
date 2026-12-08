@@ -6,6 +6,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
+import regex
 import jsonschema
 
 from .compartments import CompartmentTree
@@ -167,8 +168,8 @@ def _walk(cond: dict, path: str, errors: list[str]) -> None:
             errors.append(f"{path}: operator {op} requires a list value")
         elif op in ("matches", "not_matches"):
             try:
-                re.compile(cond["value"])
-            except (re.error, TypeError) as e:
+                regex.compile(cond["value"])
+            except (regex.error, TypeError) as e:
                 errors.append(f"{path}: invalid regex ({e})")
 
 

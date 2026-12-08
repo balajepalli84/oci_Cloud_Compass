@@ -106,13 +106,14 @@ resource "oci_objectstorage_bucket" "table_audit" {
 }
 
 resource "oci_objectstorage_bucket" "code" {
-  compartment_id = var.compartment_ocid
-  namespace      = local.namespace
-  name           = "${local.prefix}-code"
-  access_type    = "NoPublicAccess"
-  versioning     = local.use_nosql && var.code_object != "" ? "Disabled" : "Enabled"
-  freeform_tags  = var.freeform_tags
-  defined_tags   = local.use_nosql && length(var.defined_tags) == 0 ? null : var.defined_tags
+  compartment_id        = var.compartment_ocid
+  namespace             = local.namespace
+  name                  = "${local.prefix}-code"
+  object_events_enabled = local.audit_connector_enabled
+  access_type           = "NoPublicAccess"
+  versioning            = local.use_nosql && var.code_object != "" ? "Disabled" : "Enabled"
+  freeform_tags         = var.freeform_tags
+  defined_tags          = local.use_nosql && length(var.defined_tags) == 0 ? null : var.defined_tags
 
   dynamic "retention_rules" {
     for_each = local.use_nosql && var.code_object != "" ? [var.nosql_code_retention_days] : []

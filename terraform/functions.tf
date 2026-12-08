@@ -69,12 +69,15 @@ locals {
 # synchronously and turn what it returns into findings.
 resource "oci_functions_function" "custom" {
   count              = local.functions_enabled && var.enable_custom_checks ? 1 : 0
-  application_id     = oci_functions_application.app.id
+  application_id     = oci_functions_application.custom[0].id
   display_name       = "custom-checks"
   memory_in_mbs      = var.custom_function_memory_mb
   timeout_in_seconds = 300
   config = {
     FN_ROLE            = "custom"
+    DATA_BACKEND       = var.data_backend
+    DATA_COMPARTMENT   = var.compartment_ocid
+    CONFIG_BUCKET      = local.data_names.config
     NAMESPACE          = local.namespace
     CUSTOM_BUCKET      = oci_objectstorage_bucket.custom[0].name
     LOG_LEVEL          = var.log_level
@@ -185,7 +188,7 @@ resource "oci_functions_function" "orchestrator" {
     }
   }
 
-  depends_on = [oci_identity_policy.code_read, oci_identity_policy.fn_destination]
+  depends_on = [oci_identity_policy.code_read]
 }
 
 # Receives batches of Audit log entries from Connector Hub (see connector.tf) and records the changes.
@@ -195,7 +198,7 @@ resource "oci_functions_function" "event" {
   display_name       = "event"
   memory_in_mbs      = var.event_memory_mb
   timeout_in_seconds = var.function_timeout_seconds
-  config             = merge(local.common_config, { FN_ROLE = "event" }, local.v3_env)
+  config             = merge(local.common_config, { FN_ROLE = "event", COMPASS_RELEASE_BUCKET = oci_objectstorage_bucket.code.name }, local.v3_env)
   freeform_tags      = var.freeform_tags
 
   source_details {

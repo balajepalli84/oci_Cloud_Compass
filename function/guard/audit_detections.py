@@ -1,6 +1,7 @@
 """Independent, stateless detectors for successful OCI Audit mutations."""
 import hashlib
 import json
+import os
 import re
 
 from .alert_hub import publish
@@ -8,6 +9,9 @@ from .changes import parse_ts
 from .ocid_names import OCID, label
 
 REASONS = {
+    "AD-030": "A successful change in the Compass deployment compartment affected Function code or configuration.",
+    "AD-031": "An API Gateway or deployment changed in the Compass compartment. Review its routes and authentication settings.",
+    "AD-032": "An object was created, overwritten or deleted in the Compass Function release bucket.",
     "AD-001": "A successful membership change added a user to a group identified as privileged in the Compass inventory.",
     "AD-002": "A successful credential operation affected a user identified as privileged in the Compass inventory. The credential may allow access with that user's permissions.",
     "AD-004": "The policy gained a statement granting management of all resources across the tenancy.",
@@ -100,7 +104,20 @@ def guard_weakened(op, before, after):
                                             ("lifecycleState", "ACTIVE", "INACTIVE")))
 
 
+OBJECT_EVENTS = {"com.oraclecloud.objectstorage." + verb + "object" for verb in ("create", "update", "delete")}
+
+
+def release_event(event):
+    bucket = os.environ.get("COMPASS_RELEASE_BUCKET")
+    return bool(bucket and os.environ.get("DATA_COMPARTMENT") and event.get("event_type", "").lower() in OBJECT_EVENTS
+                and event.get("compartment_id") == os.environ.get("DATA_COMPARTMENT")
+                and (event.get("details") or {}).get("bucketName") == bucket)
+
+
 RULES = (
+    ("AD-030", "Function changed in Compass compartment", "HIGH", "T1525", {"UpdateFunction"}, None),
+    ("AD-031", "Gateway changed in Compass compartment", "HIGH", "T1562", {"CreateGateway", "UpdateGateway", "DeleteGateway", "CreateDeployment", "UpdateDeployment", "DeleteDeployment"}, None),
+    ("AD-032", "Compass release bucket changed", "HIGH", "T1195", OBJECT_EVENTS, None),
     ("AD-001", "User added to a privileged group", "HIGH", "T1098", {"AddUserToGroup"}, None),
     ("AD-002", "Credential created for a privileged user", "HIGH", "T1098.001", {"UploadApiKey", "CreateAuthToken", "CreateCustomerSecretKey", "CreateOrResetUIPassword"}, None),
     ("AD-004", "Tenancy-wide administrator policy granted", "CRITICAL", "T1098", {"CreatePolicy", "UpdatePolicy"}, policy_grant),
@@ -117,9 +134,12 @@ RULES = (
 
 
 def record(store, event, identities):
-    if event.get("source") != "audit-log" or not re.fullmatch(r"2\d\d", str(event.get("status"))):
+    release = release_event(event)
+    if not release and (event.get("source") != "audit-log" or not re.fullmatch(r"2\d\d", str(event.get("status")))):
         return 0
     eid, stamp, op = (event.get(k) for k in ("event_id", "event_time", "event_name"))
+    if release:
+        op = event["event_type"].lower()
     if not eid or not parse_ts(stamp):
         return 0
     state = event.get("risk_state") or {}
@@ -129,6 +149,13 @@ def record(store, event, identities):
     count = 0
     for rule, title, severity, technique, operations, condition in RULES:
         if op not in operations or (rule == "AD-018" and "cloudguard" not in (event.get("event_type") or "").lower()):
+            continue
+        if rule in {"AD-030", "AD-031"}:
+            if not os.environ.get("DATA_COMPARTMENT") or os.environ["DATA_COMPARTMENT"] != event.get("compartment_id"):
+                continue
+            if rule == "AD-031" and "apigateway" not in (event.get("event_type") or "").lower():
+                continue
+        if rule == "AD-032" and not release:
             continue
         if condition and not condition(op, before, after):
             continue
@@ -153,6 +180,9 @@ def record(store, event, identities):
                            "resource_id", "resource_name", "compartment_id", "region", "actor",
                            "event_type", "status", "request_id", "action")}, **parts)
         incident["resource_name"] = label(event.get("resource_id"), event.get("resource_name"))
+        if release:
+            incident["event_name"] = op.rsplit(".", 1)[-1]
+            incident["evidence"] = [f"Bucket: {os.environ['COMPASS_RELEASE_BUCKET']}"]
         if subject:
             incident["subject"] = subject
         if rule == "AD-001":

@@ -664,7 +664,8 @@ def _run_event_handler(svc, payload) -> dict:
     entries = entries_of(payload)
     events = [e for e in (parse_entry(r) for r in entries) if e]
     if os.environ.get("AUDIT_ONLY", "").lower() == "true":
-        events = [e for e in events if e["source"] == "audit-log"]
+        from .audit_detections import release_event
+        events = [e for e in events if e["source"] == "audit-log" or release_event(e)]
     region = payload.get("audit_region") if isinstance(payload, dict) else None
     if region is not None and (not isinstance(region, str) or not re.fullmatch(r"[a-z][a-z0-9-]+-[0-9]+", region)):
         raise ValueError("Invalid Audit relay region")

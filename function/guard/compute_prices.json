@@ -1,0 +1,852 @@
+{
+  "as_of": "2026-12-05",
+  "source": "https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/?currencyCode=USD",
+  "rates": [
+    {
+      "sku": "B108806",
+      "name": "Oracle Cloud VMware Solution - BM.GPU.A10.64 - Monthly Commit",
+      "unit": "Node Per Hour",
+      "usd": 16
+    },
+    {
+      "sku": "B108807",
+      "name": "Oracle Cloud VMware Solution - BM.GPU.A10.64 - 1 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 13
+    },
+    {
+      "sku": "B108808",
+      "name": "Oracle Cloud VMware Solution - BM.GPU.A10.64 - 3 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 11
+    },
+    {
+      "sku": "B108809",
+      "name": "Oracle Cloud VMware Solution - BM.Standard.E5.48 - Hourly Commit",
+      "unit": "Node Per Hour",
+      "usd": 16.6617
+    },
+    {
+      "sku": "B108810",
+      "name": "Oracle Cloud VMware Solution - BM.Standard.E5.48 - 1 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 13.1604
+    },
+    {
+      "sku": "B108811",
+      "name": "Oracle Cloud VMware Solution - BM.Standard.E5.48 - 3 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 10.6119
+    },
+    {
+      "sku": "B109479",
+      "name": "Compute - GPU - L40S",
+      "unit": "GPU Per Hour",
+      "usd": 3.5
+    },
+    {
+      "sku": "B109480",
+      "name": "OCI - Compute - GPU - H100T",
+      "unit": "GPU Per Hour",
+      "usd": 10.75
+    },
+    {
+      "sku": "B109485",
+      "name": "OCI - Compute - GPU - MI300X",
+      "unit": "GPU Per Hour",
+      "usd": 6
+    },
+    {
+      "sku": "B109529",
+      "name": "Compute - Standard - A2 OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.014
+    },
+    {
+      "sku": "B109530",
+      "name": "Compute - Standard - A2 Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.002
+    },
+    {
+      "sku": "B110519",
+      "name": "OCI - Compute - GPU - H200",
+      "unit": "GPU Per Hour",
+      "usd": 10
+    },
+    {
+      "sku": "B110680",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E5.32 - Hourly Commit",
+      "unit": "Node Per Hour",
+      "usd": 10.2379
+    },
+    {
+      "sku": "B110681",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E5.32 - Monthly Commit",
+      "unit": "Node Per Hour",
+      "usd": 8.531
+    },
+    {
+      "sku": "B110682",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E5.32 - 1 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 6.8242
+    },
+    {
+      "sku": "B110683",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E5.32 - 3 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 6.072
+    },
+    {
+      "sku": "B110684",
+      "name": "Oracle Cloud VMware Solution - Expansion - Monthly Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.1338
+    },
+    {
+      "sku": "B110965",
+      "name": "Oracle Compute Cloud@Customer - Compute - GPU.L40S",
+      "unit": "GPU Per Hour",
+      "usd": 3.5
+    },
+    {
+      "sku": "B110978",
+      "name": "OCI - Compute - GPU - B200",
+      "unit": "GPU Per Hour",
+      "usd": 14
+    },
+    {
+      "sku": "B110979",
+      "name": "OCI - Compute - GPU - GB200",
+      "unit": "GPU Per Hour",
+      "usd": 16
+    },
+    {
+      "sku": "B111129",
+      "name": "OCI - Compute - Standard - E6 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.03
+    },
+    {
+      "sku": "B111130",
+      "name": "OCI - Compute - Standard - E6 - Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.002
+    },
+    {
+      "sku": "B111450",
+      "name": "Oracle Compute Cloud@Customer - Compute - E6 - Resource Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0045
+    },
+    {
+      "sku": "B111451",
+      "name": "Oracle Compute Cloud@Customer - Compute - E6",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0255
+    },
+    {
+      "sku": "B111452",
+      "name": "Oracle Compute Cloud@Customer - Compute - E6 - Memory - Resource Commit",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.0004
+    },
+    {
+      "sku": "B111453",
+      "name": "Oracle Compute Cloud@Customer - Compute -E6 - Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.0016
+    },
+    {
+      "sku": "B111454",
+      "name": "Oracle Compute Cloud@Customer - Compute - GPU.L40S - Resource Commit",
+      "unit": "GPU Per Hour",
+      "usd": 0.6
+    },
+    {
+      "sku": "B111455",
+      "name": "Oracle Compute Cloud@Customer - Compute - GPU.L40S",
+      "unit": "GPU Per Hour",
+      "usd": 2.9
+    },
+    {
+      "sku": "B111456",
+      "name": "Oracle Compute Cloud@Customer - Balanced Storage - Resource Commit",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.0055
+    },
+    {
+      "sku": "B111457",
+      "name": "Oracle Compute Cloud@Customer - Block Volume Storage - Balanced",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.037
+    },
+    {
+      "sku": "B111458",
+      "name": "Oracle Compute Cloud@Customer - File Storage",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.2945
+    },
+    {
+      "sku": "B111459",
+      "name": "Oracle Compute Cloud@Customer - Object Storage",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.02
+    },
+    {
+      "sku": "B111460",
+      "name": "Oracle Compute Cloud@Customer - Performance Storage - Resource Commit",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.011
+    },
+    {
+      "sku": "B111461",
+      "name": "Oracle Compute Cloud@Customer - Block Volume Storage - Performance",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.0485
+    },
+    {
+      "sku": "B111462",
+      "name": "Oracle Compute Cloud@Customer Infrastructure - E6 Compute with up to 552 OCPUs and 6.7 TB Memory - Isolated",
+      "unit": "Resource Possession Per Day",
+      "usd": 420
+    },
+    {
+      "sku": "B111463",
+      "name": "Oracle Compute Cloud@Customer Infrastructure - GPU Compute with up to 4 GPUs, 48 GB GPU Memory, 104 OCPUs and 960 GB CPU Memory - Isolated",
+      "unit": "Resource Possession Per Day",
+      "usd": 190
+    },
+    {
+      "sku": "B111464",
+      "name": "Oracle Compute Cloud@Customer Infrastructure - Balanced Storage - Isolated",
+      "unit": "Resource Possession Per Day",
+      "usd": 130
+    },
+    {
+      "sku": "B111465",
+      "name": "Oracle Compute Cloud@Customer Infrastructure - Performance Storage - Isolated",
+      "unit": "Resource Possession Per Day",
+      "usd": 70
+    },
+    {
+      "sku": "B111758",
+      "name": "OCI- Compute - GPU - MI355X",
+      "unit": "GPU Per Hour",
+      "usd": 8.6
+    },
+    {
+      "sku": "B111824",
+      "name": "OCI - NVIDIA AI Enterprise - H100",
+      "unit": "GPU Per Hour",
+      "usd": 2.5
+    },
+    {
+      "sku": "B111825",
+      "name": "OCI - NVIDIA AI Enterprise - L40S",
+      "unit": "GPU Per Hour",
+      "usd": 0.88
+    },
+    {
+      "sku": "B111826",
+      "name": "OCI - NVIDIA AI Enterprise - A10",
+      "unit": "GPU Per Hour",
+      "usd": 0.88
+    },
+    {
+      "sku": "B111827",
+      "name": "OCI - NVIDIA AI Enterprise - A100 80",
+      "unit": "GPU Per Hour",
+      "usd": 1
+    },
+    {
+      "sku": "B111828",
+      "name": "OCI - NVIDIA AI Enterprise - GB200",
+      "unit": "GPU Per Hour",
+      "usd": 4
+    },
+    {
+      "sku": "B111829",
+      "name": "OCI - NVIDIA AI Enterprise - B200",
+      "unit": "GPU Per Hour",
+      "usd": 3.5
+    },
+    {
+      "sku": "B111830",
+      "name": "OCI - NVIDIA AI Enterprise - H200",
+      "unit": "GPU Per Hour",
+      "usd": 2.5
+    },
+    {
+      "sku": "B111831",
+      "name": "OCI - NVIDIA AI Enterprise - A100 40",
+      "unit": "GPU Per Hour",
+      "usd": 0.76
+    },
+    {
+      "sku": "B112140",
+      "name": "OCI - Compute - GPU - GB300",
+      "unit": "GPU Per Hour",
+      "usd": 18
+    },
+    {
+      "sku": "B112141",
+      "name": "OCI - Compute - Standard - X12 Ax - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0119
+    },
+    {
+      "sku": "B112142",
+      "name": "OCI - Compute - Standard - X12 Ax - Memory",
+      "unit": "Gigabyte Per Hour",
+      "usd": 0.0114
+    },
+    {
+      "sku": "B112145",
+      "name": "OCI - Compute - Standard - A4 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0138
+    },
+    {
+      "sku": "B112146",
+      "name": "OCI - Compute - Standard - A4 - Memory",
+      "unit": "Gigabyte Per Hour",
+      "usd": 0.0027
+    },
+    {
+      "sku": "B112237",
+      "name": "Oracle Cloud Infrastructure - Compute - GPU - B300",
+      "unit": "GPU Per Hour",
+      "usd": 15
+    },
+    {
+      "sku": "B112530",
+      "name": "OCI - Compute - Standard - E6 Ax - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0138
+    },
+    {
+      "sku": "B112531",
+      "name": "OCI - Compute - Standard - E6 Ax - Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.0108
+    },
+    {
+      "sku": "B112532",
+      "name": "OCI - Compute - Standard - A4 Ax - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.019
+    },
+    {
+      "sku": "B112533",
+      "name": "OCI - Compute - Standard - A4 Ax - Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.0084
+    },
+    {
+      "sku": "B112556",
+      "name": "OCI - Compute - Dense IO - E6 Ax - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0108
+    },
+    {
+      "sku": "B112557",
+      "name": "OCI - Compute - Dense IO - E6 Ax - Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.009
+    },
+    {
+      "sku": "B112558",
+      "name": "OCI - Compute - Dense IO - E6 Ax - NVMe",
+      "unit": "NVMe Terabyte Per Hour",
+      "usd": 0.1433
+    },
+    {
+      "sku": "B112582",
+      "name": "OCI - Compute - Red Hat Enterprise Linux OS - Virtual Machine (1 - 4 OCPUs)",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0288
+    },
+    {
+      "sku": "B112583",
+      "name": "OCI - Compute - Red Hat Enterprise Linux OS - Virtual Machine (5 - 63 OCPUs)",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0216
+    },
+    {
+      "sku": "B112584",
+      "name": "OCI - Compute - Red Hat Enterprise Linux OS - Virtual Machine (Greater Than 63 OCPUs)",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0192
+    },
+    {
+      "sku": "B112613",
+      "name": "OCI - Compute - GPU - RTX PRO 6000",
+      "unit": "GPU Per Hour",
+      "usd": 4.5
+    },
+    {
+      "sku": "B88315",
+      "name": "Compute - Bare Metal Standard - X5",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0638
+    },
+    {
+      "sku": "B88317",
+      "name": "Compute - Virtual Machine Standard - X5",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0638
+    },
+    {
+      "sku": "B88318",
+      "name": "Compute - Windows OS",
+      "unit": "OCPU Per Hour",
+      "usd": 0.092
+    },
+    {
+      "sku": "B88513",
+      "name": "Compute - Bare Metal Standard - X7",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0638
+    },
+    {
+      "sku": "B88514",
+      "name": "Compute - Virtual Machine Standard - X7",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0638
+    },
+    {
+      "sku": "B88515",
+      "name": "Compute - Bare Metal Dense I/O - X7",
+      "unit": "OCPU Per Hour",
+      "usd": 0.1275
+    },
+    {
+      "sku": "B88516",
+      "name": "Compute - Virtual Machine Dense I/O - X7",
+      "unit": "OCPU Per Hour",
+      "usd": 0.1275
+    },
+    {
+      "sku": "B88517",
+      "name": "Compute - Bare Metal GPU Standard - X7",
+      "unit": "GPU Per Hour",
+      "usd": 1.275
+    },
+    {
+      "sku": "B88518",
+      "name": "Compute - Virtual Machine GPU Standard - X7",
+      "unit": "GPU Per Hour",
+      "usd": 1.275
+    },
+    {
+      "sku": "B89734",
+      "name": "Compute - GPU Standard - V2",
+      "unit": "GPU Per Hour",
+      "usd": 2.95
+    },
+    {
+      "sku": "B90398",
+      "name": "Compute - Bare Metal Standard - HPC - X7",
+      "unit": "OCPU Per Hour",
+      "usd": 0.075
+    },
+    {
+      "sku": "B90425",
+      "name": "Compute - Standard - E2",
+      "unit": "OCPU Per Hour",
+      "usd": 0.03
+    },
+    {
+      "sku": "B91119",
+      "name": "Compute - Bare Metal Standard - B1",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0638
+    },
+    {
+      "sku": "B91120",
+      "name": "Compute - Virtual Machine Standard - B1",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0638
+    },
+    {
+      "sku": "B91444",
+      "name": "Compute - Virtual Machine Standard - E2 Micro - Free",
+      "unit": "OCPU Per Hour",
+      "usd": 0
+    },
+    {
+      "sku": "B92306",
+      "name": "Compute - Standard - E3 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.025
+    },
+    {
+      "sku": "B92307",
+      "name": "Compute - Standard - E3 - Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.0015
+    },
+    {
+      "sku": "B92386",
+      "name": "Oracle Cloud Vmware Solution  - BM.DenseIO2.52 - 1 Month Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.2031
+    },
+    {
+      "sku": "B92740",
+      "name": "Compute - GPU - E3",
+      "unit": "GPU Per Hour",
+      "usd": 3.05
+    },
+    {
+      "sku": "B93113",
+      "name": "Compute - Standard - E4 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.025
+    },
+    {
+      "sku": "B93114",
+      "name": "Compute - Standard - E4  - Memory",
+      "unit": "Gigabyte Per Hour",
+      "usd": 0.0015
+    },
+    {
+      "sku": "B93121",
+      "name": "Compute - Dense I/O - E4 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.025
+    },
+    {
+      "sku": "B93122",
+      "name": "Compute - Dense I/O - E4 - Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.0015
+    },
+    {
+      "sku": "B93123",
+      "name": "Compute - Dense I/O - E4 - NVMe",
+      "unit": "NVMe Terabyte Per Hour",
+      "usd": 0.0612
+    },
+    {
+      "sku": "B93288",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO2.52 - Hourly Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.2437
+    },
+    {
+      "sku": "B93289",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO2.52 - 1 Year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.1625
+    },
+    {
+      "sku": "B93290",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO2.52 - 3 Year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.132
+    },
+    {
+      "sku": "B93297",
+      "name": "Compute - Standard - A1 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0
+    },
+    {
+      "sku": "B93297",
+      "name": "Compute - Standard - A1 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.01
+    },
+    {
+      "sku": "B93298",
+      "name": "Compute - Standard - A1 - Memory",
+      "unit": "Gigabyte Per Hour",
+      "usd": 0
+    },
+    {
+      "sku": "B93298",
+      "name": "Compute - Standard - A1 - Memory",
+      "unit": "Gigabyte Per Hour",
+      "usd": 0.0015
+    },
+    {
+      "sku": "B93311",
+      "name": "Compute - Optimized - X9 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.054
+    },
+    {
+      "sku": "B93312",
+      "name": "Compute - Optimized - X9 - Memory",
+      "unit": "Gigabyte Per Hour",
+      "usd": 0.0015
+    },
+    {
+      "sku": "B93421",
+      "name": "Oracle Cloud VMware Solution - HCX Enterprise - Monthly",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0126
+    },
+    {
+      "sku": "B93544",
+      "name": "OCI - Compute - GPU - E4",
+      "unit": "GPU Per Hour",
+      "usd": 3.05
+    },
+    {
+      "sku": "B94176",
+      "name": "Compute - Standard - X9 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.04
+    },
+    {
+      "sku": "B94177",
+      "name": "Compute - Standard - X9 - Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.0015
+    },
+    {
+      "sku": "B95178",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.64 - Hourly Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.2437
+    },
+    {
+      "sku": "B95179",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.64 - Monthly Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.2031
+    },
+    {
+      "sku": "B95180",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.64 - 1 year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.1625
+    },
+    {
+      "sku": "B95181",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.64 - 3 year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.132
+    },
+    {
+      "sku": "B95411",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.32 - Hourly Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.3047
+    },
+    {
+      "sku": "B95412",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.32 - Monthly Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.2539
+    },
+    {
+      "sku": "B95413",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.32 - 1 year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.2031
+    },
+    {
+      "sku": "B95414",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.32 - 3 year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.165
+    },
+    {
+      "sku": "B95415",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.128 - Hourly Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.195
+    },
+    {
+      "sku": "B95416",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.128 - Monthly Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.1625
+    },
+    {
+      "sku": "B95417",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.128 - 1 year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.13
+    },
+    {
+      "sku": "B95418",
+      "name": "Oracle Cloud VMware Solution - BM.DenseIO.E4.128 - 3 year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.1056
+    },
+    {
+      "sku": "B95907",
+      "name": "Compute - GPU - A100 - v2",
+      "unit": "GPU Per Hour",
+      "usd": 4
+    },
+    {
+      "sku": "B95909",
+      "name": "Compute  - GPU - A10",
+      "unit": "GPU Per Hour",
+      "usd": 2
+    },
+    {
+      "sku": "B96479",
+      "name": "Oracle Compute Cloud@Customer - Compute - Standard - E5",
+      "unit": "OCPU Per Hour",
+      "usd": 0.03
+    },
+    {
+      "sku": "B96480",
+      "name": "Oracle Compute Cloud@Customer - Compute - Standard - E5 - Memory",
+      "unit": "Gibibyte Memory Per Hour",
+      "usd": 0.002
+    },
+    {
+      "sku": "B96481",
+      "name": "Oracle Compute Cloud@Customer - Block Volume Storage - Balanced",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.0425
+    },
+    {
+      "sku": "B96482",
+      "name": "Oracle Compute Cloud@Customer - Block Volume Storage - Performance",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.0595
+    },
+    {
+      "sku": "B96483",
+      "name": "Oracle Compute Cloud@Customer - File Storage",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.3
+    },
+    {
+      "sku": "B96484",
+      "name": "Oracle Compute Cloud@Customer - Object Storage - Storage",
+      "unit": "Gigabyte Storage Capacity Per Month",
+      "usd": 0.0255
+    },
+    {
+      "sku": "B96485",
+      "name": "Oracle Compute Cloud@Customer - Load Balancer",
+      "unit": "Load Balancer Hour",
+      "usd": 0.0113
+    },
+    {
+      "sku": "B96531",
+      "name": "OCI - Compute - HPC - E5",
+      "unit": "OCPU Per Hour",
+      "usd": 0.044
+    },
+    {
+      "sku": "B97102",
+      "name": "Oracle Cloud VMware Solution - Base - BM.Standard2.12 - Hourly Commit",
+      "unit": "Node Per Hour",
+      "usd": 4.714
+    },
+    {
+      "sku": "B97103",
+      "name": "Oracle Cloud VMware Solution - Base - BM.Standard2.12 - 1 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 3.7144
+    },
+    {
+      "sku": "B97104",
+      "name": "Oracle Cloud VMware Solution - Base - BM.Standard2.12 - 3 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 2.953
+    },
+    {
+      "sku": "B97105",
+      "name": "Oracle Cloud VMware Solution - Base - BM.Standard3.16 - Hourly Commit",
+      "unit": "Node Per Hour",
+      "usd": 5.554
+    },
+    {
+      "sku": "B97106",
+      "name": "Oracle Cloud VMware Solution - Base - BM.Standard3.16 - 1 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 4.2943
+    },
+    {
+      "sku": "B97107",
+      "name": "Oracle Cloud VMware Solution - Base - BM.Standard3.16 - 3 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 3.3522
+    },
+    {
+      "sku": "B97108",
+      "name": "Oracle Cloud VMware Solution - Base - BM.Standard.E4.32 - Hourly Commit",
+      "unit": "Node Per Hour",
+      "usd": 9.2565
+    },
+    {
+      "sku": "B97109",
+      "name": "Oracle Cloud VMware Solution - Base - BM.Standard.E4.32 - 1 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 6.9223
+    },
+    {
+      "sku": "B97110",
+      "name": "Oracle Cloud VMware Solution - Base - BM.Standard.E4.32 - 3 Year Commit",
+      "unit": "Node Per Hour",
+      "usd": 5.2233
+    },
+    {
+      "sku": "B97111",
+      "name": "Oracle Cloud VMware Solution - Expansion - Hourly Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.1605
+    },
+    {
+      "sku": "B97112",
+      "name": "Oracle Cloud VMware Solution - Expansion - 1 Year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.1092
+    },
+    {
+      "sku": "B97113",
+      "name": "Oracle Cloud VMware Solution - Expansion - 3 Year Commit",
+      "unit": "OCPU Per Hour",
+      "usd": 0.0739
+    },
+    {
+      "sku": "B97384",
+      "name": "Compute - Standard - E5 - OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.03
+    },
+    {
+      "sku": "B97385",
+      "name": "Compute - Standard - E5 - Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.002
+    },
+    {
+      "sku": "B98202",
+      "name": "Oracle Cloud Infrastructure - Compute - Dense I/O - E5 OCPU",
+      "unit": "OCPU Per Hour",
+      "usd": 0.03
+    },
+    {
+      "sku": "B98203",
+      "name": "Oracle Cloud Infrastructure - Compute - Dense I/O - E5 Memory",
+      "unit": "Gigabytes Per Hour",
+      "usd": 0.002
+    },
+    {
+      "sku": "B98204",
+      "name": "Oracle Cloud Infrastructure - Compute - Dense I/O - E5 NVMe",
+      "unit": "NVMe Terabyte Per Hour",
+      "usd": 0.0612
+    },
+    {
+      "sku": "B98415",
+      "name": "Oracle Cloud Infrastructure - Compute - GPU - H100",
+      "unit": "GPU Per Hour",
+      "usd": 10
+    }
+  ]
+}

@@ -145,7 +145,7 @@ locals {
   v3_read        = local.v3 && var.v3_read && local.functions_enabled
   v3_connection  = merge(local.page_env, { V3_TABLE_PREFIX = local.v3_prefix, V3_TENANT = var.v3_tenant, V3_REGION = var.region, V3_EVIDENCE_BUCKET = "${local.prefix}-evidence" })
   v3_env         = local.v3_write ? local.v3_connection : {} # worker, event
-  v3_read_env    = local.v3_read ? merge(local.v3_connection, { V3_READ = "true", COMPASS_CURSOR_KEY = local.v3_cursor_signing_key }) : {}
+  v3_read_env    = local.v3_read ? merge(local.v3_connection, { V3_READ = "true", COMPASS_CURSOR_SECRET_ID = local.cursor_secret_id }) : {}
   v3_table_names = [for name, ddl in local.v3_tables : "${local.v3_prefix}_${name}"]
   v3_table_match = join(", ", [for t in local.v3_table_names : "target.nosql-table.name = '${t}'"])
 }

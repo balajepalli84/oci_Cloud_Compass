@@ -1,0 +1,98 @@
+[
+  {
+    "id": "OBP-SIEM",
+    "name": "OBP 1.1 \u00b7 SIEM and logging",
+    "description": "Evaluates SIEM and logging using the Oracle OCI compliance checker.",
+    "plugin": "obp_siem",
+    "severity": "MEDIUM",
+    "enabled": true,
+    "categories": [
+      "Oracle Best Practices"
+    ],
+    "remediation": "Forward tenancy-wide Audit logs, subnet flow logs and bucket write logs to the SIEM. Test ingestion and route critical alerts to confirmed subscribers."
+  },
+  {
+    "id": "OBP-NETWORK",
+    "name": "OBP 1.2 \u00b7 Network design and redundancy",
+    "description": "Evaluates Network design and redundancy using the Oracle OCI compliance checker.",
+    "plugin": "obp_network",
+    "severity": "MEDIUM",
+    "enabled": true,
+    "categories": [
+      "Oracle Best Practices"
+    ],
+    "remediation": "Review hub-and-spoke routing and private connectivity. Verify FastConnect or VPN redundancy and alert the network team on connection loss."
+  },
+  {
+    "id": "OBP-CERTIFICATES",
+    "name": "OBP 1.3 \u00b7 Certificate expiry",
+    "description": "Evaluates Certificate expiry using the Oracle OCI compliance checker.",
+    "plugin": "obp_certificates",
+    "severity": "MEDIUM",
+    "enabled": true,
+    "categories": [
+      "Oracle Best Practices"
+    ],
+    "remediation": "Review each reported certificate and its expiry date. Renew it before expiry, update dependent services and verify they serve the replacement."
+  },
+  {
+    "id": "OBP-DATABASE",
+    "name": "OBP 1.4 \u00b7 Autonomous Database",
+    "description": "Evaluates Autonomous Database using the Oracle OCI compliance checker.",
+    "plugin": "obp_database",
+    "severity": "MEDIUM",
+    "enabled": true,
+    "categories": [
+      "Oracle Best Practices"
+    ],
+    "remediation": "Review the reported Autonomous Database configuration. Restrict public access to approved corporate networks or use a private VCN endpoint. Verify the specific failed database check after the change."
+  },
+  {
+    "id": "OBP-LIMITS",
+    "name": "OBP 1.5 \u00b7 Service limit utilization",
+    "description": "Evaluates Service limit utilization using the Oracle OCI compliance checker.",
+    "plugin": "obp_limits",
+    "severity": "MEDIUM",
+    "enabled": true,
+    "categories": [
+      "Oracle Best Practices"
+    ],
+    "remediation": "Review the reported service and region against expected workload growth. Reduce unused capacity or request a limit increase, then recheck remaining headroom."
+  },
+  {
+    "id": "OBP-CLOUD-GUARD",
+    "name": "OBP 1.6 \u00b7 Cloud Guard",
+    "description": "Evaluates Cloud Guard using the Oracle OCI compliance checker.",
+    "plugin": "obp_cloud_guard",
+    "severity": "MEDIUM",
+    "enabled": true,
+    "categories": [
+      "Oracle Best Practices"
+    ],
+    "remediation": "Cover the tenancy with Cloud Guard targets and tuned configuration, activity and threat detectors. Enable the Cloud Events responder and notify security operations of high and critical problems."
+  },
+  {
+    "id": "OBP-GOVERNANCE",
+    "name": "OBP 1.7 \u00b7 Budgets and quotas",
+    "description": "Evaluates Budgets and quotas using the Oracle OCI compliance checker.",
+    "plugin": "obp_governance",
+    "severity": "MEDIUM",
+    "enabled": true,
+    "categories": [
+      "Oracle Best Practices"
+    ],
+    "remediation": "Define a root-compartment monthly budget and a forecast-based alert. Confirm delivery to the budget owner. Review quota policies for workloads that require spending controls."
+  },
+  {
+    "id": "OBP-IAM",
+    "name": "OBP 1.8 \u00b7 Identity and access management",
+    "description": "Evaluates Identity and access management using the Oracle OCI compliance checker.",
+    "plugin": "obp_iam",
+    "severity": "MEDIUM",
+    "enabled": true,
+    "categories": [
+      "Oracle Best Practices"
+    ],
+    "remediation": "Review administrative groups and policies for separation of duties. Scope grants to the compartments each team manages. Verify the identity provider and local sign-in policies enforce MFA."
+  }
+]

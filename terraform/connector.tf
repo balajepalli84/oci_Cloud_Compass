@@ -77,3 +77,22 @@ resource "oci_logging_log" "connector_run" {
   }
   freeform_tags = var.freeform_tags
 }
+
+resource "oci_events_rule" "release_changes" {
+  count          = local.audit_connector_enabled ? 1 : 0
+  compartment_id = var.compartment_ocid
+  display_name   = "${local.prefix}-release-changes"
+  is_enabled     = true
+  condition = jsonencode({
+    eventType = [for verb in ["create", "update", "delete"] : "com.oraclecloud.objectstorage.${verb}object"]
+    data      = { additionalDetails = { bucketName = [oci_objectstorage_bucket.code.name] } }
+  })
+  actions {
+    actions {
+      action_type = "FAAS"
+      is_enabled  = true
+      function_id = oci_functions_function.event[0].id
+    }
+  }
+  depends_on = [oci_identity_policy.connector_project]
+}

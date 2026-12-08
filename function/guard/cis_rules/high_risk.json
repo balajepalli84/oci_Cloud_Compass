@@ -1,0 +1,24 @@
+[
+  {
+    "id": "PA-1.1",
+    "name": "Identity domain administrators",
+    "plugin": "risk_domain_admin",
+    "description": "Reports confidential applications, direct administrators and users in administrator groups across active identity domains.",
+    "severity": "HIGH",
+    "enabled": true,
+    "categories": [
+      "Privileged Access"
+    ]
+  },
+  {
+    "id": "PA-1.2",
+    "name": "Tenancy administrators, privileged policies and limit increases",
+    "plugin": "risk_tenancy_admin",
+    "description": "Inventories tenancy-wide administrators and policy managers, cross-tenancy access statements, and successful service limit increases requested in the last 90 days.",
+    "severity": "HIGH",
+    "enabled": true,
+    "categories": [
+      "Privileged Access"
+    ]
+  }
+]

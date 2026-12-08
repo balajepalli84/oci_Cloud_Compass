@@ -335,23 +335,24 @@ def _custom_change(svc, user: str, payload: dict, headers) -> tuple[int, str, st
             cur.pop("settings")
         checks = [cur if c.get("name") == name else c for c in checks]
         what = f"changed the input (ctx.settings) of {name}"
-    elif action == "approve":
-        f, seen = str(payload.get("file") or ""), str(payload.get("sha256") or "")
-        raw = store.get(f) if custom.FILE_RE.match(f) else None
-        if raw is None:
-            return _j(404, {"error": f"{f!r} is not in the custom bucket."})
-        if custom.sha256_of(raw) != seen:
-            return _j(409, {"error": "The file changed after you looked at it. Reload, review the new version, then authorize it."})
-        entry = {"name": str(payload.get("name") or "").strip(), "file": f, "sha256": seen,
-                 "scope": payload.get("scope") or "regional", "sharded": bool(payload.get("sharded", True)),
-                 "description": str(payload.get("description") or "")[:300], "approved_by": user,
-                 "approved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        prev = next((c for c in checks if c.get("name") == entry["name"]), None) or {}
-        for k in ("settings", "policy"):
-            if prev.get(k):
-                entry[k] = prev[k]
-        checks = [c for c in checks if c.get("file") != f and c.get("name") != entry["name"]] + [entry]
-        what = f"authorized {entry['name']} ({f}, sha256 {seen[:12]}…)"
+    elif action in ("approve", "reject"):
+        proposal = next((item for item in doc.get("pending_custom_checks", [])
+                         if item["file"] == payload.get("file") and item["sha256"] == payload.get("sha256")), None)
+        if not proposal:
+            return _j(409, {"error": "Reload the pending submissions and review the current file."})
+        if action == "reject":
+            doc["pending_custom_checks"] = [p for p in doc["pending_custom_checks"] if p != proposal]
+            if not svc.config_store.put_if_match(svc.config_object, json.dumps(doc), etag):
+                return _j(409, {"error": "Reload the pending submissions and try again."})
+            audited = _log(svc, user, "custom check rejected", old, doc, etag, headers, extra={"file": proposal["file"]})
+            return _j(200, {"ok": True, "audited": audited})
+        if user == proposal["submitted_by"]:
+            return _j(403, {"error": "A different administrator must approve this submission."})
+        raw = store.get(proposal["file"])
+        if raw is None or custom.sha256_of(raw) != proposal["sha256"]:
+            return _j(409, {"error": "The submitted file has changed. Submit it again for review."})
+        request = {**proposal["request"], "code": raw.decode("utf-8")}
+        return _custom_upload(svc, user, request, headers, doc, etag, old, checks, store, proposal)
     else:
         return _j(400, {"error": "action must be 'approve', 'upload' or 'settings'"})
     doc["custom_checks"] = checks
@@ -364,9 +365,8 @@ def _custom_change(svc, user: str, payload: dict, headers) -> tuple[int, str, st
     return _j(200, {"ok": True, "audited": audited, "note": f"You {what}." + ("" if action == "settings" else " Add a rule that uses it under Function rules.")})
 
 
-def _custom_upload(svc, user, payload, headers, doc, etag, old, checks, store):
-    """Upload a check from the Admin screen: validate it, store it as a new write-once object, save the policy it asks for
-    (if any), and authorize that exact version, all in one step. Every step is checked before anything is written."""
+def _custom_upload(svc, user, payload, headers, doc, etag, old, checks, store, proposal=None):
+    """Stage a submission or activate its reviewed version after independent approval."""
     name = str(payload.get("name") or "").strip()
     code = payload.get("code")
     if not custom.NAME_RE.match(name):
@@ -386,7 +386,7 @@ def _custom_upload(svc, user, payload, headers, doc, etag, old, checks, store):
     if errs:
         return _j(422, {"ok": False, "errors": errs})
     raw = code.encode()
-    file = custom.versioned_name(name, raw)
+    file = proposal["file"] if proposal else custom.versioned_name(name, raw)
     sha = custom.sha256_of(raw)
     previous = next((c for c in checks if c.get("name") == name), None)
     new_rule = payload.get("rule")
@@ -410,11 +410,21 @@ def _custom_upload(svc, user, payload, headers, doc, etag, old, checks, store):
     errs = check(doc)
     if errs:
         return _j(422, {"ok": False, "errors": errs})
-    try:
-        store.put_new(file, raw, "text/x-python")
-    except Exception as e:  # noqa: BLE001
-        log.exception("could not write the custom check")
-        return _j(422, {"ok": False, "errors": [f"Could not save the file to the custom bucket. {_why(e)}"]})
+    pending = list(old.get("pending_custom_checks") or [])
+    if not proposal:
+        if len(pending) >= 64:
+            return _j(409, {"error": "Review the pending submissions before uploading another check."})
+        if not store.put_new(file, raw, "text/x-python"):
+            return _j(409, {"error": "This version already exists. Reload the submissions."})
+        request = {k: payload[k] for k in ("name", "rule", "settings", "description", "sharded", "policy") if k in payload}
+        pending.append({"file": file, "sha256": sha, "submitted_by": user, "request": request})
+        staged = {**old, "pending_custom_checks": pending}
+        if not svc.config_store.put_if_match(svc.config_object, json.dumps(staged), etag):
+            return _j(409, {"error": "The rules changed. Reload and submit again."})
+        audited = _log(svc, user, "custom check submitted", old, staged, etag, headers, extra={"file": file, "sha256": sha})
+        return _j(202, {"ok": True, "pending": True, "file": file, "sha256": sha, "audited": audited})
+    doc["pending_custom_checks"] = [p for p in pending if p["file"] != file]
+    entry["submitted_by"] = proposal["submitted_by"]
     pol_note = ""
     old_pol = (previous or {}).get("policy") or {}
     if has_policy_key and statements:
@@ -1145,6 +1155,16 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             return _j(502, {"error": f"could not list compartments: {type(e).__name__}: {str(e)[:200]}"})
         items = sorted(tree.by_id.values(), key=lambda c: c.path.lower())
         return _j(200, {"root": tree.root_id, "compartments": [{"id": c.id, "name": c.name, "parent_id": c.parent_id, "path": c.path} for c in items]})
+    if route == "custom-source" and method == "GET":
+        file = dict(parse_qsl(parsed_url.query)).get("file")
+        current, _ = _read(svc)
+        pending = next((p for p in (current or {}).get("pending_custom_checks", []) if p["file"] == file), None)
+        if not pending:
+            return _j(404, {"error": "Submission no longer pending."})
+        raw = svc.custom_store.get(file)
+        if raw is None or custom.sha256_of(raw) != pending["sha256"]:
+            return _j(409, {"error": "The file no longer matches the submitted digest."})
+        return _j(200, {"code": raw.decode(), "sha256": pending["sha256"]})
     if route == "custom" and method == "POST":
         return _custom_change(svc, user, payload, headers)
     if route == "validate" and method == "POST":
@@ -1158,6 +1178,8 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         if not etag:
             return _j(400, {"error": "etag is required (reload the rules and try again)"})
         old, _ = _read(svc)
+        if doc.get("pending_custom_checks", []) != (old or {}).get("pending_custom_checks", []):
+            return _j(403, {"error": "Use the custom-check review screen for pending submissions."})
         approved = (old or {}).get("custom_checks") or []
         if any(entry not in approved for entry in doc.get("custom_checks") or []):
             return _j(403, {"error": "Authorize new or changed custom checks through the custom-check review screen."})

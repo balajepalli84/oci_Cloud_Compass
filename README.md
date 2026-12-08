@@ -201,3 +201,13 @@ Deploy the gateway and both HTTP Functions together. Each Function verifies the 
 
 Domain-wide access permits the configured domain-member review routes. Group-restricted access relies on the Identity Domain application assignment. Restrict changes to gateway deployments, Function code and Resource Manager stack state to trusted deployers. Code checksums detect mismatches.
 The first-party Python modules under [function](function) match the packaged release and can be reviewed directly in Git. The Resource Manager deployment uses the versioned archive.
+
+### Security update and custom check review
+
+Uploads appear under **Admin → Checks written by your team**. A second signed-in administrator must review the source, rule settings and requested policy before approving the submitted file. An existing approved version continues running during review. Existing approvals are carried forward. The isolated runner verifies the active approval again on invocation.
+
+Applying this update replaces the custom Function and gives it a new OCID. Update any externally managed policies referencing the old OCID. The runner has HTTPS access to supported Oracle services in its own region through a service gateway. Custom checks that call other regions or public endpoints need region-local runners or an approved network design before upgrading. The other scan Functions retain their existing network.
+
+V3 pagination uses an OCI Vault secret. By default the stack stores the existing signing key in its regional Vault. With an externally managed identity application, supply an existing regional secret in the deployment compartment using `existing_cursor_secret_id`, or supply the Vault and key. Limit access to Resource Manager state, which contains stack-generated secret values. Redeploy warm Functions when rotating the key.
+
+When home-region ingestion is enabled, successful Function updates, API Gateway changes in the Compass compartment, and object changes in the code bucket generate Anomaly Activity entries. The release verification workflow checks source parity and the archive digest, inventories detectable dependencies, and requests GitHub attestations for the archive and SBOM. Verify provenance using `gh attestation verify release/compass-console-release.zip --repo balajepalli84/oci_Cloud_Compass`. Terraform checks the digest and pins the deployed object version. The workflow inventories a prebuilt archive. Packages stripped of distribution metadata can be absent from its SBOM.

@@ -112,8 +112,8 @@ resource "oci_identity_policy" "code_read" {
   compartment_id = var.compartment_ocid
   name           = "${local.prefix}-code-read-project"
   description    = "Lets the functions application read its code archive from the code bucket"
-  statements = [
-    "Allow any-user to read objects in ${local.comp_ref} where all {request.principal.type = 'fnapp', request.principal.id = '${oci_functions_application.app.id}', target.bucket.name = '${oci_objectstorage_bucket.code.name}'}",
+  statements = [for id in concat([oci_functions_application.app.id], oci_functions_application.custom[*].id) :
+    "Allow any-user to read objects in ${local.comp_ref} where all {request.principal.type = 'fnapp', request.principal.id = '${id}', target.bucket.name = '${oci_objectstorage_bucket.code.name}'}"
   ]
 }
 
@@ -145,6 +145,9 @@ locals {
     "Allow any-user to use fn-function in ${local.comp_ref} where all {request.principal.type = 'serviceconnector', request.principal.compartment.id = '${var.compartment_ocid}', target.function.id = '${oci_functions_function.event[0].id}'}",
     "Allow any-user to use fn-invocation in ${local.comp_ref} where all {request.principal.type = 'serviceconnector', request.principal.compartment.id = '${var.compartment_ocid}', target.function.id = '${oci_functions_function.event[0].id}'}",
     ],
+    local.audit_connector_enabled ? [for family in ["fn-function", "fn-invocation"] :
+      "Allow any-user to use ${family} in ${local.comp_ref} where all {request.principal.type = 'cloudevents-rule', request.principal.compartment.id = '${var.compartment_ocid}', target.function.id = '${oci_functions_function.event[0].id}'}"
+    ] : [],
     # The Events rules live in the root compartment and call the event function as their own principal.
     length(local.event_rules) > 0 ? [
       "Allow any-user to use fn-function in ${local.comp_ref} where all {request.principal.type = 'cloudevents-rule', request.principal.compartment.id = '${var.tenancy_ocid}', target.function.id = '${oci_functions_function.event[0].id}'}",
@@ -241,7 +244,7 @@ resource "oci_identity_policy" "fn_destination" {
   name           = "${local.prefix}-fn-destination-project"
   description    = "Lets OCI Config Guard functions send failure notifications to the topic"
   statements = [
-    "Allow any-user to use ons-topics in ${local.comp_ref} where all {request.permission = 'ONS_TOPIC_PUBLISH', request.principal.type = 'fnfunc', request.principal.compartment.id = '${var.compartment_ocid}'}",
+    "Allow any-user to use ons-topics in ${local.comp_ref} where all {request.permission = 'ONS_TOPIC_PUBLISH', request.principal.type = 'fnfunc', request.principal.id = '${oci_functions_function.orchestrator[0].id}'}",
   ]
 }
 
@@ -257,6 +260,9 @@ locals {
 locals {
   custom_policy_statements = concat(
     ["Allow any-user to read objects in ${local.comp_ref} where all {${local.custom_who}, target.bucket.name = '${oci_objectstorage_bucket.custom[0].name}'}"],
+    local.use_nosql ? ["Allow any-user to read nosql-rows in ${local.comp_ref} where all {${local.custom_who}, target.nosql-table.name = '${local.data_names.config}'}"] : [
+      "Allow any-user to read objects in ${local.comp_ref} where all {${local.custom_who}, target.bucket.name = '${local.data_names.config}', target.object.name = 'rules.json'}"
+    ],
     [for s in var.custom_read_policies : "Allow any-user to ${s} where all {${local.custom_who}}"],
   )
 }
