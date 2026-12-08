@@ -164,7 +164,7 @@ class V3Sink:
                 check_at += 1
         history = (previous or {}).get("segments") or []
         segments = ordered_segments(repo, pk, history, at, run_id, status, source)
-        row = finding_row(self.tid, {**finding, "state": state, "run_id": run_id, "lifecycle": lifecycle}, now_ms=at_ms,
+        row = finding_row(self.tid, {**finding, "state": state, "run_id": run_id, "lifecycle": lifecycle or (finding.get("resource") or {}).get("lifecycle_state")}, now_ms=at_ms,
                           service=services.of_type(rtype, finding["resource_id"]), previous=previous,
                           ancestors=ancestors(tree, finding.get("compartment_id")), cis=cis_info(finding["rule_id"]),
                           segments=segments)

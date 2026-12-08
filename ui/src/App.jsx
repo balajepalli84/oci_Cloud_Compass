@@ -826,8 +826,7 @@ const FINDING_COLS = [
   { key: "first", label: "First seen", w: 11, get: (f) => fmtS(f.firstSeen), sort: (f) => f.firstSeen || "" },
   { key: "last", label: "Last seen", w: 11, get: (f) => fmtS(f.lastSeen), sort: (f) => f.lastSeen || "" },
 ];
-const TRACKER_COL = { key: "tracker", label: "Tracker", w: 10, get: (row) => row.tracker?.owner || "Unassigned" };
-const ADMIN_FINDING_COLS = [...FINDING_COLS, TRACKER_COL];
+
 const findingText = (f) => [f.message, f.resource_id, f.description, f.remediation, f.tracker?.owner, f.tracker?.ticket, f.tracker?.notes].filter(Boolean).join(" ");
 
 const RESOURCE_COLS = [
@@ -843,7 +842,7 @@ const RESOURCE_COLS = [
   { key: "chg", label: "Changes", w: 7, get: (r) => r.changes.length, sort: (r) => r.changes.length },
   { key: "last", label: "Last change", w: 8, get: (r) => fmtS(r.lastChange), sort: (r) => r.lastChange || "" },
 ];
-const ADMIN_RESOURCE_COLS = [...RESOURCE_COLS, TRACKER_COL];
+
 
 const feedTypes = { event: "Activity event", configuration: "Configuration change", linked: "Activity + configuration" };
 const feedResource = (row) => row.event?.resource || row.change?.resource;
@@ -1171,7 +1170,7 @@ export default function App() {
   const [fromOverview, setFromOverview] = useState(Boolean(initialFindings.fromOverview));
   const [findingFilters, setFindingFilters] = useState(() => readFindingsPreference("table").filters || {});
   const searchText = [q, findingFilters.sev, findingFilters.rule, findingFilters.res,
-    findingFilters.type, findingFilters.region, findingFilters.tracker,
+    findingFilters.type, findingFilters.region,
     sel.sev, sel.type, sel.region]
     .filter(Boolean).join(" ").trim();
   const searchCompartment = String(findingFilters.comp || sel.comp || "").trim();
@@ -1607,7 +1606,7 @@ export default function App() {
       {["findings","resources","activity","privileged","anomalies"].includes(tab) && <input className="gsearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything: rule, resource, compartment, user, message…" />}
       <small>{label} · {fmt(m.loadedAt)}</small>
       {live && adminSettings() && !adminSettings().enabled && adminSettings().url && <a className="btn ghost" href={adminSettings().url}>Admin sign-in</a>}
-      {live && !["privileged","anomalies"].includes(tab) && (!inTimeline || !rangedTimeline) && <select value={snapshotFindings ? "overview" : days}
+      {live && (["findings","resources","activity"].includes(tab) || (inTimeline && !rangedTimeline)) && <select value={snapshotFindings ? "overview" : days}
         aria-label="History window"
         onChange={(e) => {
           const value = +e.target.value;
@@ -1668,9 +1667,9 @@ export default function App() {
       </div>}
       {snapshotFindings && overviewError && <div className="err">{overviewError}</div>}
       {tab === "findings" && <>
-        <DataTable savedView={savedView} extraFilters={tableFilters} key="findings" findingStatus={{value:findingView,onChange:changeFindingStatus}} onBulk={adminSettings()?.enabled && findingView==="OPEN" ? items=>setSupp(s=>({...s,...items})) : undefined} exportName="Findings" rows={scopedFindings} cols={adminSettings()?.enabled ? ADMIN_FINDING_COLS : FINDING_COLS} q={q} rowText={findingText} onRow={setFinding} defaultSort={{ key: "sev", dir: -1 }} loading={snapshotFindings ? !overviewModel && !overviewError : live && (findingsLoading || searchTransition)} scope={`${category}:${days}:${findingView}:${snapshotFindings}:${searchKey}`} scoped={filteringScope} historyError={!snapshotFindings && (status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError))} more={!searchTransition && moreFindings} onMore={loadOlderFindings} onFilters={setFindingFilters} empty={`No ${findingView.toLowerCase()} findings match.`} findingsPaging />
+        <DataTable savedView={savedView} extraFilters={tableFilters} key="findings" findingStatus={{value:findingView,onChange:changeFindingStatus}} onBulk={adminSettings()?.enabled && findingView==="OPEN" ? items=>setSupp(s=>({...s,...items})) : undefined} exportName="Findings" rows={scopedFindings} cols={FINDING_COLS} q={q} rowText={findingText} onRow={setFinding} defaultSort={{ key: "sev", dir: -1 }} loading={snapshotFindings ? !overviewModel && !overviewError : live && (findingsLoading || searchTransition)} scope={`${category}:${days}:${findingView}:${snapshotFindings}:${searchKey}`} scoped={filteringScope} historyError={!snapshotFindings && (status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError))} more={!searchTransition && moreFindings} onMore={loadOlderFindings} onFilters={setFindingFilters} empty={`No ${findingView.toLowerCase()} findings match.`} findingsPaging />
       </>}
-      {tab === "resources" && <DataTable savedView={savedView} extraFilters={tableFilters} key="resources" exportName="Resources" exportHistory={live ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null} historyButtons={historyButtons} rows={scopedResources} cols={adminSettings()?.enabled ? ADMIN_RESOURCE_COLS : RESOURCE_COLS} q={q} rowText={(r) => r.id} onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }} loading={live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope} historyError={status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)} more={moreFindings} onMore={loadOlderFindings} empty={suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
+      {tab === "resources" && <DataTable savedView={savedView} extraFilters={tableFilters} key="resources" exportName="Resources" exportHistory={live ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null} historyButtons={historyButtons} rows={scopedResources} cols={RESOURCE_COLS} q={q} rowText={(r) => r.id} onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }} loading={live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope} historyError={status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)} more={moreFindings} onMore={loadOlderFindings} empty={suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
       
       {browsingActivity && <>
         

@@ -50,15 +50,21 @@ def build_plugin_finding(rule: Rule, v, run_id: str, region: str, resource: dict
     comp = v.compartment_id or res.get("compartment_id") or tenancy_id
     c = tree.by_id.get(comp)
     name = v.resource_name or res.get("name")
+    details = v.details if isinstance(v.details, dict) else {}
+    search_type = details.get("resource_type") if resource is None else None
+    resource_type = search_type if isinstance(search_type, str) and search_type.strip() else rule.resource_type
+    snapshot_data = snapshot(resource) if resource else {"id": rid, "name": name, "details": v.details}
+    if resource is None and isinstance(details.get("lifecycle_state"), str):
+        snapshot_data["lifecycle_state"] = details["lifecycle_state"]
     sev = (v.severity or rule.severity).upper()
     return {
         "key": finding_key(rule.id, rid, v.check),
         "rule_id": rule.id, "rule_name": rule.name, "severity": sev,
-        "resource_type": rule.resource_type, "resource_id": rid, "resource_name": name,
+        "resource_type": resource_type, "resource_id": rid, "resource_name": name,
         "region": region, "compartment_id": comp, "compartment_path": c.path if c else None,
         "message": v.message, "check": v.check, "plugin": rule.plugin, "details": v.details,
         "remediation": rule.remediation, "description": rule.description, "run_id": run_id,
-        "resource": snapshot(resource) if resource else {"id": rid, "name": name, "details": v.details},
+        "resource": snapshot_data,
     }
 
 

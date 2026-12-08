@@ -29,11 +29,16 @@ def to_current(row: dict) -> dict:
     summary = row.get("summary") or {}
     _, resource_id, _ = keys.split_finding_key(row["fkey"])
     status = row["state"] if row.get("state") in UNCONFIRMED else row["status"]
+    rtype = row.get("rtype") or summary.get("resource_type")
+    details = summary.get("details") or {}
+    scan_details = details if isinstance(details, dict) and str(rtype).startswith("plugin:") else {}
+    reported_type = scan_details.get("resource_type")
+    lifecycle = summary.get("lifecycle") or scan_details.get("lifecycle_state")
     meta = {"rule_id": row["rule_id"], "rule_name": summary.get("rule_name"), "severity": row["severity"],
-            "resource_type": row.get("rtype") or summary.get("resource_type"), "resource_id": resource_id,
+            "resource_type": reported_type if isinstance(reported_type, str) and reported_type else rtype, "resource_id": resource_id,
             "resource_name": summary.get("resource_name"), "region": row.get("region") or summary.get("region"),
             "compartment_path": summary.get("compartment_path"), "compartment_id": summary.get("compartment_id"),
-            "message": row.get("message"), "state": summary.get("lifecycle"),
+            "message": row.get("message"), "state": lifecycle,
             "cis_control": row.get("cis_control"), "cis_level": row.get("cis_level")}
     if summary.get("remediation"):
         meta["remediation"] = summary["remediation"]
