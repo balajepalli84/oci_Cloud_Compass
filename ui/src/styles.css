@@ -732,3 +732,5 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #62
 @media (max-width: 540px) { .anomaly-details { grid-template-columns: 1fr; } .anomaly-details dd { margin-bottom: 5px; } }
 
 .err[role="alert"] li { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.saved-filters{margin:8px 12px;color:var(--ink)}.saved-filters summary{cursor:pointer;font-weight:600;font-size:.85rem}.saved-filters .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.portal-alert-list a{display:inline-block;margin-right:.6rem}

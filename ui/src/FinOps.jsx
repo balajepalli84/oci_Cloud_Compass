@@ -5,9 +5,10 @@ import ResourceOcid from "./ResourceOcid.jsx";
 
 const scopedStyles = `@scope (.finops-content) { ${dashboardStyles} }`;
 
-export default function FinOps({ endpoint }) {
+import SavedFilters from "./SavedFilters.jsx";
+export default function FinOps({ endpoint,savedKey }) {
   return <>
     <style>{scopedStyles}</style>
-    <Dashboard embedded native endpointPath={endpoint} OcidLabel={ResourceOcid} />
+    <Dashboard savedKey={savedKey} FilterPresets={SavedFilters} embedded native endpointPath={endpoint} OcidLabel={ResourceOcid} />
   </>;
 }

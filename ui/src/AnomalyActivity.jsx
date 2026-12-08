@@ -47,7 +47,7 @@ function PrivilegeEvidence({subject,region,api}) {
   </section>;
 }
 
-function AuditDetails({item,api}) {
+export function AuditDetails({item,api}) {
   const {actor={},subject,region}=item;
   const resource=item.resource_ocid || item.tenancy_id;
   const compartment=item.compartment_id;
@@ -135,7 +135,7 @@ function useAnomalyHistory(api, route) {
 
 const createdColumn = {key:"created_at", label:"Created", get:r=>formatTime(r.created_at), sort:r=>r.created_at || ""};
 
-function AuditActivity({api,Table,Drawer,search}) {
+function AuditActivity({api,Table,Drawer,search,savedView}) {
   const [result, more] = useAnomalyHistory(api, "audit-detections");
   const [selected,setSelected]=useState(null);
   const cols=[
@@ -145,7 +145,7 @@ function AuditActivity({api,Table,Drawer,search}) {
     {key:"actor",label:"Principal",get:r=>r.actor?.principal_name || r.actor?.principal_id || "Unavailable"},
   ];
   return <>{result.error && <p role="alert">{result.error}</p>}
-    <Table cols={cols} rows={result.items} q={search} onRow={setSelected}
+    <Table savedView={savedView} cols={cols} rows={result.items} q={search} onRow={setSelected}
       more={!!result.next} onMore={more} historyError={!!result.error} loading={result.loading}
       defaultSort={{key:"title",dir:1}} empty="No matching detections."/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
@@ -153,15 +153,21 @@ function AuditActivity({api,Table,Drawer,search}) {
     </Drawer>}</>;
 }
 
-export default function AnomalyActivity(props) {
+export default function AnomalyActivity(input) {
   const [view,setView]=useState("audit");
+  useEffect(()=>{if(!input.savedView?.key)return;
+    try {const [user]=JSON.parse(input.savedView.key.slice("compass.savedViews.".length));const v=localStorage.getItem("compass.defaultScreen."+user+".anomalyView");
+      if(["cost","audit","registry"].includes(v))setView(v);
+    } catch {}
+  },[input.savedView?.key]);
+  const props={...input,savedView:input.savedView && {...input.savedView,key:input.savedView.key+"."+view}};
   return <section><h2>Anomaly Activity</h2><div className="view-toggle" role="group" aria-label="Anomaly type">
     {[["cost","Service cost"],["audit","Audit detections"],["registry","Container Registry"]].map(([id,label])=><button key={id} aria-pressed={view===id}
       onClick={()=>setView(id)}>{label}</button>)}</div>
     {view==="cost"?<CostActivity {...props}/>:view==="registry"?<RegistryActivity {...props}/>:<AuditActivity {...props}/>}</section>;
 }
 
-function RegistryActivity({api, Table, Drawer, search}) {
+function RegistryActivity({api, Table, Drawer, search,savedView}) {
   const [result, more] = useAnomalyHistory(api, "registry-activity");
   const [selected,setSelected]=useState(null);
   const cols=[
@@ -172,7 +178,7 @@ function RegistryActivity({api, Table, Drawer, search}) {
     {key:"days",label:"Days inactive",get:r=>r.days},
   ];
   return <>{result.error && <p role="alert">{result.error}</p>}
-    <Table cols={cols} rows={result.items} q={search} onRow={setSelected}
+    <Table savedView={savedView} cols={cols} rows={result.items} q={search} onRow={setSelected}
       more={!!result.next} onMore={more} historyError={!!result.error} loading={result.loading}
       defaultSort={{key:"resource_name",dir:1}} empty="No matching detections."/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
@@ -186,7 +192,7 @@ function RegistryActivity({api, Table, Drawer, search}) {
     </Drawer>}</>;
 }
 
-function CostActivity({api,Table,Drawer,search}) {
+function CostActivity({api,Table,Drawer,search,savedView}) {
   const [result,setResult]=useState(null);
   const [error,setError]=useState("");
   const [selected,setSelected]=useState(null);
@@ -199,7 +205,7 @@ function CostActivity({api,Table,Drawer,search}) {
   return <section>
     <p className="mute">Services whose daily spend increased by more than $50 USD in a tenancy. The latest seven comparisons use OCI billing dates.</p>
     {error && <p role="alert">Cost anomalies could not be loaded. {error}</p>}
-    <Table rows={result?.items || []} cols={columns} q={search} onRow={setSelected}
+    <Table savedView={savedView} rows={result?.items || []} cols={columns} q={search} onRow={setSelected}
       loading={!result && !error} defaultSort={{key:"increase",dir:-1}}
       empty={result?.latestComparedDay ? "No anomalies match." : "No completed comparisons are available."}/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>

@@ -6,9 +6,11 @@ from time import monotonic
 from datetime import datetime, timedelta, timezone
 
 
-def publish(store, source, event_id, title, message, at):
+def publish(store, source, event_id, title, message, at, *, links=()):
     key = hashlib.sha256((source+"|"+event_id).encode()).hexdigest()
     doc = {"event_id":key,"source":source,"title":title,"message":message,"event_time":at}
+    if links:
+        doc["links"] = list(links)
     store.put_new(f"portal-alerts/{at[:10]}/{key}.json", json.dumps(doc))
 
 
@@ -46,7 +48,7 @@ def access_diff(before, after, rule, run):
 
 def flush_access(store, snapshot):
     for event in snapshot.get("notifications",[]):
-        publish(store,"privileged-access",event["id"],"Privileged access changed",event["message"],snapshot["published"])
+        publish(store,"privileged-access",event["id"],"Privileged access changed",event["message"],snapshot["published"], links=[["profile", event["id"].split("|",2)[-1]]])
 
 def privileged_audit(store, event, record):
     """Notify on confirmed membership and credential changes affecting a known privileged identity."""
@@ -65,5 +67,5 @@ def privileged_audit(store, event, record):
     for p in profiles(store).values():
         if refs.intersection([p["id"],*p.get("aliases",[])]):
             publish(store,"privileged-access",str(record["event_id"]),"Privileged access changed",
-                    f"{record['label']} · {p['name']}",record["event_time"])
+                    f"{record['label']} · {p['name']}",record["event_time"], links=[["profile",p["id"]]])
             return

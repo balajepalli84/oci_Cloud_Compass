@@ -162,7 +162,8 @@ function TimelineEventRow({ event, expanded, onOpen }) {
   </div>;
 }
 
-export default function TimelineBrowser({ dateControls, active, suppressed, changes, suppressedChanges, inventory, historyDays, activityLoading, changesLoading, showEvent }) {
+import SavedFilters from "./SavedFilters.jsx";
+export default function TimelineBrowser({ savedKey, savedRange,onRange,dateControls, active, suppressed, changes, suppressedChanges, inventory, historyDays, activityLoading, changesLoading, showEvent }) {
   const [mode, setMode] = useState("all");
   const [path, setPath] = useState(UNSELECTED);
   const [view, setView] = useState("active");
@@ -246,6 +247,9 @@ export default function TimelineBrowser({ dateControls, active, suppressed, chan
   return <section className="timeline-browser" aria-label="Event timeline">
     <div className="timeline-entry-heading">
       <h2 ref={heading} tabIndex={-1}>Event timeline</h2>
+      {savedKey && <SavedFilters key={savedKey} storageKey={savedKey}
+        capture={()=>({mode,path,view,type,search,category,user,collapse,descendants,savedRange})}
+        apply={v=>{if(v.savedRange)onRange(v.savedRange);setMode(v.mode);setPath(v.path);setView(v.view);setType(v.type);setSearch(v.search);setCategory(v.category);setUser(v.user);setCollapse(v.collapse);setDescendants(v.descendants);}}/>}
       {loading ? <span className="timeline-count"><Pending>Loading events…</Pending></span> :
         ready && <span className="timeline-count" aria-live="polite">{filtered.length.toLocaleString()} {filtered.length === 1 ? "event" : "events"}</span>}
     </div>

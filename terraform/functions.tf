@@ -115,7 +115,7 @@ resource "oci_functions_function" "worker" {
   timeout_in_seconds = var.function_timeout_seconds
   # Workers are always started detached, which allows a longer limit than the 300 s synchronous maximum.
   detached_mode_timeout_in_seconds = var.worker_detached_timeout_seconds
-  config = merge(local.common_config, { FN_ROLE = "worker", FN_TIMEOUT_SECONDS = tostring(var.worker_detached_timeout_seconds) },
+  config = merge(local.common_config, { FN_ROLE = "worker", COMPASS_VIEWER_URL = local.viewer_enabled ? "https://${oci_apigateway_gateway.viewer[0].hostname}/viewer" : "", FN_TIMEOUT_SECONDS = tostring(var.worker_detached_timeout_seconds) },
     var.enable_custom_checks ? tomap({
       CUSTOM_FUNCTION_ID     = oci_functions_function.custom[0].id
       CUSTOM_INVOKE_ENDPOINT = oci_functions_function.custom[0].invoke_endpoint
@@ -152,6 +152,7 @@ resource "oci_functions_function" "orchestrator" {
   detached_mode_timeout_in_seconds = var.orchestrator_detached_timeout_seconds
   config = merge(local.common_config, {
     FN_TIMEOUT_SECONDS           = tostring(var.orchestrator_detached_timeout_seconds)
+    COMPASS_VIEWER_URL           = local.viewer_enabled ? "https://${oci_apigateway_gateway.viewer[0].hostname}/viewer" : ""
     FN_ROLE                      = "orchestrator"
     NOSQL_CURRENT_FINDINGS_READY = tostring(local.use_nosql && var.nosql_current_findings_ready)
     WORKER_FUNCTION_ID           = oci_functions_function.worker[0].id
@@ -198,7 +199,7 @@ resource "oci_functions_function" "event" {
   display_name       = "event"
   memory_in_mbs      = var.event_memory_mb
   timeout_in_seconds = var.function_timeout_seconds
-  config             = merge(local.common_config, { FN_ROLE = "event", COMPASS_RELEASE_BUCKET = oci_objectstorage_bucket.code.name }, local.v3_env)
+  config             = merge(local.common_config, { FN_ROLE = "event", COMPASS_VIEWER_URL = local.viewer_enabled ? "https://${oci_apigateway_gateway.viewer[0].hostname}/viewer" : "", COMPASS_RELEASE_BUCKET = oci_objectstorage_bucket.code.name }, local.v3_env)
   freeform_tags      = var.freeform_tags
 
   source_details {

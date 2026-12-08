@@ -462,10 +462,10 @@ function Budget({ rows, asOf }) {
   </>;
 }
 
-export default function Dashboard({ onActivity, native = false, auth = null, endpointPath = 'api/dashboard', embedded = false, OcidLabel }) {
+export default function Dashboard({ savedKey, FilterPresets, onActivity, native = false, auth = null, endpointPath = 'api/dashboard', embedded = false, OcidLabel }) {
   const [signedIn, setSignedIn] = useState(native);
   const [checking, setChecking] = useState(!native);
-  const [filters, setFilters] = useState(() => ({ ...days(), snapshot: '1' }));
+  const [filters, setFilters] = useState(() => { const day=embedded && /^#cost=(\d{4}-\d{2}-\d{2})$/.exec(location.hash)?.[1]; return day ? {...days(), from:day,to:day,snapshot:''} : {...days(),snapshot:'1'}; });
   const [draftDates, setDraftDates] = useState(null);
   const [dateInputVersion, setDateInputVersion] = useState(0);
   const [previousRange, setPreviousRange] = useState(null);
@@ -710,6 +710,7 @@ export default function Dashboard({ onActivity, native = false, auth = null, end
       {signedIn && <button className="header-button" onClick={signOut}>Sign out</button>}
     </div></header>}
     <Container className={embedded ? 'finops-content' : 'shell'} aria-label={embedded ? 'FinOps' : undefined}>
+      {savedKey && FilterPresets && <FilterPresets key={savedKey} storageKey={savedKey} capture={()=>filters} apply={v=>{setDraftDates(null);setPreviousRange(null);setFilters(v);setDateInputVersion(i=>i+1);}}/>}
       {!embedded && <div className="heading"><div><h1>Cost and usage</h1><p className="muted">Cloud spend and budget forecasts</p></div>
         {showingResult && result.latestCharge && <p className="fresh">Latest charge period <strong><LocalTime value={result.latestCharge}/></strong></p>}
       </div>}

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+from urllib.parse import quote
 from datetime import datetime, timezone
 
 from .ruleset import SEV_RANK, Rule
@@ -101,6 +103,11 @@ def rule_tag(ids) -> str:
     return ", ".join(ids[:3]) + (f" +{len(ids) - 3} more" if len(ids) > 3 else "")
 
 
+def portal_link(kind: str, key: str) -> str:
+    portal = os.getenv("COMPASS_VIEWER_URL", "").rstrip("/")
+    return f"{portal}/#{kind}={quote(key, safe='')}" if portal and key else ""
+
+
 def format_notification(region: str, rtype: str, run_id: str, title_prefix: str,
                         findings: list[dict], limit: int, location: str) -> tuple[str, str]:
     worst = max(findings, key=lambda f: SEV_RANK[f["severity"]])["severity"]
@@ -112,6 +119,8 @@ def format_notification(region: str, rtype: str, run_id: str, title_prefix: str,
     for f in ordered[:limit]:
         lines.append(f"[{f['severity']}] {f['rule_id']} - {f['rule_name']}")
         lines.append(f"  resource:    {f.get('resource_name')} ({f['resource_id']})")
+        if link := portal_link("finding", f.get("key")):
+            lines.append(f"  Open finding: {link}")
         if f.get("message") and f.get("plugin"):
             lines.append(f"  finding:     {f['message']}")
         lines.append(f"  compartment: {f.get('compartment_path')}")

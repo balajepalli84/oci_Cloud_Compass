@@ -230,9 +230,9 @@ def record(store, event, identities):
         if rule == "AD-035":
             # Privileged Access publishes under this same Audit event identity.
             publish(store, "privileged-access", eid, "Privileged access warning",
-                    f"KMS key disabled · {incident['resource_name'] or incident['resource_id']}", stamp)
+                    f"KMS key disabled · {incident['resource_name'] or incident['resource_id']}", stamp, links=[["detection",f"{stamp[:10]}/{rule}/{key}"]])
         else:
-            publish(store, "audit-detections", key, title, f"{severity} · {rule} · {op}", stamp)
+            publish(store, "audit-detections", key, title, f"{severity} · {rule} · {op}", stamp, links=[["detection",f"{stamp[:10]}/{rule}/{key}"]])
         count += int(created)
     return count
 

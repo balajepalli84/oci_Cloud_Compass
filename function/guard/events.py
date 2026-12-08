@@ -687,6 +687,9 @@ def audit_alerts(svc, ruleset, events: list[dict]) -> int:
                               + (f" from {who.get('ip_address')}" if who.get("ip_address") else ""),
                               f"Resource: {ev.get('resource_name') or ''} {ocid_of(ev) or ev.get('resource_id') or ''}".rstrip(),
                               f"Request: {ev.get('request_id') or ''}"])
+            from .findings import portal_link
+            if link := portal_link("watch", marker):
+                body += f"\nOpen Audit alert: {link}"
             svc.notifier.publish(topic, f"[{w.severity}] OCI Config Guard {w.id}: {w.name}", body)
             sent += 1
     return sent

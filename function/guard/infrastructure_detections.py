@@ -41,7 +41,7 @@ def record(store, event, op, before, after):
                    event_id=eid, event_time=stamp, resource_id=resource, evidence=evidence,
                    reason=REASONS[rule], review=NET_REVIEW if op in NETWORK else COMPUTE_REVIEW)
         added = store.put_new(f"audit-detections/{stamp[:10]}/{rule}/{key}.json", json.dumps(row))
-        publish(store, "audit-detections", key, title, f"{severity} · {rule} · {op}", stamp)
+        publish(store, "audit-detections", key, title, f"{severity} · {rule} · {op}", stamp, links=[["detection",f"{stamp[:10]}/{rule}/{key}"]])
         return int(added)
 
     resource = event.get("resource_id")

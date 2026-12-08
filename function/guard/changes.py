@@ -333,6 +333,9 @@ def format_change_notification(region: str, rtype: str, run_id: str, items: list
             lines.append(f"  change:      {fmt_entry(d)}")
         if len(shown) > 5:
             lines.append(f"  ... {len(shown) - 5} more change(s) in the record")
+        from .findings import portal_link
+        if link := portal_link("change", rec["_key"]):
+            lines.append(f"  Open change: {link}")
         lines += [f"  record:      {history_uri(rec['_key'])}", ""]
     if len(items) > limit:
         lines.append(f"... and {len(items) - limit} more change(s); see the history bucket.")

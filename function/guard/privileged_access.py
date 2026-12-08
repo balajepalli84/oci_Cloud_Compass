@@ -145,7 +145,7 @@ def profile_update(events, store):
         if affected and event_id:
             from .alert_hub import publish
             publish(store, "privileged-access", str(event_id), "Privileged access warning",
-                    f"{op} · {len(affected)} affected privileged profile(s)", at)
+                    f"{op} · {len(affected)} affected privileged profile(s)", at, links=[["profile", rid] for rid in sorted(affected)])
         apps = set().union(*(direct.get(target, set()) for target in targets))
         for rid in affected:
             shard = keys.digest(rid, 1)
@@ -243,7 +243,7 @@ def record_secret_rotation(store, ev):
                                  for app in (profile["id"], *profile.get("aliases", [])) if app):
         from .alert_hub import publish
         publish(store, "privileged-access", str(ev["event_id"]), "Privileged access warning",
-                "Client secret rotated on a privileged application", when.isoformat())
+                "Client secret rotated on a privileged application", when.isoformat(), links=[["profile",p["id"]] for p in profiles(store).values() if p["kind"] == "Confidential application" and set(ids).intersection([p["id"], *p.get("aliases",[])])])
     return True
 
 
@@ -272,7 +272,7 @@ def policy_change(store, ev, record):
         return
     item = {k: record[k] for k in ("event_id","event_time","operation","resource")}
     from .alert_hub import publish
-    publish(store,"privileged-access",str(item["event_id"]),"Privileged policy changed",f"{record['operation']} · {record['resource'].get('name') or rid}",item["event_time"])
+    publish(store,"privileged-access",str(item["event_id"]),"Privileged policy changed",f"{record['operation']} · {record['resource'].get('name') or rid}",item["event_time"], links=[["profile",rid]])
     for _ in range(5):
         raw, tag = store.get_with_etag(ALERTS)
         alerts = json.loads(raw) if raw else []

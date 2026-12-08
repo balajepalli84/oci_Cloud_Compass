@@ -798,6 +798,39 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         return _j(200,{k:row.get(k) for k in ("credentials","credential_note")})
     if route == "portal-alerts" and method == "GET":
         from .alert_hub import recent
+        query = dict(parse_qsl(parsed_url.query))
+        if "record" in query:
+            if user.startswith("unknown ("):
+                return _j(403, {"error":"Sign in to view this alert."})
+            key = query["record"]
+            if re.fullmatch(r"changes/type=[A-Za-z0-9_:-]+/res=[a-f0-9]{16}/\d{10}__[a-f0-9]{24}\.json",key):
+                from .history_shape import compact_change
+                row = svc.history_store.get_json(key) if svc.history_store else None
+                return _j(200, {"change":compact_change(row)}) if row else _j(404, {"error":"This configuration change is unavailable."})
+            if re.fullmatch(r"audit-alerts/dt=(?:\d{4}-\d{2}-\d{2}|unknown)/[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+\.json",key):
+                row = svc.history_store.get_json(key) if svc.history_store else None
+                return _j(200, {"event":row}) if row else _j(404, {"error":"This Audit alert is unavailable."})
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}/AD-\d+/[0-9a-f]{64}", key):
+                from .audit_detections import describe
+                row = svc.store.get_json("audit-detections/" + key + ".json")
+                return _j(200, {"detection":describe(row)}) if row else _j(404, {"error":"This detection is no longer available."})
+            if re.fullmatch(r"\d{4}-\d{2}/[0-9a-f]{64}", key):
+                row = svc.store.get_json("risk-events/" + key + ".json")
+                return _j(200, {"event":row}) if row else _j(404, {"error":"This access event is no longer available."})
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}/[0-9a-f]{64}", key):
+                row = svc.store.get_json("portal-alerts/" + key + ".json")
+                if row and row.get("source") == "audit-detections" and not row.get("links"):
+                    import hashlib
+                    from .high_risk_items import documents
+                    from .audit_detections import describe
+                    rule = re.search(r"\bAD-\d+\b", row.get("message",""))
+                    if rule:
+                        for path, item in documents(svc.store, "audit-detections/"+key[:10]+"/"+rule[0]+"/"):
+                            source_id = path.rsplit("/",1)[-1].removesuffix(".json")
+                            if hashlib.sha256(("audit-detections|"+source_id).encode()).hexdigest() == row["event_id"]:
+                                return _j(200, {"detection":describe(item)})
+                return _j(200, {"alert":row}) if row else _j(404, {"error":"This alert is no longer available."})
+            return _j(400, {"error":"Invalid alert link."})
         return _j(200,{"alerts":recent(svc.store)})
     if route == "credential-privilege" and method == "GET":
         from .audit_detections import OCID, privilege_subject

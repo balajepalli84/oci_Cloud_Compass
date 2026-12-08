@@ -69,9 +69,11 @@ export function PortalAlerts({ api, user, onReviewFinOps }) {
       {showSpike && <li><strong>Daily spending increased</strong>
         <p>USD spending rose by <strong>${Number(spike.increase).toFixed(2)}</strong> between these OCI billing days, shown in your time zone.</p>
         <p>{billingWindow(spike.previous_day)} · ${Number(spike.previous).toFixed(2)}<br/>{billingWindow(spike.day)} · ${Number(spike.current).toFixed(2)}</p>
+        <a href={"#cost="+encodeURIComponent(spike.day)} target="_blank" rel="noopener">View spending for this day</a>
       </li>}
       {[...pending.values()].filter(Boolean).map(alert =>
-        <li key={alert.event_id}><strong>{alert.title}</strong><p>{alert.message}</p><small>{new Date(alert.event_time).toLocaleString()}</small></li>)}
+        <li key={alert.event_id}><strong>{alert.title}</strong><p>{alert.message}</p><small>{new Date(alert.event_time).toLocaleString()}</small><div>{(alert.links?.length ? alert.links : [["alert",alert.event_time.slice(0,10)+"/"+alert.event_id]]).map(([kind,id],i)=>
+          <a key={id} href={"#"+kind+"="+encodeURIComponent(id)} target="_blank" rel="noopener">{kind==="profile"?"View privileged access":kind==="detection"?"View detection":kind==="finding"?"View finding":kind==="access-event"?"View access event":"View alert"}{alert.links?.length>1?" "+(i+1):""} </a>)}</div></li>)}
     </ul>
     <button className="btn" autoFocus onClick={() => dismiss()}>{pending.size === 1 ? "Dismiss" : "Dismiss all"}</button>
     {showSpike && <button className="btn ghost" onClick={() => dismiss(true)}>Review in FinOps</button>}

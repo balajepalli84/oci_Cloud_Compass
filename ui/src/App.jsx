@@ -49,7 +49,7 @@ function saveFindingsPreference(key, value) {
 
 const FINDING_STATUS_OPTIONS = [["OPEN","Active"],["SUPPRESSED","Suppressed"],["RESOLVED","Resolved"]];
 
-function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothing matches.", loading = false, scope, more, onMore, historyButtons, findingsPaging = false, findingStatus, scoped = false, historyError = false, exportName, exportHistory, extraFilters = [], onFilters, onBulk }) {
+function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothing matches.", loading = false, scope, more, onMore, historyButtons, findingsPaging = false, findingStatus, scoped = false, historyError = false, exportName, exportHistory, extraFilters = [], savedView, onFilters, onBulk }) {
   const [saved] = useState(() => findingsPaging ? readFindingsPreference("table") : {});
   const [filters, setFilters] = useState(() => Object.fromEntries(
     Object.entries(saved.filters || {}).filter(([key]) => cols.some(col => col.key === key && col.filterable !== false))
@@ -146,6 +146,8 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
   };
   return (
     <div className="card" style={{ padding: 0 }}>
+      {savedView && <SavedFilters key={savedView.key} storageKey={savedView.key}
+        capture={()=>({...savedView.values, columns:filters, sort})} apply={v=>{setFilters(v.columns||{}); if(v.sort)setSort(v.sort);setPage(1);savedView.apply(v);}} />}
       {(chips.length > 0 || exportName) && <div className="table-actions">
         {chips.length > 0 && <div className="active-filters" aria-label="Active filters">
           {chips.map(({label, value, clear}, i) => <button className="chip" key={i}
@@ -1132,16 +1134,34 @@ function AccountMenu({ email, tab }) {
 
 import {PrivilegedAccess} from "./PrivilegedAccess.jsx";
 import AnomalyActivity from "./AnomalyActivity.jsx";
+import SavedFilters from "./SavedFilters.jsx";
+import {AuditDetails} from "./AnomalyActivity.jsx";
 import {PortalAlerts} from "./PortalAlerts.jsx";
 
 export default function App() {
   const reportJob = useAuditReportJob(adminApi);
+  const [target,setTarget]=useState(()=>new URLSearchParams(location.hash.slice(1)));
+  const [linked,setLinked]=useState(null);
+  useEffect(()=>{const update=()=>setTarget(new URLSearchParams(location.hash.slice(1)));window.addEventListener("hashchange",update);return ()=>window.removeEventListener("hashchange",update);},[]);
   const [initialFindings] = useState(() => window.location.hash === "#findings" ? readFindingsPreference("view") : {});
   const [sm, setSm] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [progress, setProgress] = useState("");
   const [tab, setTab] = useState(() => ["#findings", "#risk-findings"].includes(window.location.hash) ? "findings" : "overview"), [finding, setFinding] = useState(null), [resource, setResource] = useState(null), [label, setLabel] = useState("");
   const [change, setChange] = useState(null), [act, setAct] = useState(null), [q, setQ] = useState(initialFindings.q || ""), [sel, setSel] = useState(initialFindings.sel || {}), [refreshing, setRefreshing] = useState(false);
   const [lastSrc, setLastSrc] = useState(null), [live, setLive] = useState(false), [days, setDays] = useState(initialFindings.days ?? 7), [checking, setChecking] = useState(true);
   const [email, setEmail] = useState("");
+  useEffect(()=>{
+    if(!live)return;
+    let active=true;
+    const findingKey=target.get("finding"), profile=target.get("profile");
+    const record=target.get("watch")||target.get("change")||target.get("detection")||target.get("access-event")||target.get("alert");
+    let request;
+    if(findingKey){setTab("findings");request=loadFindingByKey(findingKey).then(f=>{if(active)setFinding(f);});}
+    else if(record){request=adminApi("GET","portal-alerts?record="+encodeURIComponent(record)).then(v=>{if(active){if(v.change)setChange(v.change);else setLinked(v);}});}
+    else if(profile){setTab("privileged");}
+    else if(target.has("cost") && finopsTabEndpoint()){setTab("finops");}
+    request?.catch(e=>{if(active)setLinked({error:e.message || "The linked record is unavailable."});});
+    return ()=>{active=false;};
+  },[live,target]);
   const [administrator,setAdministrator] = useState(false);
   const [accessStatus,setAccessStatus]=useState("All");
   const [accessRefresh,setAccessRefresh]=useState(0);
@@ -1379,12 +1399,19 @@ export default function App() {
   useEffect(() => {
     apiAvailable().then((ok) => {
       setLive(ok);
-      const openFinOps = ok && finopsTabEndpoint() && window.location.hash === "#finops";
+      const openFinOps = ok && finopsTabEndpoint() && (window.location.hash === "#finops" || target.has("cost"));
       if (openFinOps) {
         setTab("finops");
       }
       if (ok && adminSettings()?.enabled) {
-        adminApi("GET", "whoami").then((account) => {setEmail(account.email || account.user || "");setAdministrator(account.role === "administrator");}).catch(() => {});
+        adminApi("GET", "whoami").then(account=>{
+          const user=account.email || account.user || "";setEmail(user);setAdministrator(account.role === "administrator");
+          if(!location.hash && user) {
+            try {const start=localStorage.getItem("compass.defaultScreen."+user);
+              if(["findings","resources","activity","timeline","finops","privileged","anomalies"].includes(start) && (start!=="finops"||finopsTabEndpoint()))setTab(start);
+            } catch {}
+          }
+        }).catch(()=>{});
       }
       if (ok && !openFinOps) {
         const initialSearch = supportsFindingSearch() ? requestedFindingSearch : undefined;
@@ -1494,7 +1521,10 @@ export default function App() {
   if (live && adminSettings()?.enabled) tabs.push(["privileged","Privileged Access"],["anomalies","Anomaly Activity"]);
   if (administrator) tabs.push(["admin","Admin"]);
   const selectTab = (next) => {
-    closeAll();
+    closeAll(); setLinked(null);
+    if([...target.keys()].some(k=>["finding","profile","detection","access-event","cost","alert","watch","change"].includes(k))){
+      history.replaceState(null,"",location.pathname+location.search);setTarget(new URLSearchParams());
+    }
     const anchor = ["finops", "findings"].includes(next) ? `#${next}` : "";
     if (anchor || ["#finops", "#findings", "#risk-findings"].includes(window.location.hash)) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search + anchor);
@@ -1527,6 +1557,11 @@ export default function App() {
     setFindingView("OPEN");setResourcesSuppressed(false);
     selectTab(next);
   };
+  const savedView=email && {key:"compass.savedViews."+JSON.stringify([email,tab]), values:{q,sel,days,category,findingView,resourcesSuppressed,activityType,ignoredOnly},
+    apply:v=>{setQ(v.q||"");setSel(v.sel||{});setCategory(v.category||"");setDays(v.days??7);setFromOverview(false);
+      if(tab==="findings")setFindingView(v.findingView||"OPEN");
+      if(tab==="resources")setResourcesSuppressed(Boolean(v.resourcesSuppressed));
+      if(tab==="activity"){setActivityType(v.activityType||"all");setIgnoredOnly(Boolean(v.ignoredOnly));}}};
   const historyStreams = tab === "activity" && activityType !== "all" ?
     [activityType === "configuration" ? "changes" : "activity"] : ["changes", "activity"];
   const historyButtons = live && ["activity", "resources"].includes(tab) && historyStreams.some(name => prog[name]?.loadMore) && historyStreams.map(name =>
@@ -1560,7 +1595,14 @@ export default function App() {
     {[timelineData?.error, timelineData?.changesError, timelineData?.activityError].filter(Boolean).map((error,i) => <p key={i} className="err" role="alert">{error}</p>)}
   </div>;
   return (<>
-    {live && adminSettings()?.enabled && email && <PortalAlerts key={email} api={adminApi} user={email}
+    {linked && <Drawer wide dismissOutside onClose={()=>setLinked(null)}>
+      {linked.detection ? <AuditDetails item={linked.detection} api={adminApi}/> : <>
+      <h2>{linked.alert?.title||linked.event?.name||"Alert details"}</h2>
+      {linked.error && <p role="alert">{linked.error}</p>}
+      {linked.alert && <><p>{linked.alert.message}</p><p>{fmt(linked.alert.event_time)}</p><small>This older alert retained its summary only.</small></>}
+      {linked.event && <pre className="def"><OcidText value={JSON.stringify(linked.event,null,2)} /></pre>}</>}
+    </Drawer>}
+    {live && !["finding","profile","detection","access-event","cost","alert","watch","change"].some(k=>target.has(k)) && adminSettings()?.enabled && email && <PortalAlerts key={email} api={adminApi} user={email}
       onReviewFinOps={finopsTabEndpoint() ? () => selectTab("finops") : undefined}/>}
     <header>
       <h1 className="brand-title"><button type="button" onClick={() => selectTab("overview")} aria-label="OCI Cloud Compass home"><span className="brand-symbol"><img src={oracleLogo} alt="" /></span><span>OCI Cloud Compass</span></button></h1>
@@ -1596,9 +1638,9 @@ export default function App() {
       </>}
       {live && adminSettings()?.enabled && <AccountMenu email={email} tab={tab} />}
     </header>
-    {tab==="privileged" ? <main><PrivilegedAccess initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
-      : tab==="anomalies" ? <main><AnomalyActivity key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
-      : inFinOps ? <main><FinOps endpoint={finopsTabEndpoint()} /></main> : <main className={inTimeline ? "timeline-main" : undefined}>
+    {tab==="privileged" ? <main><PrivilegedAccess savedView={savedView} linkedId={target.get("profile")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
+      : tab==="anomalies" ? <main><AnomalyActivity savedView={savedView} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
+      : inFinOps ? <main><FinOps savedKey={target.has("cost")?null:savedView?.key} endpoint={finopsTabEndpoint()} /></main> : <main className={inTimeline ? "timeline-main" : undefined}>
       {tab !== "timeline" && <div className="category-bar"><label>Category <select aria-label="Category" value={category} onChange={(e) => { closeAll(); setCategory(e.target.value); }}>
         <option value="">All categories</option>{categories.map((item) => <option value={categoryKey(item)} key={categoryKey(item)}>{item}</option>)}
       </select></label>
@@ -1631,18 +1673,18 @@ export default function App() {
       </div>}
       {snapshotFindings && overviewError && <div className="err">{overviewError}</div>}
       {tab === "findings" && (snapshotFindings || manualOnly || !(live && pending("findings", parts.findings))) && <>
-        <DataTable extraFilters={tableFilters} key="findings" findingStatus={{value:findingView,onChange:changeFindingStatus}} onBulk={adminSettings()?.enabled && findingView==="OPEN" ? items=>setSupp(s=>({...s,...items})) : undefined} exportName="Findings" rows={searchTransition ? [] : scopedFindings} cols={adminSettings()?.enabled ? ADMIN_FINDING_COLS : FINDING_COLS} q={q} rowText={findingText} onRow={setFinding} defaultSort={{ key: "sev", dir: -1 }} loading={snapshotFindings ? !overviewModel && !overviewError : live && (findingsLoading || searchTransition)} scope={`${category}:${days}:${findingView}:${snapshotFindings}:${searchKey}`} scoped={filteringScope} historyError={!snapshotFindings && (status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError))} more={!searchTransition && moreFindings} onMore={loadOlderFindings} onFilters={setFindingFilters} empty={`No ${findingView.toLowerCase()} findings match.`} findingsPaging />
+        <DataTable savedView={savedView} extraFilters={tableFilters} key="findings" findingStatus={{value:findingView,onChange:changeFindingStatus}} onBulk={adminSettings()?.enabled && findingView==="OPEN" ? items=>setSupp(s=>({...s,...items})) : undefined} exportName="Findings" rows={searchTransition ? [] : scopedFindings} cols={adminSettings()?.enabled ? ADMIN_FINDING_COLS : FINDING_COLS} q={q} rowText={findingText} onRow={setFinding} defaultSort={{ key: "sev", dir: -1 }} loading={snapshotFindings ? !overviewModel && !overviewError : live && (findingsLoading || searchTransition)} scope={`${category}:${days}:${findingView}:${snapshotFindings}:${searchKey}`} scoped={filteringScope} historyError={!snapshotFindings && (status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError))} more={!searchTransition && moreFindings} onMore={loadOlderFindings} onFilters={setFindingFilters} empty={`No ${findingView.toLowerCase()} findings match.`} findingsPaging />
       </>}
-      {tab === "resources" && !(live && pending("findings", parts.findings)) && <DataTable extraFilters={tableFilters} key="resources" exportName="Resources" exportHistory={live ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null} historyButtons={historyButtons} rows={scopedResources} cols={adminSettings()?.enabled ? ADMIN_RESOURCE_COLS : RESOURCE_COLS} q={q} rowText={(r) => r.id} onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }} loading={live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope} historyError={status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)} more={moreFindings} onMore={loadOlderFindings} empty={suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
+      {tab === "resources" && !(live && pending("findings", parts.findings)) && <DataTable savedView={savedView} extraFilters={tableFilters} key="resources" exportName="Resources" exportHistory={live ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null} historyButtons={historyButtons} rows={scopedResources} cols={adminSettings()?.enabled ? ADMIN_RESOURCE_COLS : RESOURCE_COLS} q={q} rowText={(r) => r.id} onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }} loading={live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope} historyError={status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)} more={moreFindings} onMore={loadOlderFindings} empty={suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
       {browsingActivity && activityLoading && !feedRows.length && <Loading what="Loading activity and configuration changes…" />}
       {browsingActivity && (feedRows.length > 0 || !activityLoading) && <>
         {activityLoading && !q.trim() && <div className="history-progress"><Pending>Loading more activity and configuration changes…</Pending></div>}
-        <DataTable extraFilters={tableFilters} historyButtons={historyButtons} rows={feedRows} cols={ACTIVITY_COLS} q={q} rowText={feedSearchText} onRow={openFeedRow}
+        <DataTable savedView={savedView} extraFilters={tableFilters} historyButtons={historyButtons} rows={feedRows} cols={ACTIVITY_COLS} q={q} rowText={feedSearchText} onRow={openFeedRow}
           defaultSort={{ key: "when", dir: -1 }} loading={activityLoading}
           scope={`${category}:${days}:${ignoredOnly}:${activityType}`}
           empty={ignoredOnly ? "No suppressed records match." : "No activity or configuration changes match."} />
       </>}
-      {tab === "timeline" && <TimelineBrowser dateControls={timelineDateControls} inventory={m.resources}
+      {tab === "timeline" && <TimelineBrowser savedRange={timelineDraft} onRange={setTimelineDraft} savedKey={savedView?.key} dateControls={timelineDateControls} inventory={m.resources}
         active={timelineActivity.filter(row => !row.ignored)}
         suppressed={rangedTimeline ? timelineActivity.filter(row => row.ignoredMatches.length > 0) : m.ignoredActivity || []}
         changes={timelineChanges.filter(change => !change.suppressed)}

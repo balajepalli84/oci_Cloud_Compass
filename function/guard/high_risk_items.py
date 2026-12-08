@@ -86,7 +86,7 @@ def capture(store, ev, record):
     store.put_new("risk-events/"+stamp[:7]+"/"+eid+".json",json.dumps(item))
     from .alert_hub import publish
     publish(store, "privileged-access", str(record["event_id"]), "Privileged access warning",
-            " · ".join([*reasons, item["name"]]), stamp)
+            " · ".join([*reasons, item["name"]]), stamp, links=[["access-event",stamp[:7]+"/"+eid]])
 
 
 def documents(store, prefix):

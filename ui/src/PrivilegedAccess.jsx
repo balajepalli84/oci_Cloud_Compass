@@ -111,7 +111,7 @@ function Prices({api}) {
     </details>;
 }
 
-export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All",onClearSearch}) {
+export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All",linkedId,savedView,onClearSearch}) {
   const [descriptions,setDescriptions]=useState({});
   const [records,setRecords]=useState(null),[error,setError]=useState("");
   const accessIndex=useMemo(()=>indexAccess(records || []),[records]);
@@ -144,6 +144,11 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
   },[api]);
   function granted(p){const r=reviews[p.id];return r?.version===p.version && r?.decision==="grant" && Date.parse(r.until)>now;}
   function rejected(p){const r=reviews[p.id];return r?.version===p.version && r?.decision==="deny";}
+  const [openedLink,setOpenedLink]=useState("");
+  useEffect(()=>{if(!linkedId||openedLink===linkedId||!records)return;
+    const p=records.find(r=>r.id===linkedId);setOpenedLink(linkedId);
+    if(p)open(p);else setError("This privileged profile is no longer in the current inventory.");
+  },[linkedId,records,openedLink]);
   function open(p){setSaved("");setSelected(p);setLinkPage(0);setReviewError("");setUntil("");setComment(reviews[p.id]?.comment || "");setQuery(null);setDirection(["User","Confidential application"].includes(p.kind)?"actor":"target");}
   useEffect(()=>{
     if(selected?.kind!=="User") return;
@@ -224,7 +229,8 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
       {(section!=="All items" || priorityFilter || statusFilter!=="All" || search) && <button className="btn ghost" onClick={clearFilters}>Clear all</button>}
     </div>
     <div className="access-switch" aria-label="Review status">{["All","Attention Needed","Granted",rejectedTab].map(s=><button type="button" aria-pressed={statusFilter===s} onClick={()=>setStatusFilter(s)} key={s}>{s} <b>{items.filter(p=>s==="All" || status(p)===s).length}</b></button>)}</div>
-    <Table key={`${section}:${priorityFilter}:${statusFilter}`} rows={items.filter(p=>statusFilter==="All" || status(p)===statusFilter)}
+    <Table savedView={savedView && {...savedView,values:{...savedView.values,section,priorityFilter,statusFilter},apply:v=>{
+      savedView.apply(v);setSection(v.section||"All items");setPriorityFilter(v.priorityFilter||"");setStatusFilter(v.statusFilter||"All");}}} rows={items.filter(p=>statusFilter==="All" || status(p)===statusFilter)}
       cols={cols} q={search} onRow={open} loading={!records && !error}
       rowText={p=>[p.resource_id,p.id,p.compartment,compartmentPath(p),p.domain,p.actor].filter(Boolean).join(" ")} />
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
