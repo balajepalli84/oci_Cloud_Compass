@@ -25,6 +25,7 @@ import io
 import zipfile
 import os
 import secrets
+from itertools import count
 from time import monotonic_ns, perf_counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
@@ -41,6 +42,7 @@ from .plugins import load_all
 from .ruleset import RuleSet, all_tracked, validate
 
 log = logging.getLogger("guard.admin")
+_audit_sequence = count()
 MAX_DOC_BYTES = 1_000_000
 SEVERITIES = ["INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"]
 
@@ -515,7 +517,7 @@ def _log(svc, user: str, action: str, old: dict | None, new: dict, etag: str | N
     now = datetime.now(timezone.utc)
     h = _headers(headers)
     ip = str(h.get("x-forwarded-for") or h.get("x-real-ip") or h.get("fn-http-h-x-forwarded-for") or "").split(",")[0].strip()
-    rec = {"schema_version": 1, "id": f"{now:%Y%m%dT%H%M%S%f}-{monotonic_ns():016x}-{secrets.token_hex(3)}", "at": now.isoformat(), "by": user,
+    rec = {"schema_version": 1, "id": f"{now:%Y%m%dT%H%M%S%f}-{monotonic_ns():016x}-{next(_audit_sequence):016x}-{secrets.token_hex(3)}", "at": now.isoformat(), "by": user,
            "action": action, "object": svc.config_object, "previous_etag": etag,
            "source_ip": ip or None, "user_agent": str(h.get("user-agent") or h.get("fn-http-h-user-agent") or "")[:200] or None,
            "rules_sha256": hashlib.sha256(json.dumps(new, sort_keys=True).encode()).hexdigest(),

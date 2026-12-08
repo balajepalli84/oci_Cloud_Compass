@@ -40,7 +40,23 @@ jobs:
           python -m venv "$RUNNER_TEMP/compass-test"
           "$RUNNER_TEMP/compass-test/bin/python" -m pip install 'pytest>=8,<10'
           export PYTHONPATH="$RUNNER_TEMP/compass/function:$RUNNER_TEMP/compass/python"
-          "$RUNNER_TEMP/compass-test/bin/python" -m pytest tests -q
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          kvzip="$RUNNER_TEMP/kv.zip"
+          curl --fail --location --retry 3 -o "$kvzip" https://github.com/oracle/nosql/releases/download/v25.3.21/kv-ce-25.3.21.zip
+          echo "2acb38be1e9af696d925b57d3126f51dcbf68d42ff19078ab005c4ec50057075  $kvzip" | sha256sum -c -
+          unzip -q "$kvzip" -d "$RUNNER_TEMP"
+          kv="$RUNNER_TEMP/kv-25.3.21/lib"
+          mkdir -p "$RUNNER_TEMP/kvdata"
+          java -jar "$kv/kvstore.jar" kvlite -secure-config disable -root "$RUNNER_TEMP/kvdata" -host 127.0.0.1 -port 5000 >"$RUNNER_TEMP/kvlite.log" 2>&1 &
+          dbpid=$!
+          trap 'kill "$dbpid" ${proxypid:+"$proxypid"} 2>/dev/null || true' EXIT
+          timeout 120 bash -c 'until grep -qi "Created new kvlite store" "$1"; do sleep 1; done' _ "$RUNNER_TEMP/kvlite.log" || { cat "$RUNNER_TEMP/kvlite.log"; exit 1; }
+          java -jar "$kv/httpproxy.jar" -storeName kvstore -helperHosts 127.0.0.1:5000 -hostname 127.0.0.1 -httpPort 8080 >"$RUNNER_TEMP/kvproxy.log" 2>&1 &
+          proxypid=$!
+          timeout 60 bash -c 'until (: >/dev/tcp/127.0.0.1/8080) 2>/dev/null; do sleep 1; done' || { cat "$RUNNER_TEMP/kvproxy.log"; exit 1; }
+          export COMPASS_NOSQL_ENDPOINT=http://127.0.0.1:8080
+          "$RUNNER_TEMP/compass-test/bin/python" -m pytest tests/test_http_identity.py tests/test_release_controls.py tests/v3 -q -ra --junitxml="$RUNNER_TEMP/tests.xml"
+          python -c "import os, xml.etree.ElementTree as ET; assert not ET.parse(os.environ['RUNNER_TEMP']+'/tests.xml').findall('.//skipped'), 'Tests were skipped'"
       - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:
           path: ${{ runner.temp }}/compass

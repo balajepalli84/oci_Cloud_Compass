@@ -1,0 +1,1331 @@
+{
+  "$schema": "../function/guard/rules.schema.json",
+  "version": "1.0",
+  "settings": {
+    "regions": [
+      "all"
+    ],
+    "min_notification_severity": "LOW",
+    "notify_on_resolved": true,
+    "max_findings_per_notification": 25,
+    "use_search_prune": true
+  },
+  "rules": [
+    {
+      "id": "CIS-1.1",
+      "name": "CIS 1.1 Ensure service level admins are created to manage resources of particular service",
+      "description": "To apply least-privilege security principle, one can create service-level administrators in corresponding groups and assigning specific users to each service-level administrative group in a tenancy. This limits administrative access in a tenancy.\n\nIt means service-level administrators can only manage resources of a specific service.\n\nExample policies for global/tenant level service-administrators\n\nAllow group VolumeAdmins to manage volume-family in tenancy\nAllow group ComputeAdmins to manage instance-family in tenancy\nAllow group NetworkAdmins to manage virtual-network-family in tenancy\n\nOrganizations have various ways of defining service-administrators. Some may prefer creating service administrators at a tenant level and some per department or per project or even per application environment (dev/test/production etc.). Either approach works so long as the policies are written to limit access given to the service-administrators.\n\nExample policies for compartment level service-administrators \n\nAllow group NonProdComputeAdmins to manage instance-family in compartment dev\nAllow group ProdComputeAdmins to manage instance-family in compartment production\nAllow group A-Admins to manage instance-family in compartment Project-A\nAllow group A-Admins to manage volume-family in compartment Project-A",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_1_1",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.1 (Level 1)"
+      ],
+      "resource_type": "iam_policy",
+      "remediation": "Create separate IAM groups for service administrators and grant each group access only to its service and assigned compartments."
+    },
+    {
+      "id": "CIS-1.2",
+      "name": "CIS 1.2 Ensure permissions on all resources are given only to the tenancy administrator group",
+      "description": "There is a built-in OCI IAM policy enabling the Administrators group to perform any action within a tenancy. In the OCI IAM console, this policy reads:\n\n\nAllow group Administrators to manage all-resources in tenancy\n\n\nAdministrators create more users, groups, and policies to provide appropriate access to other groups.\n\nAdministrators should not allow any-other-group full access to the tenancy by writing a policy like this:\n\n\nAllow group any-other-group to manage all-resources in tenancy\n\n\nThe access should be narrowed down to ensure the least-privileged principle is applied.",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "plugin": "cis_1_2",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.2 (Level 1)"
+      ],
+      "resource_type": "iam_policy",
+      "remediation": "Reserve tenancy-wide manage all-resources policies for Administrators. Require review of any proposed grant with that scope."
+    },
+    {
+      "id": "CIS-1.3",
+      "name": "CIS 1.3 Ensure IAM administrators cannot update tenancy Administrators group",
+      "description": "Tenancy administrators can create more users, groups, and policies to provide other service administrators access to OCI resources.\n\nFor example, an IAM administrator will need to have access to manage\n resources like compartments, users, groups, dynamic-groups, policies, identity-providers, tenancy tag-namespaces, tag-definitions in the tenancy.\n\nThe policy that gives IAM-Administrators or any other group full access to 'groups' resources should not allow access to the tenancy 'Administrators' group.\n\nThe policy statements would look like:\n\n\nAllow group IAMAdmins to inspect users in tenancy\nAllow group IAMAdmins to use users in tenancy where target.group.name != 'Administrators'\nAllow group IAMAdmins to inspect groups in tenancy\nAllow group IAMAdmins to use groups in tenancy where target.group.name != 'Administrators'\n\n\nNote: You must include separate statements for 'inspect' access, because the target.group.name variable is not used by the ListUsers and ListGroups operations",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "plugin": "cis_1_3",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.3 (Level 1)"
+      ],
+      "resource_type": "iam_policy",
+      "remediation": "Exclude the Administrators group from delegated group-management policies and restrict who can change those policies."
+    },
+    {
+      "id": "CIS-1.4",
+      "name": "CIS 1.4 Ensure IAM password policy requires minimum length of 14 or greater",
+      "description": "Password policies are used to enforce password complexity requirements. IAM password policies can be used to ensure password are at least a certain length and are composed of certain characters.\n\nIt is recommended the password policy require a minimum password length 14 characters and contain 1 non-alphabetic\ncharacter (Number or 'Special Character').",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_1_4",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.4 (Level 1)"
+      ],
+      "resource_type": "identity_domain",
+      "remediation": "Set the identity domain password policy minimum length to at least 14 characters."
+    },
+    {
+      "id": "CIS-1.5",
+      "name": "CIS 1.5 Ensure IAM password policy expires passwords within 365 days",
+      "description": "IAM password policies can require passwords to be rotated or expired after a given number of days. It is recommended that the password policy expire passwords after 365 and are changed immediately based on events.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_1_5",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.5 (Level 1)"
+      ],
+      "resource_type": "identity_domain",
+      "remediation": "Configure the identity domain password lifetime to 365 days or less."
+    },
+    {
+      "id": "CIS-1.6",
+      "name": "CIS 1.6 Ensure IAM password policy prevents password reuse",
+      "description": "IAM password policies can prevent the reuse of a given password by the same user. It is recommended the password policy prevent the reuse of passwords.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_1_6",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.6 (Level 1)"
+      ],
+      "resource_type": "identity_domain",
+      "remediation": "Evaluate password reuse policies are inline with your organizational standard."
+    },
+    {
+      "id": "CIS-1.7",
+      "name": "CIS 1.7 Ensure MFA is enabled for all users with a console password",
+      "description": "Multi-factor authentication is a method of authentication that requires the use of more than one factor to verify a user's identity.\n\nWith MFA enabled in the IAM service, when a user signs in to Oracle Cloud Infrastructure, they are prompted for their user name and password, which is the first factor (something that they know). The user is then prompted to provide a second verification code from a registered MFA device, which is the second factor (something that they have). The two factors work together, requiring an extra layer of security to verify the user's identity and complete the sign-in process.\n\nOCI IAM supports two-factor authentication using a password (first factor) and a device that can generate a time-based one-time password (TOTP) (second factor).\n\nSee [OCI documentation](https://docs.cloud.oracle.com/en-us/iaas/Content/Identity/Tasks/usingmfa.htm) for more details.",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "plugin": "cis_1_7",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.7 (Level 1)"
+      ],
+      "resource_type": "iam_user",
+      "remediation": "Review whether each local console account is still needed. Enforce MFA for retained local accounts, including break-glass accounts. For federated access, require MFA in the enterprise identity provider."
+    },
+    {
+      "id": "CIS-1.8",
+      "name": "CIS 1.8 Ensure user API keys rotate within 90 days or less",
+      "description": "API keys are used by administrators, developers, services and scripts for accessing OCI APIs directly or via SDKs/OCI CLI to search, create, update or delete OCI resources.\n\nThe API key is an RSA key pair. The private key is used for signing the API requests and the public key is associated with a local or synchronized user's profile.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_1_8",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.8 (Level 1)"
+      ],
+      "resource_type": "iam_user",
+      "remediation": "Evaluate if APIs Keys are still used/required and rotate API Keys It is important to secure and rotate an API key every 90 days or less as it provides the same level of access that a user it is associated with has."
+    },
+    {
+      "id": "CIS-1.9",
+      "name": "CIS 1.9 Ensure user customer secret keys rotate within 90 days or less",
+      "description": "Object Storage provides an API to enable interoperability with Amazon S3. To use this Amazon S3 Compatibility API, you need to generate the signing key required to authenticate with Amazon S3.\n\nThis special signing key is an Access Key/Secret Key pair. Oracle generates the Customer Secret key to pair with the Access Key.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_1_9",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.9 (Level 1)"
+      ],
+      "resource_type": "iam_user",
+      "remediation": "Rotate customer secret keys within 90 days and retire the replaced key after updating dependent clients."
+    },
+    {
+      "id": "CIS-1.10",
+      "name": "CIS 1.10 Ensure user auth tokens rotate within 90 days or less",
+      "description": "Auth tokens are authentication tokens generated by Oracle. You use auth tokens to authenticate with APIs that do not support the Oracle Cloud Infrastructure signature-based authentication. If the service requires an auth token, the service-specific documentation instructs you to generate one and how to use it.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_1_10",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.10 (Level 1)"
+      ],
+      "resource_type": "iam_user",
+      "remediation": "Evaluate if Auth Tokens are still used/required and rotate Auth tokens."
+    },
+    {
+      "id": "CIS-1.11",
+      "name": "CIS 1.11 Ensure user IAM Database Passwords rotate within 90 days",
+      "description": "Users can create and manage their database password in their IAM user profile and use that password to authenticate to databases in their tenancy. An IAM database password is a different password than an OCI Console password. Setting an IAM database password allows an authorized IAM user to sign in to one or more Autonomous Databases in their tenancy. An IAM database password is a different password than an OCI Console password. Setting an IAM database password allows an authorized IAM user to sign in to one or more Autonomous Databases in their tenancy.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_1_11",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.11 (Level 1)"
+      ],
+      "resource_type": "iam_user",
+      "remediation": "Rotate IAM database passwords within 90 days and update the consuming database clients."
+    },
+    {
+      "id": "CIS-1.12",
+      "name": "CIS 1.12 Ensure API keys are not created for tenancy administrator users",
+      "description": "Tenancy administrator users have full access to the organization's OCI tenancy. API keys associated with user accounts are used for invoking the OCI APIs via custom programs or clients like CLI/SDKs. The clients are typically used for performing day-to-day operations and should never require full tenancy access. Service-level administrative users with API keys should be used instead.",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "plugin": "cis_1_12",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.12 (Level 1)"
+      ],
+      "resource_type": "iam_user",
+      "remediation": "Use separate non-administrator identities for API automation and remove API keys from tenancy administrator accounts."
+    },
+    {
+      "id": "CIS-1.13",
+      "name": "CIS 1.13 Ensure all OCI IAM user accounts have a valid and current email address",
+      "description": "All OCI IAM local user accounts have an email address field associated with the account. It is recommended to specify an email address that is valid and current.\n\nIf you have an email address in your user profile, you can use the Forgot Password link on the sign on page to have a temporary password sent to you.",
+      "severity": "LOW",
+      "enabled": true,
+      "plugin": "cis_1_13",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.13 (Level 1)"
+      ],
+      "resource_type": "iam_user",
+      "remediation": "Add emails to users to allow them to use the 'Forgot Password' feature and uniquely identify the user. For service accounts it could be a mail alias."
+    },
+    {
+      "id": "CIS-1.14",
+      "name": "CIS 1.14 Ensure Instance Principal authentication is used for OCI instances, OCI Cloud Databases and OCI Functions to access OCI resources.",
+      "description": "OCI instances, OCI database and OCI functions can access other OCI resources either via an OCI API key associated to a user or by being including in a Dynamic Group that has an IAM policy granting it the required access. Access to OCI Resources refers to making API calls to another OCI resource like Object Storage, OCI Vaults, etc.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_1_14",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.14 (Level 1)"
+      ],
+      "remediation": "Use instance or resource principals for workloads and scope their policies to the resources each workload needs."
+    },
+    {
+      "id": "CIS-1.15",
+      "name": "CIS 1.15 Ensure storage service-level admins cannot delete resources they manage",
+      "description": "To apply the separation of duties security principle, one can restrict service-level administrators from being able to delete resources they are managing. It means service-level administrators can only manage resources of a specific service but not delete resources for that specific service.\n\nExample policies for global/tenant level for block volume service-administrators:\n\nAllow group VolumeUsers to manage volumes in tenancy where request.permission!='VOLUME_DELETE'\nAllow group VolumeUsers to manage volume-backups in tenancy where request.permission!='VOLUME_BACKUP_DELETE'\n\nExample policies for global/tenant level for file storage system service-administrators:\n\nAllow group FileUsers to manage file-systems in tenancy where request.permission!='FILE_SYSTEM_DELETE'\nAllow group FileUsers to manage mount-targets in tenancy where request.permission!='MOUNT_TARGET_DELETE'\nAllow group FileUsers to manage export-sets in tenancy where request.permission!='EXPORT_SET_DELETE'\n\n\nExample policies for global/tenant level for object storage system service-administrators:\n\nAllow group BucketUsers to manage objects in tenancy where request.permission!='OBJECT_DELETE'\nAllow group BucketUsers to manage buckets in tenancy where request.permission!='BUCKET_DELETE'",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_1_15",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.15 (Level 2)"
+      ],
+      "resource_type": "iam_policy",
+      "remediation": "To apply a separation of duties security principle, it is recommended to restrict service-level administrators from being able to delete resources they are managing."
+    },
+    {
+      "id": "CIS-1.16",
+      "name": "CIS 1.16 Ensure OCI IAM credentials unused for 45 days or more are disabled",
+      "description": "OCI IAM Local users can access OCI resources using different credentials, such as passwords or API keys. It is recommended that credentials that have been unused for 45 days or more be deactivated or removed.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_1_16",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.16 (Level 1)"
+      ],
+      "resource_type": "iam_user",
+      "remediation": "Review last-use dates and disable credentials that have gone unused for at least 45 days."
+    },
+    {
+      "id": "CIS-1.17",
+      "name": "CIS 1.17 Ensure there is only one active API Key for any single OCI IAM user.",
+      "description": "API Keys are long-term credentials for an OCI IAM user. They can be used to make programmatic requests to the OCI APIs directly or via, OCI SDKs or the OCI CLI.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_1_17",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.17 (Level 1)"
+      ],
+      "resource_type": "iam_user",
+      "remediation": "Allow only one active API key per user outside a controlled rotation window."
+    },
+    {
+      "id": "CIS-2.1",
+      "name": "CIS 2.1 Ensure no security lists allow ingress from 0.0.0.0/0 to port 22.",
+      "description": "Security lists provide stateful or stateless filtering of ingress/egress network traffic to OCI resources on a subnet level. It is recommended that no security group allows unrestricted ingress access to port 22.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_2_1",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.1 (Level 1)"
+      ],
+      "resource_type": "security_list",
+      "remediation": "Review the security lists. If they are not used(attached to a subnet) they should be deleted if possible or empty. For attached security lists it is recommended to restrict the CIDR block to only allow access to Port 22 from known networks."
+    },
+    {
+      "id": "CIS-2.2",
+      "name": "CIS 2.2 Ensure no security lists allow ingress from 0.0.0.0/0 to port 3389.",
+      "description": "Security lists provide stateful or stateless filtering of ingress/egress network traffic to OCI resources on a subnet level. It is recommended that no security group allows unrestricted ingress access to port 3389.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_2_2",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.2 (Level 1)"
+      ],
+      "resource_type": "security_list",
+      "remediation": "Reject security-list rules that open RDP to the internet. Allow port 3389 only from approved management sources."
+    },
+    {
+      "id": "CIS-2.3",
+      "name": "CIS 2.3 Ensure no network security groups allow ingress from 0.0.0.0/0 to port 22.",
+      "description": "Network security groups provide stateful filtering of ingress/egress network traffic to OCI resources. It is recommended that no security group allows unrestricted ingress access to port 22.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_2_3",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.3 (Level 1)"
+      ],
+      "resource_type": "network_security_group",
+      "remediation": "Limit network security group SSH ingress to approved management sources and reject world-open port 22 rules."
+    },
+    {
+      "id": "CIS-2.4",
+      "name": "CIS 2.4 Ensure no network security groups allow ingress from 0.0.0.0/0 to port 3389.",
+      "description": "Network security groups provide stateful filtering of ingress/egress network traffic to OCI resources. It is recommended that no security group allows unrestricted ingress access to port 3389.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_2_4",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.4 (Level 1)"
+      ],
+      "resource_type": "network_security_group",
+      "remediation": "Limit network security group RDP ingress to approved management sources and reject world-open port 3389 rules."
+    },
+    {
+      "id": "CIS-2.5",
+      "name": "CIS 2.5 Ensure the default security list of every VCN restricts all traffic except ICMP within VCN.",
+      "description": "A default security list is created when a Virtual Cloud Network (VCN) is created and attached to the public subnets in the VCN. Security lists provide stateful or stateless filtering of ingress and egress network traffic to OCI resources in the VCN. It is recommended that the default security list does not allow unrestricted ingress and egress access to resources in the VCN.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_2_5",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.5 (Level 1)"
+      ],
+      "resource_type": "security_list",
+      "remediation": "Create specific custom security lists with workload specific rules and attach to subnets."
+    },
+    {
+      "id": "CIS-2.6",
+      "name": "CIS 2.6 Ensure Oracle Integration Cloud (OIC) access is restricted to allowed sources.",
+      "description": "Oracle Integration (OIC) is a complete, secure, but lightweight integration solution that enables you to connect your applications in the cloud. It simplifies connectivity between your applications and connects both your applications that live in the cloud and your applications that still live on premises. Oracle Integration provides secure, enterprise-grade connectivity regardless of the applications you are connecting or where they reside. OIC instances are created within an Oracle managed secure private network with each having a public endpoint. The capability to configure ingress filtering of network traffic to protect your OIC instances from unauthorized network access is included. It is recommended that network access to your OIC instances be restricted to your approved corporate IP Addresses or Virtual Cloud Networks (VCN)s.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_2_6",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.6 (Level 1)"
+      ],
+      "resource_type": "integration_instance",
+      "remediation": "It is recommended that OIC Network Access is restricted to your corporate IP Addresses or VCNs for OIC Instances."
+    },
+    {
+      "id": "CIS-2.7",
+      "name": "CIS 2.7 Ensure Oracle Analytics Cloud (OAC) access is restricted to allowed sources or deployed within a Virtual Cloud Network.",
+      "description": "Oracle Analytics Cloud (OAC) is a scalable and secure public cloud service that provides a full set of capabilities to explore and perform collaborative analytics for you, your workgroup, and your enterprise. OAC instances provide ingress filtering of network traffic or can be deployed with in an existing Virtual Cloud Network VCN. It is recommended that all new OAC instances be deployed within a VCN and that the Access Control Rules are restricted to your corporate IP Addresses or VCNs for existing OAC instances.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_2_7",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.7 (Level 1)"
+      ],
+      "resource_type": "analytics_instance",
+      "remediation": "It is recommended that all new OAC instances be deployed within a VCN and that the Access Control Rules are restricted to your corporate IP Addresses or VCNs for existing OAC instances."
+    },
+    {
+      "id": "CIS-2.8",
+      "name": "CIS 2.8 Ensure Oracle Autonomous Shared Database (ADB) access is restricted or deployed within a VCN.",
+      "description": "Oracle Autonomous Database Shared (ADB-S) automates database tuning, security, backups, updates, and other routine management tasks traditionally performed by DBAs. ADB-S provide ingress filtering of network traffic or can be deployed within an existing Virtual Cloud Network (VCN). It is recommended that all new ADB-S databases be deployed within a VCN and that the Access Control Rules are restricted to your corporate IP Addresses or VCNs for existing ADB-S databases.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_2_8",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.8 (Level 1)"
+      ],
+      "resource_type": "autonomous_database",
+      "remediation": "It is recommended that all new ADB-S databases be deployed within a VCN and that the Access Control Rules are restricted to your corporate IP Addresses or VCNs for existing ADB-S databases."
+    },
+    {
+      "id": "CIS-3.1",
+      "name": "CIS 3.1 Ensure Compute Instance Legacy Metadata service endpoint is disabled.",
+      "description": "Compute Instances that utilize Legacy MetaData service endpoints (IMDSv1) are susceptible to potential SSRF attacks. To bolster security measures, it is strongly advised to reconfigure Compute Instances to adopt Instance Metadata Service v2, aligning with the industry's best security practices.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_3_1",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 3.1 (Level 2)"
+      ],
+      "resource_type": "compute_instance",
+      "remediation": "It is recommended that all OCI instances use Instance Metadata Service version 2 (IMDSv2)."
+    },
+    {
+      "id": "CIS-3.2",
+      "name": "CIS 3.2 Ensure Secure Boot is enabled on Compute Instance.",
+      "description": "Shielded Instances with Secure Boot enabled prevents unauthorized boot loaders and operating systems from booting. This prevent rootkits, bootkits, and unauthorized software from running before the operating system loads. Secure Boot verifies the digital signature of the system's boot software to check its authenticity. The digital signature ensures the operating system has not been tampered with and is from a trusted source. When the system boots and attempts to execute the software, it will first check the digital signature to ensure validity. If the digital signature is not valid, the system will not allow the software to run. Secure Boot is a feature of UEFI(Unified Extensible Firmware Interface) that only allows approved operating systems to boot up.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_3_2",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 3.2 (Level 2)"
+      ],
+      "resource_type": "compute_instance",
+      "remediation": "Evaluate if creating a new instance and using Secure Boot is feasible."
+    },
+    {
+      "id": "CIS-3.3",
+      "name": "CIS 3.3 Ensure In-transit Encryption is enabled on Compute Instance.",
+      "description": "The Block Volume service provides the option to enable in-transit encryption for paravirtualized volume attachments on virtual machine (VM) instances.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_3_3",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 3.3 (Level 1)"
+      ],
+      "resource_type": "compute_instance",
+      "remediation": "Evaluate if creating a new instance and using in-transit encryption."
+    },
+    {
+      "id": "CIS-4.1",
+      "name": "CIS 4.1 Ensure default tags are used on resources.",
+      "description": "Using default tags is a way to ensure all resources that support tags are tagged during creation. Tags can be based on static values or based on computed values. It is recommended to setup default tags early on to ensure all created resources will get tagged.\nTags are scoped to Compartments and are inherited by Child Compartments. The recommendation is to create default tags like \u201cCreatedBy\u201d at the Root Compartment level to ensure all resources get tagged.\nWhen using Tags it is important to ensure that Tag Namespaces are protected by IAM Policies otherwise this will allow users to change tags or tag values.\nDepending on the age of the OCI Tenancy there may already be Tag defaults setup at the Root Level and no need for further action to implement this action.",
+      "severity": "LOW",
+      "enabled": true,
+      "plugin": "cis_4_1",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.1 (Level 1)"
+      ],
+      "remediation": "Define tag defaults on deployment compartments and validate mandatory tags in provisioning."
+    },
+    {
+      "id": "CIS-4.2",
+      "name": "CIS 4.2 Create at least one notification topic and subscription to receive monitoring alerts.",
+      "description": "Notifications provide a multi-channel messaging service that allow users and applications to be notified of events of interest occurring within OCI. Messages can be sent via eMail, HTTPs, PagerDuty, Slack or the OCI Function service. Some channels, such as eMail require confirmation of the subscription before it becomes active.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_2",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.2 (Level 1)"
+      ],
+      "remediation": "Provision a notification topic with a confirmed subscription and test delivery before enabling alerts."
+    },
+    {
+      "id": "CIS-4.3",
+      "name": "CIS 4.3 Ensure a notification is configured for Identity Provider changes.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when Identity Providers are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments. It is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_3",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.3 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when Identity Providers are created, updated or deleted."
+    },
+    {
+      "id": "CIS-4.4",
+      "name": "CIS 4.4 Ensure a notification is configured for IdP group mapping changes.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when Identity Provider Group Mappings are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments. It is recommended to create the Event rule at the root compartment level",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_4",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.4 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when Identity Provider Group Mappings are created, updated or deleted."
+    },
+    {
+      "id": "CIS-4.5",
+      "name": "CIS 4.5 Ensure a notification is configured for IAM group changes.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when IAM Groups are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_5",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.5 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when IAM Groups are created, updated or deleted"
+    },
+    {
+      "id": "CIS-4.6",
+      "name": "CIS 4.6 Ensure a notification is configured for IAM policy changes.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when IAM Policies are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_6",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.6 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when IAM Policies are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level."
+    },
+    {
+      "id": "CIS-4.7",
+      "name": "CIS 4.7 Ensure a notification is configured for user changes.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when IAM Users are created, updated, deleted, capabilities updated, or state updated. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_7",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.7 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when IAM Users are created, updated, deleted, capabilities updated, or state updated"
+    },
+    {
+      "id": "CIS-4.8",
+      "name": "CIS 4.8 Ensure a notification is configured for VCN changes.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when Virtual Cloud Networks are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_8",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.8 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when Virtual Cloud Networks are created, updated or deleted."
+    },
+    {
+      "id": "CIS-4.9",
+      "name": "CIS 4.9 Ensure a notification is configured for changes to route tables.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when route tables are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_9",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.9 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when route tables are created, updated or deleted"
+    },
+    {
+      "id": "CIS-4.10",
+      "name": "CIS 4.10 Ensure a notification is configured for security list changes.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when security lists are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_10",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.10 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when security lists are created, updated or deleted."
+    },
+    {
+      "id": "CIS-4.11",
+      "name": "CIS 4.11 Ensure a notification is configured for network security group changes.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when network security groups are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_11",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.11 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when network security groups are created, updated or deleted."
+    },
+    {
+      "id": "CIS-4.12",
+      "name": "CIS 4.12 Ensure a notification is configured for changes to network gateways.",
+      "description": "It is recommended to setup an Event Rule and Notification that gets triggered when Network Gateways are created, updated, deleted, attached, detached, or moved. This recommendation includes Internet Gateways, Dynamic Routing Gateways, Service Gateways, Local Peering Gateways, and NAT Gateways. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_12",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.12 (Level 1)"
+      ],
+      "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when Network Gateways are created, updated, deleted, attached, detached, or moved. This recommendation includes Internet Gateways, Dynamic Routing Gateways, Service Gateways, Local Peering Gateways, and NAT Gateways. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level."
+    },
+    {
+      "id": "CIS-4.13",
+      "name": "CIS 4.13 Ensure VCN flow logging is enabled for all subnets.",
+      "description": "VCN flow logs record details about traffic that has been accepted or rejected based on the security list rule.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_13",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.13 (Level 2)"
+      ],
+      "resource_type": "subnet",
+      "remediation": "Enable VCN flow logs as this will allow you to monitor traffic flowing within your virtual network and can be used to detect anomalous traffic."
+    },
+    {
+      "id": "CIS-4.14",
+      "name": "CIS 4.14 Ensure Cloud Guard is enabled in the root compartment of the tenancy.",
+      "description": "Cloud Guard detects misconfigured resources and insecure activity within a tenancy and provides security administrators with the visibility to resolve these issues. Upon detection, Cloud Guard can suggest, assist, or take corrective actions to mitigate these issues. Cloud Guard should be enabled in the root compartment of your tenancy with the default configuration, activity detectors and responders.",
+      "severity": "HIGH",
+      "enabled": true,
+      "plugin": "cis_4_14",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.14 (Level 1)"
+      ],
+      "resource_type": "cloud_guard",
+      "remediation": "Enable Cloud Guard at the tenancy level through an approved administrator and review target coverage."
+    },
+    {
+      "id": "CIS-4.15",
+      "name": "CIS 4.15 Ensure a notification is configured for Oracle Cloud Guard problems detected.",
+      "description": "Cloud Guard detects misconfigured resources and insecure activity within a tenancy and provides security administrators with the visibility to resolve these issues. Upon detection, Cloud Guard generates a Problem. It is recommended to setup an Event Rule and Notification that gets triggered when Oracle Cloud Guard Problems are created, dismissed or remediated. Event Rules are compartment scoped and will detect events in child compartments. It is recommended to create the Event rule at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_15",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.15 (Level 2)"
+      ],
+      "remediation": "Route Cloud Guard problem-detection events to a confirmed security operations subscription."
+    },
+    {
+      "id": "CIS-4.16",
+      "name": "CIS 4.16 Ensure customer created Customer Managed Key (CMK) is rotated at least annually.",
+      "description": "Oracle Cloud Infrastructure Vault securely stores master encryption keys that protect your encrypted data. You can use the Vault service to rotate keys to generate new cryptographic material. Periodically rotating keys limits the amount of data encrypted by one key version.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_16",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.16 (Level 1)"
+      ],
+      "resource_type": "kms_key",
+      "remediation": "Review the latest key version in Vault. Rotate customer-managed master encryption keys at least annually and verify the new key version."
+    },
+    {
+      "id": "CIS-4.17",
+      "name": "CIS 4.17 Ensure write level Object Storage logging is enabled for all buckets.",
+      "description": "Object Storage write logs will log all write requests made to objects in a bucket.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_17",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.17 (Level 2)"
+      ],
+      "resource_type": "object_storage_bucket",
+      "remediation": "Enable write logging for object storage buckets. This will provide more visibility into changes to objects in your buckets."
+    },
+    {
+      "id": "CIS-4.18",
+      "name": "CIS 4.18 Ensure a notification is configured for Local OCI User Authentication.",
+      "description": "It is recommended that an Event Rule and Notification be set up when a user in the via OCI local authentication. Event Rules are compartment-scoped and will detect events in child compartments. This Event rule is required to be created at the root compartment level.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_4_18",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.18 (Level 1)"
+      ],
+      "remediation": "Configure and test notifications for local OCI user authentication against a monitored security topic."
+    },
+    {
+      "id": "CIS-5.1.1",
+      "name": "CIS 5.1.1 Ensure no Object Storage buckets are publicly visible.",
+      "description": "A bucket is a logical container for storing objects. It is associated with a single compartment that has policies that determine what action a user can perform on a bucket and on all the objects in the bucket. It is recommended that no bucket be publicly accessible.",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "plugin": "cis_5_1_1",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.1.1 (Level 1)"
+      ],
+      "resource_type": "object_storage_bucket",
+      "remediation": "Set bucket access to private in deployment templates and restrict permission to change public access."
+    },
+    {
+      "id": "CIS-5.1.2",
+      "name": "CIS 5.1.2 Ensure Object Storage Buckets are encrypted with a Customer Managed Key (CMK).",
+      "description": "Oracle Object Storage buckets support encryption with a Customer Managed Key (CMK). By default, Object Storage buckets are encrypted with an Oracle managed key.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_5_1_2",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.1.2 (Level 2)"
+      ],
+      "resource_type": "object_storage_bucket",
+      "remediation": "Use Customer Managed Keys(CMK) for encryption of Object Storage buckets. This provides an additional level of security on your data by allowing you to manage your own encryption key lifecycle management for the bucket."
+    },
+    {
+      "id": "CIS-5.1.3",
+      "name": "CIS 5.1.3 Ensure Versioning is Enabled for Object Storage Buckets.",
+      "description": "A bucket is a logical container for storing objects. Object versioning is enabled at the bucket level and is disabled by default upon creation. Versioning directs Object Storage to automatically create an object version each time a new object is uploaded, an existing object is overwritten, or when an object is deleted. You can enable object versioning at bucket creation time or later.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_5_1_3",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.1.3 (Level 2)"
+      ],
+      "resource_type": "object_storage_bucket",
+      "remediation": "Enable object versioning in storage buckets as this provides for additional safeguard of integrity of your data."
+    },
+    {
+      "id": "CIS-5.2.1",
+      "name": "CIS 5.2.1 Ensure Block Volumes are encrypted with Customer Managed Keys.",
+      "description": "Oracle Cloud Infrastructure Block Volume service lets you dynamically provision and manage block storage volumes. By default, the Oracle service manages the keys that encrypt this block volume. Block Volumes can also be encrypted using a customer managed key.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_5_2_1",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.2.1 (Level 2)"
+      ],
+      "resource_type": "block_volume",
+      "remediation": "Use Customer Managed Keys(CMK) for encryption of block volumes. This provides an additional level of security on your data by allowing you to manage your own encryption key lifecycle management for the block volume."
+    },
+    {
+      "id": "CIS-5.2.2",
+      "name": "CIS 5.2.2 Ensure Boot Volumes are encrypted with Customer Managed Key.",
+      "description": "When you launch a virtual machine (VM) or bare metal instance based on a platform image or custom image, a new boot volume for the instance is created in the same compartment. That boot volume is associated with that instance until you terminate the instance. By default, the Oracle service manages the keys that encrypt this boot volume. Boot Volumes can also be encrypted using a customer managed key.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_5_2_2",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.2.2 (Level 2)"
+      ],
+      "resource_type": "boot_volume",
+      "remediation": "Use Customer Managed Keys(CMK) for encryption of boot volumes. This provides an additional level of security on your data by allowing you to manage your own encryption key lifecycle management for the boot volume."
+    },
+    {
+      "id": "CIS-5.3.1",
+      "name": "CIS 5.3.1 Ensure File Storage Systems are encrypted with Customer Managed Keys.",
+      "description": "Oracle Cloud Infrastructure File Storage service (FSS) provides a durable, scalable, secure, enterprise-grade network file system. By default, the Oracle service manages the keys that encrypt FSS file systems. FSS file systems can also be encrypted using a customer managed key.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_5_3_1",
+      "categories": [
+        "CIS",
+        "CIS L2"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.3.1 (Level 2)"
+      ],
+      "resource_type": "file_system",
+      "remediation": "Use Customer Managed Keys(CMK) for encryption of OCI FSS file systems. This provides an additional level of security on your data by allowing you to manage your own encryption key lifecycle management for the file systems."
+    },
+    {
+      "id": "CIS-6.1",
+      "name": "CIS 6.1 Create at least one compartment in your tenancy to store cloud resources.",
+      "description": "When you sign up for Oracle Cloud Infrastructure, Oracle creates your tenancy, which is the root compartment that holds all your cloud resources. You then create additional compartments within the tenancy (root compartment) and corresponding policies to control access to the resources in each compartment.\n\nCompartments allow you to organize and control access to your cloud resources. A compartment is a collection of related resources (such as instances, databases, virtual cloud networks, block volumes) that can be accessed only by certain groups that have been given permission by an administrator.",
+      "severity": "LOW",
+      "enabled": true,
+      "plugin": "cis_6_1",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 6.1 (Level 1)"
+      ],
+      "remediation": "Create workload compartments before provisioning resources and grant deployment access at compartment scope."
+    },
+    {
+      "id": "CIS-6.2",
+      "name": "CIS 6.2 Ensure no resources are created in the root compartment.",
+      "description": "When you create a cloud resource such as an instance, block volume, or cloud network, you must specify to which compartment you want the resource to belong. Placing resources in the root compartment makes it difficult to organize and isolate those resources.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "plugin": "cis_6_2",
+      "categories": [
+        "CIS",
+        "CIS L1"
+      ],
+      "references": [
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 6.2 (Level 1)"
+      ],
+      "remediation": "Target workload compartments in deployment pipelines and restrict resource creation in the tenancy root."
+    },
+    {
+      "id": "GOV-001",
+      "name": "Compartments must carry a CostCenter tag",
+      "description": "Flags compartments (other than the root) that are missing the required tags. Set the tags in the editor; the sample requires the Finance.CostCenter defined tag. Why it matters: without it, the compartment's cost cannot be charged back to a team.",
+      "plugin": "required_tags",
+      "resource_types": [
+        "compartment"
+      ],
+      "severity": "LOW",
+      "scope": {},
+      "settings": {
+        "required": [
+          "defined:Finance.CostCenter"
+        ]
+      },
+      "notify": {
+        "mode": "none"
+      },
+      "remediation": "Add the required tag to the compartment with the owning cost center."
+    },
+    {
+      "id": "TAG-001",
+      "name": "Required cost-center and owner tags",
+      "description": "Flags compute instances, buckets, block and boot volumes, Autonomous Databases and VCNs that are missing the required tags: Finance.CostCenter (defined tag) and Owner (freeform tag, which must be an @example.com email address in the sample rules). The finding message lists exactly which tags are missing or wrong. Why it matters: untagged resources cannot be charged to a team or traced to a person who owns them.",
+      "plugin": "required_tags",
+      "severity": "MEDIUM",
+      "resource_types": [
+        "compute_instance",
+        "object_storage_bucket",
+        "block_volume",
+        "boot_volume",
+        "autonomous_database",
+        "vcn"
+      ],
+      "scope": {},
+      "settings": {
+        "required": [
+          "defined:Finance.CostCenter",
+          "freeform:Owner"
+        ],
+        "value_patterns": {
+          "freeform:Owner": "^[a-z.]+@example\\.com$"
+        }
+      },
+      "remediation": "Add the missing tags shown in the finding to the resource. To change which tags are required, edit settings.required in the rule."
+    },
+    {
+      "id": "CUS-001",
+      "name": "Compute hardening bundle",
+      "description": "Custom plugin that runs several hardening checks on each compute instance. Each failing check is its own finding and the finding message says which one: legacy IMDSv1 metadata endpoints enabled, in-transit encryption disabled, a public IP with no network security group, or a shape outside the approved list. Why it matters: these are common ways a compromised application or an exposed server leads to credential theft or data exposure.",
+      "plugin": "instance_hardening",
+      "resource_type": "compute_instance",
+      "severity": "HIGH",
+      "settings": {
+        "allowed_shape_regex": "^VM\\.Standard\\.E[45]"
+      },
+      "remediation": "Fix the specific item in the finding: disable legacy IMDS endpoints, enable in-transit encryption, attach a network security group, or move the instance to an approved shape."
+    },
+    {
+      "id": "OBP-SIEM",
+      "name": "OBP 1.1 \u00b7 SIEM and logging",
+      "description": "Evaluates SIEM and logging using the Oracle OCI compliance checker.",
+      "plugin": "obp_siem",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "categories": [
+        "Oracle Best Practices"
+      ],
+      "remediation": "Forward tenancy-wide Audit logs, subnet flow logs and bucket write logs to the SIEM. Test ingestion and route critical alerts to confirmed subscribers."
+    },
+    {
+      "id": "OBP-NETWORK",
+      "name": "OBP 1.2 \u00b7 Network design and redundancy",
+      "description": "Evaluates Network design and redundancy using the Oracle OCI compliance checker.",
+      "plugin": "obp_network",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "categories": [
+        "Oracle Best Practices"
+      ],
+      "remediation": "Review hub-and-spoke routing and private connectivity. Verify FastConnect or VPN redundancy and alert the network team on connection loss."
+    },
+    {
+      "id": "OBP-CERTIFICATES",
+      "name": "OBP 1.3 \u00b7 Certificate expiry",
+      "description": "Evaluates Certificate expiry using the Oracle OCI compliance checker.",
+      "plugin": "obp_certificates",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "categories": [
+        "Oracle Best Practices"
+      ],
+      "remediation": "Review each reported certificate and its expiry date. Renew it before expiry, update dependent services and verify they serve the replacement."
+    },
+    {
+      "id": "OBP-DATABASE",
+      "name": "OBP 1.4 \u00b7 Autonomous Database",
+      "description": "Evaluates Autonomous Database using the Oracle OCI compliance checker.",
+      "plugin": "obp_database",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "categories": [
+        "Oracle Best Practices"
+      ],
+      "remediation": "Review the reported Autonomous Database configuration. Restrict public access to approved corporate networks or use a private VCN endpoint. Verify the specific failed database check after the change."
+    },
+    {
+      "id": "OBP-LIMITS",
+      "name": "OBP 1.5 \u00b7 Service limit utilization",
+      "description": "Evaluates Service limit utilization using the Oracle OCI compliance checker.",
+      "plugin": "obp_limits",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "categories": [
+        "Oracle Best Practices"
+      ],
+      "remediation": "Review the reported service and region against expected workload growth. Reduce unused capacity or request a limit increase, then recheck remaining headroom."
+    },
+    {
+      "id": "OBP-CLOUD-GUARD",
+      "name": "OBP 1.6 \u00b7 Cloud Guard",
+      "description": "Evaluates Cloud Guard using the Oracle OCI compliance checker.",
+      "plugin": "obp_cloud_guard",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "categories": [
+        "Oracle Best Practices"
+      ],
+      "remediation": "Cover the tenancy with Cloud Guard targets and tuned configuration, activity and threat detectors. Enable the Cloud Events responder and notify security operations of high and critical problems."
+    },
+    {
+      "id": "OBP-GOVERNANCE",
+      "name": "OBP 1.7 \u00b7 Budgets and quotas",
+      "description": "Evaluates Budgets and quotas using the Oracle OCI compliance checker.",
+      "plugin": "obp_governance",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "categories": [
+        "Oracle Best Practices"
+      ],
+      "remediation": "Define a root-compartment monthly budget and a forecast-based alert. Confirm delivery to the budget owner. Review quota policies for workloads that require spending controls."
+    },
+    {
+      "id": "OBP-IAM",
+      "name": "OBP 1.8 \u00b7 Identity and access management",
+      "description": "Evaluates Identity and access management using the Oracle OCI compliance checker.",
+      "plugin": "obp_iam",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "categories": [
+        "Oracle Best Practices"
+      ],
+      "remediation": "Review administrative groups and policies for separation of duties. Scope grants to the compartments each team manages. Verify the identity provider and local sign-in policies enforce MFA."
+    },
+    {
+      "id": "HRA-1.1",
+      "name": "Identity domain administrators",
+      "plugin": "risk_domain_admin",
+      "description": "Reports confidential applications, direct administrators and users in administrator groups across active identity domains.",
+      "severity": "HIGH",
+      "enabled": true,
+      "categories": [
+        "Privileged Access"
+      ]
+    },
+    {
+      "id": "HRA-1.2",
+      "name": "Tenancy administrators, privileged policies and limit increases",
+      "plugin": "risk_tenancy_admin",
+      "description": "Inventories tenancy-wide administrators and policy managers, cross-tenancy access statements, and successful service limit increases requested in the last 90 days.",
+      "severity": "HIGH",
+      "enabled": true,
+      "categories": [
+        "Privileged Access"
+      ]
+    }
+  ],
+  "change_tracking": {
+    "enabled": true,
+    "ignore_attributes": [
+      "current_key_version"
+    ],
+    "use_audit": true,
+    "watch": [
+      {
+        "id": "CHG-001",
+        "name": "New ingress rule added to a security list or NSG",
+        "severity": "MEDIUM",
+        "resource_types": [
+          "security_list",
+          "network_security_group"
+        ],
+        "paths": [
+          "ingress_rules[]"
+        ],
+        "operations": [
+          "added"
+        ]
+      },
+      {
+        "id": "CHG-002",
+        "name": "Ingress opened to the internet",
+        "severity": "CRITICAL",
+        "resource_types": [
+          "security_list",
+          "network_security_group"
+        ],
+        "paths": [
+          "ingress_rules[]"
+        ],
+        "operations": [
+          "added"
+        ],
+        "when": {
+          "attr": "source",
+          "op": "in",
+          "value": [
+            "0.0.0.0/0",
+            "::/0"
+          ]
+        }
+      },
+      {
+        "id": "CHG-003",
+        "name": "Bucket made public",
+        "severity": "CRITICAL",
+        "resource_types": [
+          "object_storage_bucket"
+        ],
+        "paths": [
+          "public_access_type"
+        ],
+        "operations": [
+          "changed"
+        ],
+        "when": {
+          "attr": "after",
+          "op": "ne",
+          "value": "NoPublicAccess"
+        }
+      },
+      {
+        "id": "CHG-004",
+        "name": "IAM policy statements changed",
+        "severity": "HIGH",
+        "resource_types": [
+          "iam_policy"
+        ],
+        "paths": [
+          "statements[]"
+        ],
+        "operations": [
+          "added",
+          "removed",
+          "changed"
+        ]
+      },
+      {
+        "id": "CHG-005",
+        "name": "Internet gateway created",
+        "severity": "HIGH",
+        "resource_types": [
+          "internet_gateway"
+        ],
+        "operations": [
+          "created"
+        ]
+      },
+      {
+        "id": "CHG-006",
+        "name": "Encryption key created or changed",
+        "severity": "HIGH",
+        "resource_types": [
+          "kms_key"
+        ],
+        "operations": [
+          "created",
+          "changed"
+        ],
+        "description": "A KMS key was created, or one of its settings changed (rotation, protection, state)."
+      },
+      {
+        "id": "CHG-007",
+        "name": "Autonomous Database network access changed",
+        "severity": "HIGH",
+        "resource_types": [
+          "autonomous_database"
+        ],
+        "paths": [
+          "is_publicly_accessible",
+          "allows_all_ips",
+          "whitelisted_ips[]",
+          "nsg_ids[]",
+          "is_access_control_enabled"
+        ],
+        "operations": [
+          "added",
+          "removed",
+          "changed"
+        ]
+      },
+      {
+        "id": "CHG-008",
+        "name": "New IAM user created",
+        "description": "A user was added to the tenancy.",
+        "severity": "HIGH",
+        "resource_types": [
+          "iam_user"
+        ],
+        "operations": [
+          "created"
+        ]
+      },
+      {
+        "id": "CHG-009",
+        "name": "User added to the Administrators group",
+        "severity": "CRITICAL",
+        "resource_types": [
+          "iam_user"
+        ],
+        "paths": [
+          "group_names[]"
+        ],
+        "operations": [
+          "added"
+        ],
+        "when": {
+          "attr": "value",
+          "op": "eq",
+          "value": "Administrators"
+        }
+      },
+      {
+        "id": "CHG-010",
+        "name": "IAM group created or deleted",
+        "severity": "MEDIUM",
+        "resource_types": [
+          "iam_group"
+        ],
+        "operations": [
+          "created",
+          "deleted"
+        ]
+      },
+      {
+        "id": "CHG-011",
+        "name": "IAM group membership changed",
+        "severity": "MEDIUM",
+        "resource_types": [
+          "iam_group"
+        ],
+        "paths": [
+          "member_names[]"
+        ],
+        "operations": [
+          "added",
+          "removed"
+        ]
+      },
+      {
+        "id": "CHG-012",
+        "name": "User credentials or MFA changed",
+        "description": "API key, auth token or customer secret key added or removed, MFA toggled, console access changed.",
+        "severity": "MEDIUM",
+        "resource_types": [
+          "iam_user"
+        ],
+        "paths": [
+          "api_key_count",
+          "auth_token_count",
+          "customer_secret_key_count",
+          "is_mfa_activated",
+          "can_use_console_password",
+          "lifecycle_state"
+        ],
+        "operations": [
+          "changed"
+        ]
+      },
+      {
+        "id": "CHG-013",
+        "name": "Encryption key deleted or scheduled for deletion",
+        "severity": "CRITICAL",
+        "resource_types": [
+          "kms_key"
+        ],
+        "operations": [
+          "deleted"
+        ]
+      },
+      {
+        "id": "CHG-015",
+        "name": "IAM policy read, created, updated or deleted (Audit log)",
+        "description": "Alerts when someone views, creates, updates or deletes an IAM policy, straight from the Audit log. Why it matters: policy changes can silently grant access.",
+        "severity": "MEDIUM",
+        "audit_events": [
+          "com.oraclecloud.identityControlPlane.GetPolicy",
+          "com.oraclecloud.identityControlPlane.CreatePolicy",
+          "com.oraclecloud.identityControlPlane.DeletePolicy",
+          "com.oraclecloud.identityControlPlane.UpdatePolicy"
+        ]
+      },
+      {
+        "id": "CHG-016",
+        "name": "Cloud Guard setting changed",
+        "description": "The Cloud Guard configuration changed, for example it was turned off or its reporting region moved.",
+        "severity": "HIGH",
+        "resource_types": [
+          "cloud_guard"
+        ],
+        "operations": [
+          "changed"
+        ]
+      }
+    ]
+  }
+}
