@@ -144,7 +144,7 @@ resource "oci_identity_policy" "gateway_secret" {
   name           = "${local.prefix}-gateway-secret-project"
   description    = "Lets the gateway read the admin OAuth client secret from Vault"
   statements = [for secret in distinct([local.admin_original_secret_id, local.admin_secret_id]) :
-  "Allow any-user to use secret-bundles in ${local.comp_ref} where all {request.principal.type = 'ApiGateway', request.resource.compartment.id = '${var.compartment_ocid}', target.secret.id = '${secret}'}"]
+  "Allow any-user to use secret-bundles in ${local.comp_ref} where all {request.principal.type = 'ApiGateway', request.principal.id = '${oci_apigateway_gateway.viewer[0].id}', target.secret.id = '${secret}'}"]
 }
 
 # ---- the signed-in deployment at /admin ----
@@ -158,6 +158,10 @@ resource "oci_apigateway_deployment" "admin" {
 
   specification {
     request_policies {
+      rate_limiting {
+        rate_in_requests_per_second = 60
+        rate_key                    = "CLIENT_IP"
+      }
       authentication {
         type                        = "TOKEN_AUTHENTICATION"
         is_anonymous_access_allowed = false
@@ -207,6 +211,17 @@ resource "oci_apigateway_deployment" "admin" {
     dynamic "routes" {
       for_each = ["/", "/api/data", "/api/health"]
       content {
+        request_policies {
+          header_transformations {
+            set_headers {
+              items {
+                name      = "X-Compass-ID-Token"
+                values    = ["$${request.auth[id_token]}"]
+                if_exists = "OVERWRITE"
+              }
+            }
+          }
+        }
         path    = routes.value
         methods = ["GET"]
         backend {
@@ -239,13 +254,8 @@ resource "oci_apigateway_deployment" "admin" {
           header_transformations {
             set_headers {
               items {
-                name      = "X-Admin-User"
-                values    = ["$${request.auth[id_token_claims][sub]}"]
-                if_exists = "OVERWRITE"
-              }
-              items {
-                name      = "X-Admin-Email"
-                values    = ["$${request.auth[id_token_claims][email]}"]
+                name      = "X-Compass-ID-Token"
+                values    = ["$${request.auth[id_token]}"]
                 if_exists = "OVERWRITE"
               }
             }

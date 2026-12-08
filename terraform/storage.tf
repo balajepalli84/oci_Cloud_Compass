@@ -110,7 +110,7 @@ resource "oci_objectstorage_bucket" "code" {
   namespace      = local.namespace
   name           = "${local.prefix}-code"
   access_type    = "NoPublicAccess"
-  versioning     = local.use_nosql ? "Disabled" : "Enabled"
+  versioning     = local.use_nosql && var.code_object != "" ? "Disabled" : "Enabled"
   freeform_tags  = var.freeform_tags
   defined_tags   = local.use_nosql && length(var.defined_tags) == 0 ? null : var.defined_tags
 

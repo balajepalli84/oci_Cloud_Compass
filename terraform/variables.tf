@@ -438,7 +438,7 @@ variable "custom_read_policies" {
   default     = ["read keys in tenancy", "read vaults in tenancy"]
   description = "What the custom function may read, as IAM statement bodies (the part after 'Allow dynamic-group <name> to'). Only inspect and read are accepted, so customer code can never change anything in the tenancy. Add the families your checks need, for example 'read instance-family in tenancy'."
   validation {
-    condition     = alltrue([for s in var.custom_read_policies : can(regex("^(inspect|read) [a-z0-9-]+ in (tenancy|compartment (id )?[A-Za-z0-9._-]+)$", s))])
+    condition     = alltrue([for s in var.custom_read_policies : can(regex("^(inspect|read) (buckets|compartments|keys|vaults|vcns|subnets|instances|instance-family|virtual-network-family) in (tenancy|compartment (id )?[A-Za-z0-9._-]+)$", s))])
     error_message = "Every statement must start with inspect or read and end with 'in tenancy' or 'in compartment <name or id>'. Customer code stays read-only; only Terraform can widen what it reads."
   }
 }
@@ -463,6 +463,6 @@ variable "custom_lock_time" {
 
 variable "custom_policy_management" {
   type        = bool
-  default     = true
-  description = "Let the Admin screen save the IAM policy statements a custom check asks for. This gives the Admin function 'manage policies' in the tenancy, so it is the broadest permission in this stack: the code only accepts read/inspect statements granted to the custom function, but turn this off (false) if you prefer to add policies yourself in Terraform (custom_read_policies)."
+  default     = false
+  description = "Allow Admin to maintain custom-check policies in the deployment compartment. Tenancy-wide grants require a separate IAM administrator."
 }

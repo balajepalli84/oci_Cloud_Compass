@@ -106,6 +106,10 @@ resource "oci_functions_function" "viewer" {
   timeout_in_seconds = var.viewer_timeout_seconds
   config = merge(local.common_config, local.admin_config, {
     FN_ROLE               = "api"
+    COMPASS_OIDC_DOMAIN   = local.admin_login_domain
+    COMPASS_OIDC_AUDIENCE = local.admin_client_id
+    COMPASS_DOMAIN_WIDE   = tostring(local.admin_domain_access)
+    COMPASS_DOMAIN_POSTS  = jsonencode(local.admin_domain_posts)
     USE_AUDIT             = "false"
     FINOPS_SHARED_SESSION = tostring(local.admin_domain_access && var.finops_web_bucket != "")
     },
@@ -142,6 +146,10 @@ resource "oci_functions_function" "admin" {
   timeout_in_seconds = 60
   config = merge(local.common_config, {
     FN_ROLE                      = "admin"
+    COMPASS_OIDC_DOMAIN          = local.admin_login_domain
+    COMPASS_OIDC_AUDIENCE        = local.admin_client_id
+    COMPASS_DOMAIN_WIDE          = tostring(local.admin_domain_access)
+    COMPASS_DOMAIN_POSTS         = jsonencode(local.admin_domain_posts)
     FINOPS_NAMESPACE             = local.namespace
     FINOPS_WEB_BUCKET            = local.admin_domain_access ? var.finops_web_bucket : ""
     FINOPS_COMPARTMENT           = local.finops_data_compartment
@@ -194,6 +202,12 @@ resource "oci_functions_function" "admin" {
 }
 
 resource "oci_apigateway_gateway" "viewer" {
+  lifecycle {
+    precondition {
+      condition     = local.admin_enabled
+      error_message = "Enable Identity Domain sign-in to deploy the portal."
+    }
+  }
   count          = local.viewer_enabled ? 1 : 0
   compartment_id = var.compartment_ocid
   display_name   = "${local.prefix}-viewer"
@@ -218,11 +232,11 @@ resource "oci_apigateway_deployment" "viewer" {
         methods = ["GET"]
         backend {
           type   = "STOCK_RESPONSE_BACKEND"
-          status = local.admin_domain_access ? 200 : 302
-          body   = local.admin_domain_access ? "<!doctype html><title>OCI Cloud Compass</title><p>Signed out of OCI Cloud Compass.</p><a href='/admin/'>Sign in</a>" : null
+          status = 200
+          body   = "<!doctype html><title>OCI Cloud Compass</title><p>Signed out of OCI Cloud Compass.</p><a href='/admin/'>Sign in</a>"
           headers {
-            name  = local.admin_domain_access ? "Content-Type" : "Location"
-            value = local.admin_domain_access ? "text/html; charset=utf-8" : "/viewer/"
+            name  = "Content-Type"
+            value = "text/html; charset=utf-8"
           }
           headers {
             name  = "Cache-Control"
@@ -232,7 +246,7 @@ resource "oci_apigateway_deployment" "viewer" {
       }
     }
     dynamic "routes" {
-      for_each = local.admin_domain_access ? ["/"] : []
+      for_each = local.admin_enabled ? ["/"] : []
       content {
         path    = routes.value
         methods = ["GET"]
@@ -247,17 +261,6 @@ resource "oci_apigateway_deployment" "viewer" {
             name  = "Cache-Control"
             value = "no-store"
           }
-        }
-      }
-    }
-    dynamic "routes" {
-      for_each = local.admin_domain_access ? [] : ["/", "/api/data", "/api/health"]
-      content {
-        path    = routes.value
-        methods = ["GET"]
-        backend {
-          type        = "ORACLE_FUNCTIONS_BACKEND"
-          function_id = oci_functions_function.viewer[0].id
         }
       }
     }

@@ -76,7 +76,7 @@ These inputs support existing deployments, migration, or operator tuning. Consol
 | `tenancy_ocid` | Populated by Resource Manager | Target tenancy and scope for root IAM policies. If deploying via CLI or API without Console defaults, supply the target tenancy OCID explicitly. |
 | `oci_config_profile` | `null` | Optional named OCI CLI/SDK config profile for local Terraform. Leave unset in Resource Manager. |
 | `create_iam` | `true` | Provisions the stack's root and compartment policies. Set false only when the equivalent policies are managed separately. The current stack scopes its grants to resource identities and does not create dynamic groups. |
-| `enable_viewer` | `true` | Creates the viewer and API Gateway. The default configuration redirects viewer users to domain sign-in. Changing authentication switches can expose the basic viewer endpoints, so review gateway access before changing them. |
+| `enable_viewer` | `true` | Creates the viewer and API Gateway. The default configuration redirects viewer users to domain sign-in. The viewer requires the signed-in gateway in both access modes. |
 | `enable_admin` | `true` | Creates the signed-in Admin routes. Requires viewer setup. |
 | `admin_domain_wide_access` | `true` | Uses one configured Identity Domain for shared portal sign-in. Keep `admin_group_name` and `admin_default_domain_url` blank in this mode. |
 | `admin_group_name` | Blank | Display name of the group assigned to a Terraform-created Admin OAuth app in the alternate group-restricted mode. Requires leaving the default single-domain mode. Review the viewer routes before switching. |
@@ -127,7 +127,7 @@ These inputs support existing deployments, migration, or operator tuning. Consol
 | `rules_file` | `rules.json` | Rules document relative to `terraform`. The initial NoSQL bootstrap seeds rules once and preserves rules already stored in the stack. The document also supplies Audit watch targets for Terraform. |
 | `enable_custom_checks` | `true` | Creates the dedicated custom-check function and its upload bucket. |
 | `custom_read_policies` | `["read keys in tenancy", "read vaults in tenancy"]` | Read or inspect IAM statement bodies for the custom-check function. Supply only the resource families and scope the checks need, without an `Allow` prefix. |
-| `custom_policy_management` | `false` | Lets the Admin function change IAM policies needed by custom checks. Turning it on grants the Admin function tenancy-level policy-management permissions. The default keeps IAM changes in Terraform. |
+| `custom_policy_management` | `false` | Lets the Admin function change IAM policies needed by custom checks. When enabled, the grant applies to named custom-check policies in the deployment compartment. The default keeps IAM changes in Terraform. |
 | `custom_function_memory_mb` | `256` | Memory in MB for the custom-check function. It runs synchronously with a 300-second timeout. |
 | `custom_retention_days` | `14` | Write-once retention in days for uploaded custom-check files. |
 | `custom_lock_time` | Blank | Optional RFC 3339 timestamp for irreversibly locking the custom-code retention rule. When setting it, use a time 14–20 days in the future. Leave blank for disposable test stacks. |
@@ -194,3 +194,9 @@ Existing deployments read `FinOpsDashboardFiles`. For a new dedicated table, set
 Open the existing stack in Resource Manager and run **Plan** against the tracked GitHub branch. Check the commit and resource changes, then choose **Apply** with that plan. Reuse the existing compartment, prefix and state. Each changed application archive gets a new checksum-based object name so Terraform updates the Functions. Review any proposed resource replacements before applying.
 
 Enable **Start scheduled scans and Audit ingestion** to create the recurring scan. The default is 8 PM America/Chicago each day. The orchestrator dispatches every eligible compartment and resource type in the configured rule scope using direct collectors. Existing schedules retain operator timing changes made through Resource Scheduler.
+
+## Portal security and upgrades
+
+Deploy the gateway and both HTTP Functions together. Each Function verifies the Identity Domain ID token signature, issuer, audience and expiry, and uses the signed subject for attribution. The gateway supplies the ID token after sign-in. Direct requests without a valid token are rejected. Both Functions need outbound HTTPS access to the configured Identity Domain discovery and public signing-key endpoints. The packaged application no longer implements temporary shared-password sign-in.
+
+Domain-wide access permits the configured domain-member review routes. Group-restricted access relies on the Identity Domain application assignment. Restrict changes to gateway deployments, Function code and Resource Manager stack state to trusted deployers. Code checksums detect mismatches.

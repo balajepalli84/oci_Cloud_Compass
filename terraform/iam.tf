@@ -1,14 +1,17 @@
-# Tenancy-wide scanner reads include object contents and secret values.
+# Resource-principal inventory grants exclude object payloads and secret bundles.
 # Project writes and notifications are granted separately. Use create_iam = false to supply policies externally.
 
 locals {
   iam_enabled = var.create_iam && local.functions_enabled
   comp_ref    = "compartment id ${var.compartment_ocid}"
 
-  scanner_statements = [
+  scanner_statements = concat([
     "Allow any-user to use ons-topics in ${local.comp_ref} where all {${local.project_function_principals}}",
-    "Allow any-user to use fn-invocation in ${local.comp_ref} where all {${local.project_function_principals}}",
-  ]
+    ], local.functions_enabled ? [for target in [oci_functions_function.orchestrator[0].id, oci_functions_function.worker[0].id] :
+    "Allow any-user to use fn-invocation in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.id = '${oci_functions_function.orchestrator[0].id}', target.function.id = '${target}'}"
+    ] : [], local.functions_enabled && var.enable_custom_checks ? [
+    "Allow any-user to use fn-invocation in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.id = '${oci_functions_function.worker[0].id}', target.function.id = '${oci_functions_function.custom[0].id}'}"
+  ] : [])
 
   # WORM history bucket. The same statement shape as the findings bucket above, because a narrower one
   # (OBJECT_CREATE/READ/INSPECT only, via request.permission) was denied with BucketNotFound in practice.
@@ -49,15 +52,13 @@ resource "oci_identity_policy" "scanner" {
   name           = "${local.prefix}-scanner"
   description    = "Tenancy-wide OCI Config Guard grants for scanning, Audit collection and configured checks"
   statements = concat([
-    "Allow any-user to read all-resources in tenancy where all {${local.tenancy_read_principals}}",
+    "Allow any-user to read all-resources in tenancy where all {${local.tenancy_read_principals}, request.permission != 'SECRET_BUNDLE_READ', request.permission != 'OBJECT_READ'}",
     # Listing NSG rules requires the use verb. Grant only the list operation.
     "Allow any-user to use network-security-groups in tenancy where all {${local.tenancy_read_principals}, request.permission = 'NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES'}",
     ],
     local.realtime_enabled ? [local.connector_audit_read_statement] : [],
     local.admin_enabled && var.enable_custom_checks ? [local.admin_compartment_read_statement] : [],
-    local.admin_enabled && var.enable_custom_checks && var.custom_policy_management ? [
-      "Allow any-user to manage policies in tenancy where request.principal.id = '${oci_functions_function.admin[0].id}'",
-    ] : [],
+
     local.admin_enabled && local.audit_connector_enabled && var.enable_admin_audit_alerts ? concat(
       var.enable_custom_checks ? [] : [local.admin_audit_compartment_read_statement],
       [local.admin_audit_read_statement],
@@ -110,7 +111,7 @@ resource "oci_identity_policy" "code_read" {
   name           = "${local.prefix}-code-read-project"
   description    = "Lets the functions application read its code archive from the code bucket"
   statements = [
-    "Allow any-user to read objects in ${local.comp_ref} where all {request.principal.type = 'fnapp', request.principal.compartment.id = '${var.compartment_ocid}', target.bucket.name = '${oci_objectstorage_bucket.code.name}'}",
+    "Allow any-user to read objects in ${local.comp_ref} where all {request.principal.type = 'fnapp', request.principal.id = '${oci_functions_application.app.id}', target.bucket.name = '${oci_objectstorage_bucket.code.name}'}",
   ]
 }
 
@@ -161,12 +162,12 @@ resource "oci_identity_policy" "connector_project" {
 # API Gateway invokes the viewer function with its own principal.
 resource "oci_identity_policy" "apigw_invoke" {
   provider       = oci.home
-  count          = var.enable_viewer && var.create_iam ? 1 : 0
+  count          = local.viewer_enabled && var.create_iam ? 1 : 0
   compartment_id = var.compartment_ocid
   name           = "${local.prefix}-apigw-invoke-project"
   description    = "Lets API Gateways in the stack compartment invoke functions in it (history viewer)"
-  statements = [
-    "Allow any-user to use functions-family in ${local.comp_ref} where all {request.principal.type = 'ApiGateway', request.resource.compartment.id = '${var.compartment_ocid}'}",
+  statements = [for id in concat(oci_functions_function.viewer[*].id, oci_functions_function.admin[*].id) :
+    "Allow any-user to use fn-invocation in ${local.comp_ref} where all {request.principal.type = 'ApiGateway', request.principal.id = '${oci_apigateway_gateway.viewer[0].id}', target.function.id = '${id}'}"
   ]
 }
 
@@ -176,7 +177,9 @@ resource "oci_identity_policy" "apigw_invoke" {
 locals {
   admin_function_id                = local.admin_enabled ? oci_functions_function.admin[0].id : ""
   admin_compartment_read_statement = "Allow any-user to inspect compartments in tenancy where request.principal.id = '${local.admin_function_id}'"
-  admin_policy_statements = local.admin_enabled ? concat([
+  admin_policy_statements = local.admin_enabled ? concat(var.enable_custom_checks && var.custom_policy_management ? [
+    "Allow any-user to manage policies in ${local.comp_ref} where all {request.principal.id = '${oci_functions_function.admin[0].id}', target.policy.name = /cfgguard-custom-*/}"
+    ] : [], [
     "Allow any-user to read objectstorage-namespaces in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.id = '${oci_functions_function.admin[0].id}'}",
     # "Scan this rule now" starts the orchestrator, and only the orchestrator, with the rule id. It can read nothing extra.
     "Allow any-user to use fn-function in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.id = '${oci_functions_function.admin[0].id}', target.function.id = '${oci_functions_function.orchestrator[0].id}'}",
