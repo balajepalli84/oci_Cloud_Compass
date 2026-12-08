@@ -15,7 +15,39 @@ function Reference({id,name,region}) {
     name || (id ? <code>{id}</code> : <span className="mute">Unavailable</span>);
 }
 
-function AuditDetails({item}) {
+function PrivilegeEvidence({subject,region,api}) {
+  const recorded = subject?.grants?.length > 0;
+  const [lookup,setLookup] = useState(null);
+  useEffect(() => {
+    let active = true;
+    setLookup(null);
+    if (!recorded && subject?.id?.startsWith("ocid1.user.")) {
+      api("GET","credential-privilege?user="+encodeURIComponent(subject.id))
+        .then(data => { if (active) setLookup(data); })
+        .catch(error => { if (active) setLookup({error:error.message}); });
+    }
+    return () => { active=false; };
+  },[api,subject?.id,recorded]);
+  const evidence = recorded ? subject : lookup?.subject;
+  return <section><h3>Why this user is privileged</h3>
+    <p>{recorded ? "Grants saved with this alert." : "This alert did not save its original grants. The evidence below comes from the latest Privileged Access inventory."}
+      {evidence?.inventory_at && <> Inventory checked {formatTime(evidence.inventory_at)}.</>}</p>
+    {!recorded && !lookup && subject?.id?.startsWith("ocid1.user.") && <p>Loading privilege evidence…</p>}
+    {lookup?.error && <p role="alert">Privilege evidence could not be loaded. {lookup.error}</p>}
+    {lookup && !lookup.error && !evidence?.grants?.length && <p>No privileged grant was found for this user in the latest inventory.</p>}
+    <ul className="anomaly-grants">{evidence?.grants?.map((g,i)=><li key={i}>
+      <strong>{g.access}</strong>{g.rule_id && <> · {g.rule_id}</>}
+      {g.source_label && <div>{g.source_label}</div>}
+      {g.policy_id && <div>Granting policy · <Reference id={g.policy_id} name={g.policy_name} region={region}/></div>}
+      {g.policy_statements?.map((s,j)=><div key={j}><code>{s}</code></div>)}
+      {g.group_ocid && <div>Group · <Reference id={g.group_ocid} region={region}/></div>}
+      {g.role_id && <div>Domain role ID · <code>{g.role_id}</code></div>}
+    </li>)}</ul>
+    {evidence?.grant_count>evidence?.grants?.length && <p>Showing {evidence.grants.length} of {evidence.grant_count} grants.</p>}
+  </section>;
+}
+
+function AuditDetails({item,api}) {
   const {actor={},subject,region}=item;
   const resource=item.resource_ocid || item.tenancy_id;
   const compartment=item.compartment_id;
@@ -27,6 +59,7 @@ function AuditDetails({item}) {
       <p>{item.reason || item.title}</p>
       {item.evidence?.length>0 && <ul>{item.evidence.map(evidence=><li key={evidence}><OcidText value={evidence}/></li>)}</ul>}
     </section>
+    {item.rule==="AD-002" && <PrivilegeEvidence subject={subject} region={region} api={api}/>}
     {item.review?.length>0 && <><h3>What to check</h3><ol>{item.review.map(step=><li key={step}>{step}</li>)}</ol></>}
     <h3>Who and what</h3>
     <dl className="anomaly-details">
@@ -40,7 +73,7 @@ function AuditDetails({item}) {
       {subject?.domain && <><dt>Identity domain</dt><dd><Reference id={subject.domain_id} name={subject.domain} region={region}/></dd></>}
       {item.credential_fingerprint && <><dt>API key fingerprint</dt><dd><code>{item.credential_fingerprint}</code></dd></>}
     </dl>
-    {subject?.grants?.length>0 && <><h3>Privileged access at detection</h3><ul className="anomaly-grants">
+    {item.rule!=="AD-002" && subject?.grants?.length>0 && <><h3>Privileged access at detection</h3><ul className="anomaly-grants">
       {subject.grants.map((grant,index)=><li key={index}><strong>{grant.access}</strong>
         {grant.policy_id && <div><Reference id={grant.policy_id} name={grant.policy_name} region={region}/></div>}
         {grant.group_ocid && <div><Reference id={grant.group_ocid} region={region}/></div>}</li>)}
@@ -116,7 +149,7 @@ function AuditActivity({api,Table,Drawer,search}) {
       more={!!result.next} onMore={more} historyError={!!result.error} loading={result.loading}
       defaultSort={{key:"title",dir:1}} empty="No matching detections."/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
-      <AuditDetails item={selected}/>
+      <AuditDetails key={selected.event_id} item={selected} api={api}/>
     </Drawer>}</>;
 }
 

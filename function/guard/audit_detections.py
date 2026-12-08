@@ -35,6 +35,22 @@ def resource_parts(resource_id):
                 credential_fingerprint=next((p for p in parts if re.fullmatch(r"(?:[0-9a-f]{2}:){15}[0-9a-f]{2}", p, re.I)), None))
 
 
+def privilege_subject(profile, kind, matched):
+    fields = ("rule_id", "access", "source_label", "role_id", "policy_id", "policy_name",
+              "policy_tenancy_id", "group_ocid")
+    grants = []
+    for grant in profile.get("grants", [])[:20]:
+        evidence = {k: grant[k] for k in fields if grant.get(k)}
+        statements = grant.get("policy_statements") or []
+        if isinstance(statements, list):
+            evidence["policy_statements"] = [s[:1200] for s in statements[:4] if isinstance(s, str)]
+        grants.append(evidence)
+    return {"kind": kind, "id": profile.get("id") or matched, "name": profile.get("name"),
+            "domain": profile.get("domain"), "domain_id": profile.get("domain_id"),
+            "inventory_at": profile.get("last_checked"), "grants": grants,
+            "grant_count": len(profile.get("grants", []))}
+
+
 def describe(incident):
     """Read-time compatibility for immutable incidents recorded before richer evidence."""
     item = {**resource_parts(incident.get("resource_id")), **incident}
@@ -50,6 +66,18 @@ def describe(incident):
     rid = item.get("resource_ocid") or ""
     if item["rule"] == "AD-002" and not item.get("subject") and rid.startswith("ocid1.user."):
         item["subject"] = {"kind": "User", "id": rid}
+    if item["rule"] == "AD-002":
+        owner = (item.get("subject") or {}).get("id") or rid
+        actor = item.get("actor") or {}
+        if item.get("event_name") == "UploadApiKey":
+            own = bool(owner and actor.get("principal_id") == owner)
+            item["reason"] = ("The user uploaded an API signing key to their own OCI account. " if own else
+                              "An API signing key was uploaded to this user's OCI account. ") + (
+                "Compass matched the key owner to its Privileged Access inventory. Whoever holds the matching private key can sign OCI API requests as this user, subject to applicable IAM policies.")
+            item["review"] = ["Confirm the owner authorized this upload and recognizes the fingerprint and source IP.",
+                              "Check subsequent Audit activity for this principal and key. If the upload was unexpected, coordinate removal of the key with the account owner."]
+        else:
+            item["review"] = ["Verify the credential change with the affected user and review subsequent activity against the grants shown."]
     return item
 
 
@@ -163,10 +191,7 @@ def record(store, event, identities):
             if not matched:
                 continue
             profile = identities()[(kind, matched)]
-            subject = {"kind": kind, "id": profile.get("id") or matched, "name": profile.get("name"),
-                       "domain": profile.get("domain"), "domain_id": profile.get("domain_id"),
-                       "grants": [{k: grant[k] for k in ("access", "policy_id", "policy_name", "group_ocid") if grant.get(k)}
-                                  for grant in profile.get("grants", [])[:20]]}
+            subject = privilege_subject(profile, kind, matched)
         key = hashlib.sha256(f"{rule}|{eid}".encode()).hexdigest()
         incident = dict(rule=rule, title=title, severity=severity, technique=technique,
                         **{k: event.get(k) for k in ("event_id", "event_time", "event_name",

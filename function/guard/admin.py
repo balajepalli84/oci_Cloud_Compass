@@ -798,6 +798,17 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
     if route == "portal-alerts" and method == "GET":
         from .alert_hub import recent
         return _j(200,{"alerts":recent(svc.store)})
+    if route == "credential-privilege" and method == "GET":
+        from .audit_detections import OCID, privilege_subject
+        from .privileged_access import profiles
+        if user.startswith("unknown ("):
+            return _j(403, {"error": "Sign in to view privilege evidence."})
+        rid = dict(parse_qsl(parsed_url.query)).get("user", "")
+        if not rid.startswith("ocid1.user.") or not OCID.fullmatch(rid):
+            return _j(400, {"error": "Invalid user OCID."})
+        profile = profiles(svc.store).get(rid)
+        subject = privilege_subject(profile, "User", rid) if profile and profile["kind"] == "User" else None
+        return _j(200, {"subject": subject})
     if route in ("audit-detections", "registry-activity") and method == "GET":
         from .audit_detections import describe
         from .high_risk_items import documents

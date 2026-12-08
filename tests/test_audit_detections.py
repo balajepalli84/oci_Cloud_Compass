@@ -100,3 +100,18 @@ def test_audit_history_includes_all_dates_and_resumes():
     assert len(first["items"]) == 40 and last["next"] is None
     assert {r["event_id"] for r in first["items"]+last["items"]} == {str(i) for i in range(43)}
     assert len(read(route+"?day=2026-12-08")["items"]) == 3
+
+def test_credential_detail_distinguishes_self_upload_and_preserves_grant_path():
+    from guard.audit_detections import privilege_subject
+    rid = "ocid1.user.oc1..example"
+    profile = {"id":rid,"last_checked":"2026-12-08T02:00:00Z","credentials":["private"],
+               "grants":[{"access":"Manage policies","source_label":"Group · IAM_Admins",
+                          "rule_id":"PA-1.2","policy_name":"TeamAdminPolicies",
+                          "policy_statements":["Allow group IAM_Admins to manage policies in tenancy"]}]}
+    subject = privilege_subject(profile, "User", rid)
+    assert subject["grants"][0]["policy_statements"] == profile["grants"][0]["policy_statements"]
+    assert subject["inventory_at"] == profile["last_checked"] and "credentials" not in subject
+    old = {"rule":"AD-002","event_name":"UploadApiKey","actor":{"principal_id":rid},"resource_id":rid}
+    view = describe(old)
+    assert "their own OCI account" in view["reason"] and view["subject"] == {"kind":"User","id":rid}
+    assert "their own" not in describe({**old,"actor":{"principal_id":"someone_else"}})["reason"]
