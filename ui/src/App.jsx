@@ -151,7 +151,7 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
       {(chips.length > 0 || exportName || historyButtons || savedView) && <div className="table-actions">
         {chips.length > 0 && <div className="active-filters" aria-label="Active filters">
           {chips.map(({label, value, clear}, i) => <button className="chip" key={i}
-            aria-label={`Clear ${label} filter ${value}`} onClick={clear}>{label}: <b>{value}</b> ×</button>)}
+            title={`${label}: ${value}`} aria-label={`Clear ${label} filter ${value}`} onClick={clear}>{label}: <b>{value}</b> ×</button>)}
           <button className="btn ghost" onClick={() => { setFilters({}); extraFilters.forEach(f => f.clear()); }}>Clear filters</button>
         </div>}
       {onBulk && (active.length>0 || terms.length>0 || scoped) && ["suppress","resolve"].map(action=><button className="btn ghost" key={action} disabled={!!bulk || historyError || loading} onClick={()=>{setReason("");setBulkExpiry("");setBulk({action,signature});}}>{action==="suppress"?"Suppress":"Resolve"} matching findings</button>)}
@@ -1565,8 +1565,9 @@ export default function App() {
             olderHistoryRequested.current.add(name);
             return prog[name].loadMore();
           }}>Load older {name === "activity" ? "events" : "changes"} ({prog[name].loaded} loaded)</ActionButton>);
+  const searchFilters = q.trim() ? [{label:"Search", value:q, clear:()=>setQ("")}] : [];
   const tableFilters = [
-    ...(q.trim() ? [{label: "Search", value: q, clear: () => setQ("")}] : []),
+    ...searchFilters,
     ...(category ? [{label: "Category", value: categories.find(c => categoryKey(c) === category) || category, clear: () => setCategory("")}] : []),
     ...(sel.cis ? [{label:"CIS",value:sel.cis,clear:()=>setSel(s=>({...s,cis:null}))}] : []),
     ...DIMS.filter(d => sel[d.key] && tab !== "activity").map(d => ({label: d.filter || "Severity", value: sel[d.key],
@@ -1603,7 +1604,7 @@ export default function App() {
       <h1 className="brand-title"><button type="button" onClick={() => selectTab("overview")} aria-label="OCI Cloud Compass home"><span className="brand-symbol"><img src={oracleLogo} alt="" /></span><span>OCI Cloud Compass</span></button></h1>
       <nav>{tabs.map(([k, v]) => <button key={k} className={[(tab === k ? "on" : ""),live && !inAdmin && status[k] === "loading" ? "table-nav-loading" : ""].join(" ")} onClick={() => selectTab(k)}>{v}</button>)}</nav>
       {!inAdmin && !inFinOps && <>
-      {tab !== "timeline" && <input className="gsearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything: rule, resource, compartment, user, message…" />}
+      {["findings","resources","activity","privileged","anomalies"].includes(tab) && <input className="gsearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything: rule, resource, compartment, user, message…" />}
       <small>{label} · {fmt(m.loadedAt)}</small>
       {live && adminSettings() && !adminSettings().enabled && adminSettings().url && <a className="btn ghost" href={adminSettings().url}>Admin sign-in</a>}
       {live && !["privileged","anomalies"].includes(tab) && (!inTimeline || !rangedTimeline) && <select value={snapshotFindings ? "overview" : days}
@@ -1633,8 +1634,8 @@ export default function App() {
       </>}
       {live && adminSettings()?.enabled && <AccountMenu email={email} tab={tab} />}
     </header>
-    {tab==="privileged" ? <main><PrivilegedAccess savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
-      : tab==="anomalies" ? <main><AnomalyActivity savedView={savedView} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
+    {tab==="privileged" ? <main><PrivilegedAccess searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
+      : tab==="anomalies" ? <main><AnomalyActivity searchFilters={searchFilters} savedView={savedView} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
       : inFinOps ? <main><FinOps savedKey={target.has("cost")?null:savedView?.key} endpoint={finopsTabEndpoint()} /></main> : <main className={inTimeline ? "timeline-main" : undefined}>
       {tab !== "timeline" && <div className="category-bar"><label>Category <select aria-label="Category" value={category} onChange={(e) => { closeAll(); setCategory(e.target.value); }}>
         <option value="">All categories</option>{categories.map((item) => <option value={categoryKey(item)} key={categoryKey(item)}>{item}</option>)}

@@ -111,7 +111,7 @@ function Prices({api}) {
     </details>;
 }
 
-export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All",linkedId,savedView,onClearSearch}) {
+export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All",linkedId,savedView,onClearSearch,searchFilters}) {
   const [descriptions,setDescriptions]=useState({});
   const [records,setRecords]=useState(null),[error,setError]=useState("");
   const accessIndex=useMemo(()=>indexAccess(records || []),[records]);
@@ -232,7 +232,7 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
       {(section!=="All items" || priorityFilter || statusFilter!=="All" || search) && <button className="btn ghost" onClick={clearFilters}>Clear all</button>}
     </div>
     <div className="access-switch" aria-label="Review status">{["All","Attention Needed","Granted",rejectedTab].map(s=><button type="button" aria-pressed={statusFilter===s} onClick={()=>setStatusFilter(s)} key={s}>{s} <b>{items.filter(p=>s==="All" || status(p)===s).length}</b></button>)}</div>
-    <Table savedView={savedView && {...savedView,values:{...savedView.values,section,priorityFilter,statusFilter},apply:v=>{
+    <Table extraFilters={searchFilters} savedView={savedView && {...savedView,values:{...savedView.values,section,priorityFilter,statusFilter},apply:v=>{
       savedView.apply(v);setSection(v.section||"All items");setPriorityFilter(v.priorityFilter||"");setStatusFilter(v.statusFilter||"All");}}} rows={items.filter(p=>statusFilter==="All" || status(p)===statusFilter)}
       cols={cols} q={search} onRow={open} loading={!records && !error}
       rowText={p=>[p.resource_id,p.id,p.compartment,compartmentPath(p),p.domain,p.actor].filter(Boolean).join(" ")} />

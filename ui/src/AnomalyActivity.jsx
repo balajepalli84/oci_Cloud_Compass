@@ -135,7 +135,7 @@ function useAnomalyHistory(api, route) {
 
 const createdColumn = {key:"created_at", label:"Created", get:r=>formatTime(r.created_at), sort:r=>r.created_at || ""};
 
-function AuditActivity({api,Table,Drawer,search,savedView}) {
+function AuditActivity({api,Table,Drawer,search,searchFilters,savedView}) {
   const [result, more] = useAnomalyHistory(api, "audit-detections");
   const [selected,setSelected]=useState(null);
   const cols=[
@@ -145,7 +145,7 @@ function AuditActivity({api,Table,Drawer,search,savedView}) {
     {key:"actor",label:"Principal",get:r=>r.actor?.principal_name || r.actor?.principal_id || "Unavailable"},
   ];
   return <>{result.error && <p role="alert">{result.error}</p>}
-    <Table savedView={savedView} cols={cols} rows={result.items} q={search} onRow={setSelected}
+    <Table extraFilters={searchFilters} savedView={savedView} cols={cols} rows={result.items} q={search} onRow={setSelected}
       more={!!result.next} onMore={more} historyError={!!result.error} loading={result.loading}
       defaultSort={{key:"title",dir:1}} empty="No matching detections."/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
@@ -167,7 +167,7 @@ export default function AnomalyActivity(input) {
     {view==="cost"?<CostActivity {...props}/>:view==="registry"?<RegistryActivity {...props}/>:<AuditActivity {...props}/>}</section>;
 }
 
-function RegistryActivity({api, Table, Drawer, search,savedView}) {
+function RegistryActivity({api, Table, Drawer, search,searchFilters,savedView}) {
   const [result, more] = useAnomalyHistory(api, "registry-activity");
   const [selected,setSelected]=useState(null);
   const cols=[
@@ -178,7 +178,7 @@ function RegistryActivity({api, Table, Drawer, search,savedView}) {
     {key:"days",label:"Days inactive",get:r=>r.days},
   ];
   return <>{result.error && <p role="alert">{result.error}</p>}
-    <Table savedView={savedView} cols={cols} rows={result.items} q={search} onRow={setSelected}
+    <Table extraFilters={searchFilters} savedView={savedView} cols={cols} rows={result.items} q={search} onRow={setSelected}
       more={!!result.next} onMore={more} historyError={!!result.error} loading={result.loading}
       defaultSort={{key:"resource_name",dir:1}} empty="No matching detections."/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
@@ -192,7 +192,7 @@ function RegistryActivity({api, Table, Drawer, search,savedView}) {
     </Drawer>}</>;
 }
 
-function CostActivity({api,Table,Drawer,search,savedView}) {
+function CostActivity({api,Table,Drawer,search,searchFilters,savedView}) {
   const [result,setResult]=useState(null);
   const [error,setError]=useState("");
   const [selected,setSelected]=useState(null);
@@ -205,7 +205,7 @@ function CostActivity({api,Table,Drawer,search,savedView}) {
   return <section>
     <p className="mute">Services whose daily spend increased by more than $50 USD in a tenancy. The latest seven comparisons use OCI billing dates.</p>
     {error && <p role="alert">Cost anomalies could not be loaded. {error}</p>}
-    <Table savedView={savedView} rows={result?.items || []} cols={columns} q={search} onRow={setSelected}
+    <Table extraFilters={searchFilters} savedView={savedView} rows={result?.items || []} cols={columns} q={search} onRow={setSelected}
       loading={!result && !error} defaultSort={{key:"increase",dir:-1}}
       empty={result?.latestComparedDay ? "No anomalies match." : "No completed comparisons are available."}/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
