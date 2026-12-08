@@ -121,3 +121,41 @@ The embedded tab connects to an existing FinOps pipeline. The default Compass de
 ### FinOps charge storage
 
 Existing deployments read `FinOpsDashboardFiles`. For a new dedicated table, set `create_finops_table=true` and `finops_table_name=FinOpsCharges`. The destination defaults to the Compass compartment. Set the same table and compartment on the external ingestion and refresh Functions. Set `finops_charge_storage=nosql` on Compass and `FINOPS_CHARGE_STORAGE=nosql` on those Functions to skip weekly bucket copies. The default `rolling` preserves existing deployments. Verify migrated rows before switching readers.
+
+## Deployment and application settings
+
+### Deployment
+
+| Console field | Terraform input | Default | What to enter |
+| --- | --- | --- | --- |
+| **Compass compartment** | `compartment_ocid` | Console preselects the stack compartment | Select the compartment that will own the Compass VCNs, Functions, buckets, and NoSQL tables. Use a dedicated compartment for a test stack. |
+| **Deployment region** | `region` | Current stack region | Select where the application runs, such as `us-phoenix-1` for **US West (Phoenix)**. The region must be subscribed. |
+| **Tenancy home region** | `home_region` | Discovered from region subscriptions when blank | Optional override for the actual home region. For example, a Phoenix deploy in an Ashburn-home tenancy uses `region=us-phoenix-1` and `home_region=us-ashburn-1`. Terraform writes IAM resources in the home region. |
+| **Resource name prefix** | `name_prefix` | `compass` | Use a short prefix starting with a letter, such as `compass-dev`, to distinguish resources in the target environment. Keep it stable after deployment to avoid replacements. |
+
+### Sign-in
+
+| Console field | Terraform input | Default | What to enter |
+| --- | --- | --- | --- |
+| **Identity Domain URL** | `admin_domain_url` | Required for the default portal | Copy the **Domain URL** from OCI **Identity → Domains → your domain**. Use the HTTPS domain URL, such as `https://idcs-example.identity.oraclecloud.com`, without a path or explicit port. |
+| **Create the sign-in application** | `admin_create_app` | On | Keep on to let Terraform create the OAuth application, Vault key and secret as needed, and API Gateway sign-in configuration. Turn off when a domain administrator provides an existing confidential application. |
+| **Existing OAuth client ID** | `admin_client_id` | Blank | Required when app creation is off. Enter the OAuth application's **client ID** from the same Identity Domain. The application needs the authorization-code grant and token introspection. |
+| **Vault secret OCID** | `admin_client_secret_id` | Blank | Required when app creation is off. Enter the `ocid1.vaultsecret...` identifier of the Vault secret containing the application's client secret. |
+| **Vault secret version** | `admin_client_secret_version` | `1` | Enter the exact version that holds the current client secret. Update this field after rotating the secret and apply again. |
+
+When reusing an OAuth application, register the full HTTPS gateway URLs for the paths in `admin_paths` in [admin_auth.tf](../terraform/admin_auth.tf) as allowed redirects. Add the full HTTPS `/viewer/signed-out` URL as the logout redirect. For the default single-domain mode, users who are permitted to sign in can view the portal. Administrative changes require membership in the stack administrators group.
+
+### Application release
+
+| Console field | Terraform input | Default | What to enter |
+| --- | --- | --- | --- |
+| **Deploy the bundled application** | `deploy_application` | On | Keep on for a complete install. Turn off for an infrastructure-only first Apply. On an existing application stack, turning it off can remove the Functions and portal. Review Plan before changing it. |
+
+### Scans and Audit
+
+| Console field | Terraform input | Default | What to enter |
+| --- | --- | --- | --- |
+| **Start scheduled scans and Audit ingestion** | `activate_ingestion` | Off | Leave off until the portal and starter rules work. Turn on to create the scheduled scan and, when the Audit conditions are met, the Connector Hub connector. |
+| **Include Audit ingestion** | `enable_realtime_events` | On | Enables the built-in Audit path only when deployment and home regions match, the application is enabled, and ingestion is on. Leave off for a scan-only deployment. A non-home deployment needs separate Audit setup for continuous monitoring. |
+| **Initial scan recurrence** | `schedule_cron` | `0 20 * * *` | Enter a five-field UNIX cron expression. The default is 8 PM daily in the time zone below. |
+| **Initial scan time zone** | `schedule_time_zone` | `America/Chicago` | Use an IANA time zone such as `America/Chicago` or `UTC`. After creation, change scan timing or pause the schedule in OCI Resource Scheduler. Terraform preserves edits to the recurrence, time zone, start and end dates, and activation state. |

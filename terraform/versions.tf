@@ -15,7 +15,7 @@ provider "oci" {
 # IAM resources (dynamic groups, policies) can only be created in the tenancy home region.
 provider "oci" {
   alias               = "home"
-  region              = var.home_region != "" ? var.home_region : var.region
+  region              = local.home_region
   config_file_profile = var.oci_config_profile
 }
 

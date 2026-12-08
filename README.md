@@ -6,11 +6,12 @@ Deploy the prebuilt Compass application through OCI Resource Manager. The stack 
 - [Before you deploy](#before-you-deploy)
 - [Create the stack and verify it](#create-the-stack-and-verify-it)
 - [Console inputs](#console-inputs)
+- [Update an existing stack](#update-an-existing-stack)
 - [Advanced Terraform inputs](docs/terraform-inputs.md)
 
 ## Before you deploy
 
-1. Choose a compartment for Compass and confirm the tenancy's home region. Check regional headroom for one Functions application, its functions, and up to 20 NoSQL table definitions with the default layout. Oracle NoSQL's table quota and DDL rate limit apply per region. [Functions limits](https://docs.oracle.com/en-us/iaas/Content/Functions/Tasks/functionsviewinglimits.htm) · [NoSQL limits](https://docs.oracle.com/en/cloud/paas/nosql-cloud/dtddt/oracle-nosql-database-cloud-service-limits.html)
+1. Choose a compartment for Compass and confirm the tenancy's home region. Check regional headroom for the main and isolated custom-check Functions applications, their functions, and up to 20 NoSQL table definitions with the default layout. Oracle NoSQL's table quota and DDL rate limit apply per region. [Functions limits](https://docs.oracle.com/en-us/iaas/Content/Functions/Tasks/functionsviewinglimits.htm) · [NoSQL limits](https://docs.oracle.com/en/cloud/paas/nosql-cloud/dtddt/oracle-nosql-database-cloud-service-limits.html)
 2. Confirm the Apply identity can provision the resources in the deployment compartment, create IAM policies in the tenancy root through the home region, and create the OAuth app in the selected Identity Domain if you enable app creation. [Resource Manager IAM](https://docs.oracle.com/en-us/iaas/Content/Security/Reference/resourcemanager_security.htm) · [Compass IAM policies](terraform/iam.tf)
 3. Connect Resource Manager to GitHub through a **GitHub configuration source provider**. For this repository, the GitHub server URL is `https://github.com`. Enter the GitHub personal access token into the OCI provider form. Keep it out of the stack variables and repository. Oracle documents the supported token scope and any SSO requirements. [GitHub configuration source provider](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-csp-github.htm)
 
@@ -26,45 +27,17 @@ The release uses a checksum-based object name. Terraform can replace the Git-man
 
 ## Console inputs
 
-The form asks for compartment, deployment and home regions, resource prefix, identity domain URL, and whether to start ingestion. Application deployment, OAuth app creation, Audit and schedule settings below use their Terraform defaults and are hidden from the form.
+**Identity Domain URL** is the only value you need to type for a standard install. Copy the HTTPS **Domain URL** from **Identity & Security → Domains → your domain**. Confirm the preselected **Compass compartment** and leave **Start scheduled scans and Audit ingestion** off until you verify sign-in.
 
-Defaults below are for this GitHub stack, including [its Terraform overrides](terraform/stack_override.tf).
+Resource Manager supplies the tenancy and deployment region. Terraform reads the tenancy’s region subscriptions to locate its home region for IAM and uses the resource prefix `compass`. Existing stacks keep their configured overrides. See the [advanced input reference](docs/terraform-inputs.md) for custom deployments.
 
-### Deployment
+## Update an existing stack
 
-| Console field | Terraform input | Default | What to enter |
-| --- | --- | --- | --- |
-| **Compass compartment** | `compartment_ocid` | Console preselects the stack compartment | Select the compartment that will own the Compass VCNs, Functions, buckets, and NoSQL tables. Use a dedicated compartment for a test stack. |
-| **Deployment region** | `region` | Current stack region | Select where the application runs, such as `us-phoenix-1` for **US West (Phoenix)**. The region must be subscribed. |
-| **Tenancy home region** | `home_region` | Deployment region when blank | Set the actual home region if it differs from the deployment region. For example, a Phoenix deploy in an Ashburn-home tenancy uses `region=us-phoenix-1` and `home_region=us-ashburn-1`. Terraform writes IAM resources in the home region. |
-| **Resource name prefix** | `name_prefix` | `compass` | Use a short prefix starting with a letter, such as `compass-dev`, to distinguish resources in the target environment. Keep it stable after deployment to avoid replacements. |
+1. Open the **existing** Resource Manager stack. Its Git source should track the **release** branch with working directory **terraform**. Keep its state and saved variables, including any custom compartment, prefix or region settings.
+2. Run a fresh **Plan**. Check the source revision, IAM changes and any resource replacements or deletions. Apply using the reviewed plan.
+3. Open the portal from `admin_url`, verify sign-in and check the changed feature. Keep the previous working release revision for recovery.
 
-### Sign-in
-
-| Console field | Terraform input | Default | What to enter |
-| --- | --- | --- | --- |
-| **Identity Domain URL** | `admin_domain_url` | Required for the default portal | Copy the **Domain URL** from OCI **Identity → Domains → your domain**. Use the HTTPS domain URL, such as `https://idcs-example.identity.oraclecloud.com`, without a path or explicit port. |
-| **Create the sign-in application** | `admin_create_app` | On | Keep on to let Terraform create the OAuth application, Vault key and secret as needed, and API Gateway sign-in configuration. Turn off when a domain administrator provides an existing confidential application. |
-| **Existing OAuth client ID** | `admin_client_id` | Blank | Required when app creation is off. Enter the OAuth application's **client ID** from the same Identity Domain. The application needs the authorization-code grant and token introspection. |
-| **Vault secret OCID** | `admin_client_secret_id` | Blank | Required when app creation is off. Enter the `ocid1.vaultsecret...` identifier of the Vault secret containing the application's client secret. |
-| **Vault secret version** | `admin_client_secret_version` | `1` | Enter the exact version that holds the current client secret. Update this field after rotating the secret and apply again. |
-
-When reusing an OAuth application, register the full HTTPS gateway URLs for the paths in `admin_paths` in [admin_auth.tf](terraform/admin_auth.tf) as allowed redirects. Add the full HTTPS `/viewer/signed-out` URL as the logout redirect. For the default single-domain mode, users who are permitted to sign in can view the portal. Administrative changes require membership in the stack administrators group.
-
-### Application release
-
-| Console field | Terraform input | Default | What to enter |
-| --- | --- | --- | --- |
-| **Deploy the bundled application** | `deploy_application` | On | Keep on for a complete install. Turn off for an infrastructure-only first Apply. On an existing application stack, turning it off can remove the Functions and portal. Review Plan before changing it. |
-
-### Scans and Audit
-
-| Console field | Terraform input | Default | What to enter |
-| --- | --- | --- | --- |
-| **Start scheduled scans and Audit ingestion** | `activate_ingestion` | Off | Leave off until the portal and starter rules work. Turn on to create the scheduled scan and, when the Audit conditions are met, the Connector Hub connector. |
-| **Include Audit ingestion** | `enable_realtime_events` | On | Enables the built-in Audit path only when deployment and home regions match, the application is enabled, and ingestion is on. Leave off for a scan-only deployment. A non-home deployment needs separate Audit setup for continuous monitoring. |
-| **Initial scan recurrence** | `schedule_cron` | `0 20 * * *` | Enter a five-field UNIX cron expression. The default is 8 PM daily in the time zone below. |
-| **Initial scan time zone** | `schedule_time_zone` | `America/Chicago` | Use an IANA time zone such as `America/Chicago` or `UTC`. After creation, change scan timing or pause the schedule in OCI Resource Scheduler. Terraform preserves edits to the recurrence, time zone, start and end dates, and activation state. |
+GitHub builds and verifies the UI and Functions before promoting a release. Terraform verifies the bundled archive, uploads it to the private code bucket and updates the Functions when the archive changes. Users can apply routine releases from the same stack without supplying files or credentials for a separate upload.
 
 ## Finding status and Audit rechecks
 
@@ -93,19 +66,13 @@ Coverage follows each regional Audit connector. Firewall updates require compara
 
 These checks follow the behaviors described in [MITRE Cloud Firewall](https://attack.mitre.org/techniques/T1686/001/) and [Create Cloud Instance](https://attack.mitre.org/techniques/T1578/002/). See [OCI security rules](https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/securityrules.htm) for enforcement scope.
 
-## Deploying updates
-
-Set the Resource Manager Git branch to **release** and working directory to **terraform**. This branch receives the packaged build after the Linux runtime tests pass. In an existing stack, edit the configuration source once to select this branch. Plan, review replacements and IAM changes, then Apply. Warm Functions can briefly serve the preceding build. Keep the last successful release commit for rollback.
+## Building a release
 
 For development, edit the Python under `function/` and the UI under `ui/src/`. GitHub builds both on pushes to main. To reproduce the package locally, use the repository sources, Python 3.12, Node with npm, and run `python scripts/build_release.py`. The build installs the locked UI dependencies, downloads SHA-256-pinned Linux x86_64 wheels for Python 3.12 from the package index, then writes the archive and checksum. Update `release/linux-python312.lock` when upgrading runtime dependencies.
 
 Terraform seeds rules.json on first install. Edit existing installation rules in Admin. Daily scans also load the built-in stale registry rule on upgrade. AD-033 uses GetContainerRepository to check the last image push. An empty repository with no push timestamp qualifies 90 days after creation. Results appear by UTC scan date in Anomaly Activity → Container Registry.
 
 All users who authenticate in the configured login domain can view Compass. The stack creates **<name prefix>-administrators** in that domain. Add approved administrators to this group in Identity Domains and have them sign in again. Administrative changes, including privileged access reviews, require group membership in the signed ID token. Authorization follows the lifetime of that token.
-
-## Apply a GitHub update to an existing stack
-
-Open the existing stack in Resource Manager and run **Plan** against the tracked GitHub branch. Check the commit and resource changes, then choose **Apply** with that plan. Reuse the existing compartment, prefix and state. Each changed application archive gets a new checksum-based object name so Terraform updates the Functions. Review any proposed resource replacements before applying.
 
 Enable **Start scheduled scans and Audit ingestion** to create the recurring scan. The default is 8 PM America/Chicago each day. The orchestrator dispatches every eligible compartment and resource type in the configured rule scope using direct collectors. Existing schedules retain operator timing changes made through Resource Scheduler.
 

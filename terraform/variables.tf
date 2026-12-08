@@ -26,7 +26,7 @@ variable "nosql_code_retention_days" {
 variable "home_region" {
   type        = string
   default     = ""
-  description = "Tenancy home region, used for IAM resources. Leave empty if it equals var.region."
+  description = "Tenancy home region, used for IAM resources. When empty, discover it from the tenancy region subscriptions."
 }
 
 variable "compartment_ocid" {

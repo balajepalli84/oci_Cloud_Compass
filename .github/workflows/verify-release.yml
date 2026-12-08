@@ -26,6 +26,17 @@ jobs:
           python-version: '3.12'
       - name: Build application and UI against the pinned Linux runtime
         run: python scripts/build_release.py
+      - name: Validate the Resource Manager stack
+        working-directory: terraform
+        run: |
+          set -eu
+          archive="$RUNNER_TEMP/terraform_1.5.7_linux_amd64.zip"
+          curl --fail --location --retry 3 -o "$archive" https://releases.hashicorp.com/terraform/1.5.7/terraform_1.5.7_linux_amd64.zip
+          echo "c0ed7bc32ee52ae255af9982c8c88a7a4c610485cf1d55feeb037eab75fa082c  $archive" | sha256sum -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP/compass-terraform"
+          export TF_DATA_DIR="$RUNNER_TEMP/compass-providers"
+          "$RUNNER_TEMP/compass-terraform/terraform" init -backend=false -input=false -lockfile=readonly
+          "$RUNNER_TEMP/compass-terraform/terraform" validate
       - name: Verify release checksum and sources
         run: |
           set -eu

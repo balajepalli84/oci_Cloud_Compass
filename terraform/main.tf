@@ -2,12 +2,18 @@ data "oci_objectstorage_namespace" "ns" {
   compartment_id = var.tenancy_ocid
 }
 
+# Query through the deployment provider before configuring the home-region provider.
+data "oci_identity_region_subscriptions" "compass" {
+  count      = var.home_region == "" ? 1 : 0
+  tenancy_id = var.tenancy_ocid
+}
+
 locals {
   prefix                  = var.name_prefix
   namespace               = data.oci_objectstorage_namespace.ns.namespace
   functions_enabled       = var.deploy_application
   application_code_object = var.code_object != "" ? var.code_object : try(oci_objectstorage_object.bundled_release[0].object, "")
-  home_region             = var.home_region != "" ? var.home_region : var.region
+  home_region             = var.home_region != "" ? var.home_region : one([for r in data.oci_identity_region_subscriptions.compass[0].region_subscriptions : r.region_name if r.is_home_region])
 
   # Near-real-time capture needs the event function, which must run in the home region: Audit is
   # regional and IAM events (users, groups) are only logged there.

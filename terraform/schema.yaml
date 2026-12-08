@@ -3,106 +3,131 @@ description: Deploy the prebuilt security and FinOps portal in a new tenancy.
 schemaVersion: "1.1.0"
 locale: en
 variableGroups:
-  - title: Deployment
+  - title: Compass setup
     variables:
-      - ${compartment_ocid}
-      - ${region}
-      - ${home_region}
-      - ${name_prefix}
-      - ${admin_domain_url}
-      - ${activate_ingestion}
-  - title: Advanced settings
+      - compartment_ocid
+      - admin_domain_url
+      - activate_ingestion
+  - title: Managed defaults and advanced overrides
     visible: false
     variables:
-      - ${admin_create_app}
-      - ${admin_client_id}
-      - ${admin_client_secret_id}
-      - ${admin_client_secret_version}
-      - ${deploy_application}
-      - ${enable_realtime_events}
-      - ${schedule_cron}
-      - ${schedule_time_zone}
+      - admin_audit_regions
+      - admin_client_id
+      - admin_client_secret_id
+      - admin_client_secret_version
+      - admin_code_object
+      - admin_create_app
+      - admin_default_domain_url
+      - admin_domain_wide_access
+      - admin_group_name
+      - admin_key_id
+      - admin_session_hours
+      - admin_vault_id
+      - audit_lock_time
+      - audit_retention_days
+      - code_object
+      - consolidate_root_iam
+      - create_finops_table
+      - create_iam
+      - custom_function_memory_mb
+      - custom_lock_time
+      - custom_policy_management
+      - custom_read_policies
+      - custom_retention_days
+      - data_backend
+      - defined_tags
+      - deploy_application
+      - dispatch_pace_ms
+      - enable_admin
+      - enable_admin_audit_alerts
+      - enable_connector_log
+      - enable_custom_checks
+      - enable_event_rules
+      - enable_failure_destination
+      - enable_function_logs
+      - enable_page_stores
+      - enable_realtime_events
+      - enable_v3_tables
+      - enable_viewer
+      - event_batch_kbs
+      - event_batch_seconds
+      - event_memory_mb
+      - existing_cursor_secret_id
+      - extra_audit_event_names
+      - extra_event_types
+      - findings_retention_days
+      - finops_budget_bucket_compartment_id
+      - finops_charge_storage
+      - finops_dashboard_url
+      - finops_data_compartment_id
+      - finops_table_name
+      - finops_web_bucket
+      - finops_web_bucket_compartment_id
+      - freeform_tags
+      - full_sweep_hours
+      - function_timeout_seconds
+      - history_lock_time
+      - history_retention_days
+      - home_region
+      - log_level
+      - max_event_types_per_rule
+      - name_prefix
+      - nosql_capacity_overrides
+      - nosql_code_retention_days
+      - nosql_current_findings_ready
+      - nosql_findings_index_ready
+      - nosql_indexed_history
+      - nosql_indexed_history_ready
+      - nosql_keep_frozen_schema
+      - nosql_regional_writes
+      - nosql_replica_regions
+      - notification_emails
+      - notification_slack_urls
+      - oci_config_profile
+      - orchestrator_detached_timeout_seconds
+      - orchestrator_memory_mb
+      - page_capacity
+      - page_table_prefix
+      - python_runtime
+      - python_runtime_version_id
+      - read_page_stores
+      - region
+      - rules_file
+      - runtime_update_mode
+      - schedule_cron
+      - schedule_time_zone
+      - shard_size
+      - subnet_id
+      - tenancy_ocid
+      - v3_capacity
+      - v3_cursor_key
+      - v3_dual_write
+      - v3_read
+      - v3_table_prefix
+      - v3_tenant
+      - vcn_cidr
+      - viewer_allowed_cidr
+      - viewer_code_object
+      - viewer_memory_mb
+      - viewer_subnet_id
+      - viewer_timeout_seconds
+      - viewer_vcn_cidr
+      - worker_code_object
+      - worker_detached_timeout_seconds
+      - worker_memory_mb
 variables:
-  tenancy_ocid:
-    type: string
-    visible: false
   compartment_ocid:
     type: oci:identity:compartment:id
     title: Compass compartment
-    required: true
-  region:
-    type: oci:identity:region:name
-    title: Deployment region
-    description: Region that will run Compass. Create the Resource Manager stack in this region.
-    required: true
-  home_region:
-    type: oci:identity:region:name
-    title: Tenancy home region
-    description: Set this to the actual home region when it differs from the deployment region. IAM writes run here.
-  name_prefix:
-    type: string
-    title: Resource name prefix
-    description: Keep this value the same for later applies.
-    default: compass
+    description: Defaults to the stack compartment. Keep this selection on upgrades.
     required: true
   admin_domain_url:
     type: string
     title: Identity Domain URL
-    description: Enter the HTTPS URL of the Identity Domain users will sign in through.
+    description: Copy the HTTPS Domain URL from Identity & Security → Domains → your sign-in domain.
     required: true
-  admin_create_app:
-    type: boolean
-    title: Create the sign-in application
-    default: true
-  admin_client_id:
-    type: string
-    title: Existing OAuth client ID
-    visible:
-      not:
-        - ${admin_create_app}
-    required: true
-  admin_client_secret_id:
-    type: string
-    title: Vault secret OCID
-    visible:
-      not:
-        - ${admin_create_app}
-    required: true
-  admin_client_secret_version:
-    type: integer
-    title: Vault secret version
-    minimum: 1
-    default: 1
-    visible:
-      not:
-        - ${admin_create_app}
-  deploy_application:
-    type: boolean
-    title: Deploy the bundled application
-    description: Uploads the application from the GitHub checkout and deploys it automatically.
-    default: true
-  code_object:
-    type: string
-    visible: false
-  v3_cursor_key:
-    type: password
-    visible: false
   activate_ingestion:
     type: boolean
     title: Start scheduled scans and Audit ingestion
-    description: Enable after the application apply and sign-in check succeed.
+    description: Enable after verifying the portal and starter rules on the first Apply.
     default: false
-  enable_realtime_events:
-    type: boolean
-    title: Include Audit ingestion
-    description: The built-in connector is created only when deploying in the tenancy home region.
-    default: true
-  schedule_cron:
-    type: string
-    title: Initial scan recurrence
-    description: A five-field UNIX cron expression. Edit the existing schedule in OCI Resource Scheduler after deployment.
-    default: "0 20 * * *"
-  schedule_time_zone:
-    type: string
-    title: Initial scan time zone
-    default: America/Chicago
