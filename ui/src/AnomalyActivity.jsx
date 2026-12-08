@@ -21,12 +21,13 @@ function AuditDetails({item}) {
   const compartment=item.compartment_id;
   return <>
     <h2>{item.title}</h2>
-    <div className="anomaly-meta"><Severity level={item.severity}/><strong>{item.rule}</strong><span>MITRE ATT&amp;CK {item.technique}</span></div>
+    <div className="anomaly-meta"><Severity level={item.severity}/><strong>{item.rule}</strong>{item.technique && <span>MITRE ATT&amp;CK {item.technique}</span>}</div>
     <section className={"anomaly-reason "+item.severity}>
       <h3>Why Compass flagged this</h3>
       <p>{item.reason || item.title}</p>
       {item.evidence?.length>0 && <ul>{item.evidence.map(evidence=><li key={evidence}><OcidText value={evidence}/></li>)}</ul>}
     </section>
+    {item.review?.length>0 && <><h3>What to check</h3><ol>{item.review.map(step=><li key={step}>{step}</li>)}</ol></>}
     <h3>Who and what</h3>
     <dl className="anomaly-details">
       <dt>Performed by</dt><dd><Reference id={actor?.principal_id} name={actor?.principal_name || actor?.caller_name} region={region}/></dd>

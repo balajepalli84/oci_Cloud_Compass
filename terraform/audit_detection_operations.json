@@ -16,6 +16,7 @@
   "DeleteLogGroup",
   "DeleteResponderRecipe",
   "DeleteTarget",
+  "DisableKey",
   "ScheduleKeyDeletion",
   "ScheduleSecretDeletion",
   "ScheduleVaultDeletion",

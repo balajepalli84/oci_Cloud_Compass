@@ -9,6 +9,8 @@ from .changes import parse_ts
 from .ocid_names import OCID, label
 
 REASONS = {
+    "AD-034": "Bucket versioning changed from Enabled to Suspended. Existing versions remain, but subsequent overwrites and deletes can leave less history for recovery.",
+    "AD-035": "OCI Audit recorded a successful request to disable this encryption key. Services that depend on the key may lose access to encrypted data. The event alone does not establish an outage.",
     "AD-030": "A successful change in the Compass deployment compartment affected Function code or configuration.",
     "AD-031": "An API Gateway or deployment changed in the Compass compartment. Review its routes and authentication settings.",
     "AD-032": "An object was created, overwritten or deleted in the Compass Function release bucket.",
@@ -36,6 +38,12 @@ def describe(incident):
     """Read-time compatibility for immutable incidents recorded before richer evidence."""
     item = {**resource_parts(incident.get("resource_id")), **incident}
     item["reason"] = REASONS.get(item["rule"])
+    if item["rule"] == "AD-034":
+        item["review"] = ["Confirm the actor and timestamp against an approved storage change.",
+                          "Review overwrites and deletes after suspension. If the change was unintended, restore versioning and verify recovery coverage for that interval."]
+    elif item["rule"] == "AD-035":
+        item["review"] = ["Verify the key's current state in Vault and match the actor to an approved change.",
+                          "Identify services configured with this key and check their errors around the event time. Coordinate recovery with the key owner."]
     rid = item.get("resource_ocid") or ""
     if item["rule"] == "AD-002" and not item.get("subject") and rid.startswith("ocid1.user."):
         item["subject"] = {"kind": "User", "id": rid}
@@ -115,6 +123,9 @@ def release_event(event):
 
 
 RULES = (
+    ("AD-034", "Bucket versioning suspended", "HIGH", "T1490", {"UpdateBucket"},
+     lambda op, before, after: before.get("versioning") == "Enabled" and after.get("versioning") == "Suspended"),
+    ("AD-035", "Encryption key disabled", "HIGH", None, {"DisableKey"}, None),
     ("AD-030", "Function changed in Compass compartment", "HIGH", "T1525", {"UpdateFunction"}, None),
     ("AD-031", "Gateway changed in Compass compartment", "HIGH", "T1562", {"CreateGateway", "UpdateGateway", "DeleteGateway", "CreateDeployment", "UpdateDeployment", "DeleteDeployment"}, None),
     ("AD-032", "Compass release bucket changed", "HIGH", "T1195", OBJECT_EVENTS, None),
@@ -161,6 +172,8 @@ def record(store, event, identities):
             continue
         subject = None
         parts = resource_parts(event.get("resource_id"))
+        if rule == "AD-035" and not (parts.get("resource_ocid") or "").startswith("ocid1.key."):
+            continue
         if rule in {"AD-001", "AD-002"}:
             group = rule == "AD-001"
             field, kind = ("groupId", "Group") if group else ("userId", "User")
@@ -197,6 +210,13 @@ def record(store, event, identities):
             field = "ingressSecurityRules" if "SecurityList" in op else "securityRules"
             incident["evidence"] = [f"{source} → TCP {port}" for source, port in sorted(
                 exposed_ports(after[field]) - exposed_ports(before.get(field) or []))]
+        elif rule == "AD-034":
+            incident["evidence"] = ["Versioning before: Enabled", "Versioning after: Suspended"]
+        elif rule == "AD-035":
+            incident["evidence"] = [f"DisableKey returned HTTP {event['status']}"]
+            vault = after.get("vaultId") or before.get("vaultId") or (event.get("details") or {}).get("vaultId")
+            if isinstance(vault, str) and vault.startswith("ocid1.vault.") and OCID.fullmatch(vault):
+                incident["evidence"].append(f"Vault: {vault}")
         elif rule == "AD-021":
             incident["evidence"] = [f"Public access: {before.get('publicAccessType', 'New bucket')} → {after['publicAccessType']}"]
         elif rule in {"AD-016", "AD-018", "AD-024"}:
@@ -206,7 +226,12 @@ def record(store, event, identities):
                 and all(isinstance(values[field], (bool, str)) for values in (before, after))
             ]
         created = store.put_new(f"audit-detections/{stamp[:10]}/{rule}/{key}.json", json.dumps(incident))
-        publish(store, "audit-detections", key, title, f"{severity} · {rule} · {op}", stamp)
+        if rule == "AD-035":
+            # Privileged Access publishes under this same Audit event identity.
+            publish(store, "privileged-access", eid, "Privileged access warning",
+                    f"KMS key disabled · {incident['resource_name'] or incident['resource_id']}", stamp)
+        else:
+            publish(store, "audit-detections", key, title, f"{severity} · {rule} · {op}", stamp)
         count += int(created)
     return count
 
