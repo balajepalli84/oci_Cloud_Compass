@@ -13,6 +13,11 @@ from .status import _deployment
 
 EVENT_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,127}")
 EVENT_TYPE = re.compile(r"com\.oraclecloud\.[A-Za-z0-9_.-]{1,240}")
+# Static identity-domain lifecycle clauses shipped alongside OCI operation names.
+DOMAIN_CLAUSE = re.compile(
+    r"data\.additionalDetails\.eventId\s*=\s*'admin\.(?:app\.(?:create|update|delete|activated|deactivated)|appclientsecretregenerator\.create)\.success'"
+    r"|data\.request\.path\s*=\s*'\*AppClientSecretRegenerator\*'"
+)
 COMPARTMENT = re.compile(r"ocid1\.(?:tenancy|compartment)\.[A-Za-z0-9.]{1,250}")
 CLAUSE = re.compile(r"data\.eventName\s*=\s*'(" + EVENT_NAME.pattern + r")'")
 NO_RETRY = oci.retry.NoneRetryStrategy()
@@ -137,10 +142,14 @@ def event_names(condition):
     """Accept the plain OR filter emitted by this stack, including OCI's spacing."""
     if not isinstance(condition, str):
         raise AuditAlertError("The connector has no event-name filter.")
-    clauses = [CLAUSE.fullmatch(part.strip()) for part in re.split(r"\s+or\s+", condition.strip(), flags=re.I)]
-    if not all(clauses):
-        raise AuditAlertError("The connector filter uses custom conditions. Update it in Connector Hub before adding this alert.")
-    return [part.group(1) for part in clauses]
+    names = []
+    for clause in re.split(r"\s+or\s+", condition.strip(), flags=re.I):
+        match = CLAUSE.fullmatch(clause.strip())
+        if match:
+            names.append(match.group(1))
+        elif not DOMAIN_CLAUSE.fullmatch(clause.strip()):
+            raise AuditAlertError("The connector filter uses custom conditions. Review it in Connector Hub before adding this alert.")
+    return names
 
 
 def _filter_task(connector):

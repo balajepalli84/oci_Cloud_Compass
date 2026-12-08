@@ -33,3 +33,11 @@ def test_coverage_preserves_existing_connectors():
     svc.config_store.get_json.return_value = {"iad": "obsolete", "phx": "legacy", "sjc": "manual"}
     config = {"id": "home", "regional_ids": {"phx": "terraform"}}
     assert audit_alerts._connectors(svc, config, "iad") == {"iad": "home", "phx": "terraform", "sjc": "manual"}
+
+
+def test_admin_can_extend_the_regional_filter_with_domain_events():
+    condition = ("data.eventName='UpdatePolicy' or data.additionalDetails.eventId='admin.app.create.success'"
+                 " or data.request.path='*AppClientSecretRegenerator*'")
+    assert audit_alerts.event_names(condition) == ["UpdatePolicy"]
+    with pytest.raises(audit_alerts.AuditAlertError):
+        audit_alerts.event_names(condition + " or data.request.path='*'")
