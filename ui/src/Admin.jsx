@@ -499,7 +499,6 @@ export function FunctionGuide({ ids, checks, existing, dirty, onClose, onCreated
   const [root, setRoot] = useState("");
   const [errors, setErrors] = useState([]);
   const [reviewed, setReviewed] = useState(false);
-  const [result, setResult] = useState(null);
   const chooser = useRef(null);
   const fileRequest = useRef(0);
   const set = (patch) => setRule((current) => ({ ...current, ...patch }));
@@ -567,7 +566,6 @@ export function FunctionGuide({ ids, checks, existing, dirty, onClose, onCreated
     setStep(step + 1);
   };
   const create = async () => {
-    if (result) return;
     if (dirty) { setErrors(["Save or discard your other Admin edits first."]); return; }
     setErrors([]);
     try {
@@ -581,19 +579,12 @@ export function FunctionGuide({ ids, checks, existing, dirty, onClose, onCreated
         } }),
         ...(existing || statements.length ? { policy: { compartment_id: compartment, statements } } : {}),
       });
-      setResult(saved);
       await onCreated(saved);
     } catch (error) { setErrors(error.errors || [error.message]); }
   };
   return <Drawer onClose={onClose}>
     <div className="function-wizard">
       <h2>{existing ? "Upload a new function version" : "Create a function-based rule"}</h2>
-      {result ? <div className="wizard-stage">
-        <h3>Awaiting independent review</h3>
-        <p role="status">A different administrator can now review the code and permissions for <code>{name}</code> under Checks written by your team.</p>
-        {result.audited === false && <p className="err">The changes were saved, but the audit entry could not be written.</p>}
-        <button type="button" className="btn" onClick={onClose}>Done</button>
-      </div> : <>
         <ol className="wizard-progress" aria-label="Rule setup steps">
           {functionSteps.slice(existing ? 1 : 0).map((label, index) => <li key={label} aria-current={index + (existing ? 1 : 0) === step ? "step" : undefined}>
             <span>{index + 1}</span>{label}
@@ -662,7 +653,6 @@ export function FunctionGuide({ ids, checks, existing, dirty, onClose, onCreated
             <ActionButton className="btn" working="Saving…" disabled={dirty || !reviewed || needsRoot || invalidPolicies.length > 0 || (statements.length > 0 && !compartment)}
               onClick={create}>Submit for review</ActionButton>}
         </div>
-      </>}
     </div>
   </Drawer>;
 }
@@ -1469,7 +1459,7 @@ export default function Admin({ Badge, Drawer, category, categoryLabel, onCatego
       <p className="mute">The file is validated first. Your name, the time and exactly what changed are written to the write-once admin activity record, and the bucket keeps every earlier version.</p>
       {errors.length > 0 && <div className="err"><ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
       <div className="row"><ActionButton className="btn" pending={saving} working="Saving…" onClick={save}>Save changes</ActionButton><button className="btn ghost" onClick={() => setReview(false)}>Back</button></div></Drawer>}
-    {guide && <FunctionGuide ids={all.map((r) => r.id)} checks={teamChecks} existing={guide === true ? undefined : guide} dirty={dirty} onClose={() => setGuide(false)} onCreated={async () => { await load(); setAuditKey((key) => key + 1); }} />}
+    {guide && <FunctionGuide ids={all.map((r) => r.id)} checks={teamChecks} existing={guide === true ? undefined : guide} dirty={dirty} onClose={() => setGuide(false)} onCreated={async (saved) => { setGuide(false); await load(); setMsg(saved.audited === false ? "Submission saved. The audit entry could not be written." : "Submission saved."); setAuditKey((key) => key + 1); }} />}
     {addAudit && <AuditEventEditor onClose={() => setAddAudit(false)} onAdded={async (saved) => {
       setAddAudit(false);
       if (await load()) {
