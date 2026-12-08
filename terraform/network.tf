@@ -15,7 +15,7 @@ resource "oci_core_vcn" "fn" {
   compartment_id = var.compartment_ocid
   display_name   = "${local.prefix}-vcn"
   cidr_blocks    = [var.vcn_cidr]
-  dns_label      = replace(local.prefix, "-", "")
+  dns_label      = substr(replace(local.prefix, "-", ""), 0, 15)
   freeform_tags  = var.freeform_tags
 }
 
