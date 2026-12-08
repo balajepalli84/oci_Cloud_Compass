@@ -6,7 +6,7 @@ locals {
   comp_ref    = "compartment id ${var.compartment_ocid}"
 
   scanner_statements = concat([
-    "Allow any-user to use ons-topics in ${local.comp_ref} where all {${local.project_function_principals}}",
+    "Allow any-user to use ons-topics in ${local.comp_ref} where all {request.permission = 'ONS_TOPIC_PUBLISH', ${local.project_function_principals}}",
     ], local.functions_enabled ? [for target in [oci_functions_function.orchestrator[0].id, oci_functions_function.worker[0].id] :
     "Allow any-user to use fn-invocation in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.id = '${oci_functions_function.orchestrator[0].id}', target.function.id = '${target}'}"
     ] : [], local.functions_enabled && var.enable_custom_checks ? [
@@ -239,7 +239,7 @@ resource "oci_identity_policy" "fn_destination" {
   name           = "${local.prefix}-fn-destination-project"
   description    = "Lets OCI Config Guard functions send failure notifications to the topic"
   statements = [
-    "Allow any-user to use ons-topics in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.compartment.id = '${var.compartment_ocid}'}",
+    "Allow any-user to use ons-topics in ${local.comp_ref} where all {request.permission = 'ONS_TOPIC_PUBLISH', request.principal.type = 'fnfunc', request.principal.compartment.id = '${var.compartment_ocid}'}",
   ]
 }
 

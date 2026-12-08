@@ -71,6 +71,10 @@ resource "oci_identity_domains_app" "admin" {
   lifecycle {
     ignore_changes = [schemas] # Identity Domains adds its application extension schemas on creation.
     precondition {
+      condition     = local.admin_domain_access || trimspace(var.admin_group_name) != ""
+      error_message = "For full administrator access, select an Identity Domain group. For domain-wide review access, enable admin_domain_wide_access."
+    }
+    precondition {
       condition     = var.admin_group_name == "" || try(length(data.oci_identity_domains_groups.admin[0].groups) > 0, false)
       error_message = "Group ${var.admin_group_name} was not found in the Identity Domain (admin_group_name is the group's display name)."
     }
