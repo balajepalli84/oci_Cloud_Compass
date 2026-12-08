@@ -9,6 +9,14 @@ Deploy the prebuilt Compass application through OCI Resource Manager. The stack 
 - [Update an existing stack](#update-an-existing-stack)
 - [Advanced Terraform inputs](docs/terraform-inputs.md)
 
+## Deploy from public GitHub without a token
+
+[Deploy Compass in OCI Resource Manager](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/balajepalli84/oci_Cloud_Compass/releases/latest/download/compass-stack.zip)
+
+The link opens the stack package with Terraform and the Console form at its root. Select Terraform **1.5.x** and leave the working directory at the root. Confirm the target compartment and enter the Identity Domain URL. Create the stack, run Plan, then Apply the reviewed plan. Terraform initialization fetches the verified application from its public GitHub release tag. Enable ingestion after checking the portal.
+
+For a ZIP-backed stack update, replace the configuration on the existing stack with the latest **compass-stack.zip** release asset, then Plan and Apply. The Git-backed alternative below tracks the release branch directly.
+
 ## Before you deploy
 
 1. Choose a compartment for Compass and confirm the tenancy's home region. Check regional headroom for the main and isolated custom-check Functions applications, their functions, and up to 20 NoSQL table definitions with the default layout. Oracle NoSQL's table quota and DDL rate limit apply per region. [Functions limits](https://docs.oracle.com/en-us/iaas/Content/Functions/Tasks/functionsviewinglimits.htm) · [NoSQL limits](https://docs.oracle.com/en/cloud/paas/nosql-cloud/dtddt/oracle-nosql-database-cloud-service-limits.html)

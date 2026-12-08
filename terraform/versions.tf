@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.7.0" # removed blocks (cis_retired.tf)
+  required_version = "~> 1.5.7"
   required_providers {
     oci = {
       source = "oracle/oci" # needs a provider recent enough for oci_resource_scheduler_schedule

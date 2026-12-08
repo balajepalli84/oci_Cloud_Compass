@@ -127,3 +127,15 @@ jobs:
           fi
           release=$(git commit-tree "$tree" "${parents[@]}" -m "Verified Compass release $GITHUB_SHA")
           git push origin "$release:refs/heads/release"
+          echo "COMPASS_RELEASE=$release" >> "$GITHUB_ENV"
+
+      - name: Publish the public Resource Manager stack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="orm-$COMPASS_RELEASE"
+          git push origin "$COMPASS_RELEASE:refs/tags/$tag"
+          package="$RUNNER_TEMP/compass-stack.zip"
+          python scripts/build_orm_stack.py "$COMPASS_RELEASE" "$package"
+          gh release create "$tag" "$package" --verify-tag --latest --title "Compass ${COMPASS_RELEASE:0:12}" --notes "Public Resource Manager stack with a pinned application build."

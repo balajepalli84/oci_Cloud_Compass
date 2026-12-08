@@ -1,6 +1,5 @@
 # Applied only to the Resource Manager package.
 terraform {
-  required_version = "~> 1.5.7"
   required_providers {
     random = {
       source  = "hashicorp/random"
