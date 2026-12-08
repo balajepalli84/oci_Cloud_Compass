@@ -6,7 +6,7 @@ locals {
   comp_ref    = "compartment id ${var.compartment_ocid}"
 
   scanner_statements = concat([
-    "Allow any-user to use ons-topics in ${local.comp_ref} where all {request.permission = 'ONS_TOPIC_PUBLISH', ${local.project_function_principals}}",
+    "Allow any-user to use ons-topics in ${local.comp_ref} where all {request.permission = 'ONS_TOPIC_PUBLISH', ${local.scanner_principals}}",
     ], local.functions_enabled ? [for target in [oci_functions_function.orchestrator[0].id, oci_functions_function.worker[0].id] :
     "Allow any-user to use fn-invocation in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.id = '${oci_functions_function.orchestrator[0].id}', target.function.id = '${target}'}"
     ] : [], local.functions_enabled && var.enable_custom_checks ? [
@@ -26,11 +26,13 @@ locals {
 
   history_statements = local.use_nosql ? concat(
     [for key in ["config", "findings", "history", "activity"] : "Allow any-user to read nosql-rows in ${local.comp_ref} where all {${local.project_function_principals}, target.nosql-table.name = '${local.data_names[key]}'}"],
-    [for key in ["findings", "history", "activity"] : "Allow any-user to use nosql-rows in ${local.comp_ref} where all {${local.project_function_principals}, target.nosql-table.name = '${local.data_names[key]}'}"]
+    [for key in ["findings", "history", "activity"] : "Allow any-user to use nosql-rows in ${local.comp_ref} where all {${local.scanner_principals}, target.nosql-table.name = '${local.data_names[key]}'}"]
     ) : [
     "Allow any-user to read objects in ${local.comp_ref} where all {${local.project_function_principals}, target.bucket.name = '${local.data_names.config}'}",
-    "Allow any-user to manage objects in ${local.comp_ref} where all {${local.project_function_principals}, target.bucket.name = '${local.data_names.findings}'}",
-    "Allow any-user to manage objects in ${local.comp_ref} where all {${local.project_function_principals}, target.bucket.name = '${local.data_names.history}'}",
+    "Allow any-user to read objects in ${local.comp_ref} where all {${local.project_function_principals}, target.bucket.name = '${local.data_names.findings}'}",
+    "Allow any-user to manage objects in ${local.comp_ref} where all {${local.scanner_principals}, target.bucket.name = '${local.data_names.findings}'}",
+    "Allow any-user to read objects in ${local.comp_ref} where all {${local.project_function_principals}, target.bucket.name = '${local.data_names.history}'}",
+    "Allow any-user to manage objects in ${local.comp_ref} where all {${local.scanner_principals}, target.bucket.name = '${local.data_names.history}'}",
   ]
 }
 
@@ -145,8 +147,8 @@ locals {
     ],
     # The Events rules live in the root compartment and call the event function as their own principal.
     length(local.event_rules) > 0 ? [
-      "Allow any-user to use fn-function in ${local.comp_ref} where all {request.principal.type = 'cloudevents-rule', request.principal.compartment.id = '${var.tenancy_ocid}'}",
-      "Allow any-user to use fn-invocation in ${local.comp_ref} where all {request.principal.type = 'cloudevents-rule', request.principal.compartment.id = '${var.tenancy_ocid}'}",
+      "Allow any-user to use fn-function in ${local.comp_ref} where all {request.principal.type = 'cloudevents-rule', request.principal.compartment.id = '${var.tenancy_ocid}', target.function.id = '${oci_functions_function.event[0].id}'}",
+      "Allow any-user to use fn-invocation in ${local.comp_ref} where all {request.principal.type = 'cloudevents-rule', request.principal.compartment.id = '${var.tenancy_ocid}', target.function.id = '${oci_functions_function.event[0].id}'}",
   ] : []) : []
 }
 
