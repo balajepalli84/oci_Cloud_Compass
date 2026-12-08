@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Compass Flows</title>
+<meta name="claude:search" content="A live, animated architecture map of OCI Cloud Compass on a dark navy canvas: glowing dots travel along labelled routes between the scheduler, functions, OCI services, NoSQL tables, Object Storage buckets, a secondary region relay and the FinOps app. Readers switch each flow on or off, isolate one, or step through it arrow by arrow with an explanation and the source file for every step.">
+<style>
+/* VOICE work: a live architecture map engineers read cold
+   IDEA an operations-room wall display: dark canvas, glowing traffic on labelled routes
+   PICTURE the whole system with lanes, data containers and a secondary-region box, dots moving where data moves
+   COLOUR deep navy ground, blue function boxes, one bright colour per flow
+   TYPE system UI, monospace for table and code names
+   LAYOUT controls on top, explanation strip, full-width map, step lists and role table below; the map scrolls sideways on phones */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0a1020;color:#dbe4f5;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+header,.bar,.wrap,.below{max-width:1420px;margin:0 auto;padding-left:max(2vw,14px);padding-right:max(2vw,14px)}
+header{padding-top:22px}
+h1{margin:0;font-size:24px;font-weight:650;letter-spacing:.2px}
+header p{margin:4px 0 0;color:#8fa0c0;max-width:980px}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cfe0ff;overflow-wrap:anywhere}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.chipbtn,.ctl{border:1px solid #2a3858;background:#111a30;color:#cdd8ee;border-radius:999px;padding:6px 8px 6px 13px;font:inherit;cursor:pointer;display:inline-flex;gap:8px;align-items:center;min-height:38px}
+.ctl{padding:6px 14px}
+.chipbtn i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.chipbtn.off{opacity:.45}
+.chipbtn.off i{box-shadow:none;background:#5a6788}
+.chipbtn .only{font-size:12px;padding:3px 9px;border-radius:999px;background:#1a2747;color:#9fb6e0}
+.chipbtn .only:hover{background:#253864;color:#fff}
+.ctl[aria-pressed=true]{background:#1d3a72;border-color:#4f7fd0;color:#fff}
+.ctl:disabled{opacity:.35;cursor:default}
+.ctl:hover:not(:disabled),.chipbtn:hover{border-color:#4f7fd0}
+button:focus-visible,select:focus-visible,.node:focus{outline:2px solid #6aa0ff;outline-offset:2px}
+select{background:#111a30;color:#cdd8ee;border:1px solid #2a3858;border-radius:999px;padding:7px 10px;font:inherit}
+.sep{flex:1 1 10px}
+#info{position:sticky;top:0;z-index:3;margin-top:12px;border:1px solid #1d2a48;background:#0e1730ee;backdrop-filter:blur(6px);border-radius:12px;padding:12px 16px;min-height:92px;color:#b9c7e4;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;align-items:start}
+#info .big{font:700 34px/1 system-ui;color:var(--c,#fff);text-shadow:0 0 14px var(--c,transparent);font-variant-numeric:tabular-nums;white-space:nowrap}
+#info .big small{font-size:14px;color:#7f90b3;text-shadow:none}
+#info b{color:#fff;font-size:16px}
+#info .via{color:#7f90b3;margin-left:8px;white-space:nowrap}
+#info p{margin:2px 0 0}
+#info .ref{color:#7f90b3;margin-top:3px}
+#info .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.scroll{overflow-x:auto;margin-top:12px;border-radius:16px}
+figure{margin:0}
+svg#arch{width:100%;min-width:1100px;height:auto;display:block;background:radial-gradient(1200px 600px at 50% 0%,#12203f 0%,#0a1020 70%);border:1px solid #1d2a48;border-radius:16px;user-select:none}
+.lane{font:600 11px system-ui;letter-spacing:.14em;fill:#5f7199}
+.node rect{fill:#101a32;stroke:#2e4068;stroke-width:1.3;transition:stroke .15s,opacity .2s}
+.node.k-fn rect{fill:#12213f;stroke:#4f7fd0}
+.node.k-trig rect,.node.k-user rect{fill:#161d3a;stroke:#7a86d8}
+.node.k-ext rect{fill:#0e1830;stroke:#3a4c78;stroke-dasharray:4 3}
+.node.k-chip rect{fill:#14234a;stroke:#2f4a85}
+.node{cursor:pointer;transition:opacity .2s}
+.node:hover rect,.node.sel rect{stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 8px #6aa0ff88)}
+.node.hot rect{stroke:var(--hc);stroke-width:2.4;filter:drop-shadow(0 0 10px var(--hc))}
+.node.mute{opacity:.35}
+.nt{font:600 13.5px system-ui;fill:#eaf0ff}
+.ns{font:12px system-ui;fill:#8ea0c4}
+.chipt{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#cfe0ff}
+.gh{font:600 10.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#6f86b8}
+#tip{position:fixed;z-index:10;max-width:340px;pointer-events:none;background:#0e1730;border:1px solid #4f7fd0;border-radius:10px;padding:10px 12px;color:#c9d6ef;font-size:13px;line-height:1.45;box-shadow:0 8px 28px #0008;display:none}
+#tip b{color:#fff;display:block;font-size:14px}
+#tip code{display:block;margin:2px 0 6px;color:#9fc0ff}
+#tip .u{margin-top:6px;color:#7f90b3;font-size:12px}
+.cont{fill:#0d1730;stroke:#34508a;stroke-width:1.3}
+.ct{font:700 13px system-ui;fill:#9fc0ff;letter-spacing:.06em}
+.box{fill:#ffffff;fill-opacity:.02;stroke:#34508a;stroke-dasharray:6 5}
+.edge{fill:none;stroke-width:2;stroke-opacity:.38;transition:stroke-opacity .2s,stroke-width .2s}
+.edge.off,.lbl.off,.bd.off{display:none}
+.edge.dim{stroke-opacity:.1}
+.edge.cur{stroke-opacity:1;stroke-width:3.2}
+.hit{fill:none;stroke:transparent;stroke-width:12;cursor:pointer}
+.hit.off{display:none}
+.lbl{font:600 11px system-ui;paint-order:stroke;stroke:#0a1020;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.lbl.dim{opacity:.25}
+.bd circle{stroke:#0a1020;stroke-width:2}
+.bd text{font:700 10px system-ui;fill:#0a1020;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.bd{cursor:pointer}
+.bd.dim{opacity:.3}
+.dot{pointer-events:none}
+figcaption{color:#7f90b3;font-size:13px;margin-top:8px}
+.below{margin-top:26px;margin-bottom:34px}
+h2{font-size:18px;font-weight:650;margin:0 0 12px;color:#eaf0ff}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px}
+.fl{border:1px solid #1d2a48;background:#0e1730;border-radius:12px;padding:12px 14px}
+.fl h3{margin:0 0 2px;font-size:15px;display:flex;gap:8px;align-items:center;color:#fff}
+.fl h3 i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.fl .why{margin:0 0 8px;color:#7f90b3;font-size:13px}
+.fl ol{list-style:none;margin:0;padding:0}
+.fl li button{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;width:100%;text-align:left;padding:7px 6px;border:0;border-top:1px solid #1a2644;background:none;color:#cdd8ee;font:13.5px/1.45 system-ui;cursor:pointer;border-radius:6px}
+.fl li button:hover{background:#13203d}
+.fl li button.now{background:color-mix(in srgb,var(--c) 18%,#0e1730)}
+.fl li .n{width:20px;height:20px;border-radius:50%;background:var(--c);color:#0a1020;font:700 11px/20px system-ui;text-align:center}
+.fl li .r{display:block;color:#7f90b3;font-size:12px}
+.empty{color:#7f90b3}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:4px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid #1d2a48;vertical-align:top}
+th{color:#9fc0ff;font-weight:600}
+.note{color:#7f90b3;font-size:13px;margin-top:14px}
+@media(max-width:700px){#info{grid-template-columns:minmax(0,1fr)}#info .big{font-size:26px}.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid #1d2a48}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:#7f90b3;flex:none}}
+@media(prefers-reduced-motion:reduce){.dot{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<header><h1>OCI Cloud Compass: how data moves</h1>
+<p>Dots travel in the direction data flows. Use the chips to switch flows on or off, or <b>Only</b> to focus one. <b>Step through</b> walks each arrow with what it does and the code behind it. Click any box for details.</p></header>
+<div class="bar" id="chips"></div>
+<div class="bar">
+ <button class="ctl" id="all">All flows</button><button class="ctl" id="none">None</button>
+ <span class="sep"></span>
+ <button class="ctl" id="mAll" aria-pressed="true">Live traffic</button><button class="ctl" id="mWalk" aria-pressed="false">Step through</button>
+ <button class="ctl" id="prev">&#8592; Back</button><button class="ctl" id="play">Pause</button><button class="ctl" id="next">Next &#8594;</button>
+ <label for="speed" style="color:#8fa0c0">Speed</label><select id="speed"><option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select>
+ <button class="ctl" id="lbls" aria-pressed="false">Labels: auto</button>
+</div>
+<div id="tip" role="tooltip"></div>
+<div class="wrap">
+ <div id="info" aria-live="polite"></div>
+ <figure><div class="scroll"><svg id="arch" viewBox="0 0 1560 900" role="img" aria-label="OCI Cloud Compass architecture: dots show data moving between the scheduler, functions, OCI services, the active NoSQL tables and buckets, notifications, a secondary-region Audit relay, the FinOps app and the portal."></svg></div>
+ <figcaption>Blue boxes are Compass functions, dashed boxes are OCI services Compass reads, purple boxes start things. Hover any table or bucket to see what it holds and who uses it. Only the tables a new deployment actually reads are drawn. Every function runs in the home region; only the Audit relays run in secondary regions.</figcaption></figure>
+</div>
+<div class="below">
+ <h2>Steps in the selected flows</h2>
+ <div class="steps" id="steps"></div>
+ <h2 style="margin-top:28px">One code ZIP, seven roles</h2>
+ <table class="stack"><thead><tr><th>FN_ROLE</th><th>Started by</th><th>Does</th><th>Code</th></tr></thead><tbody>
+  <tr><td>orchestrator</td><td>Resource Scheduler, Admin Run now</td><td>Validates rules, plans region × type × shard jobs, dispatches workers</td><td><code>orchestrator.py</code></td></tr>
+  <tr><td>worker</td><td>Orchestrator, one call per job</td><td>Collects resources, evaluates rules, writes findings, changes and alerts</td><td><code>worker.py</code></td></tr>
+  <tr><td>event</td><td>Connector Hub, regional relays</td><td>Audit detections, Activity, instant rechecks, change records</td><td><code>events.py</code></td></tr>
+  <tr><td>audit-relay</td><td>Connector Hub in a secondary region</td><td>Forwards the region's Audit batch to the home event function</td><td><code>runtime._relay_audit</code></td></tr>
+  <tr><td>api</td><td>API Gateway <code>/api</code></td><td>Serves the React page and read-only data</td><td><code>viewer.py</code></td></tr>
+  <tr><td>admin</td><td>API Gateway <code>/admin/api</code></td><td>Rules, suppressions, Run now, FinOps data, audit journal</td><td><code>admin.py</code></td></tr>
+  <tr><td>custom</td><td>Worker, for approved custom checks</td><td>Runs approved Python checks with a read-only identity</td><td><code>custom.run_custom</code></td></tr>
+ </tbody></table>
+ <p class="note"><b>Not drawn:</b> tables a new deployment still creates but nothing reads once v3 and page reads are on: <code>compass_activity</code> and <code>compass_history_rows</code> (written, never read), and <code>compass_v3_tenant</code>, <code>tenant.doc</code>, <code>tenant.admin_log</code>, <code>tenant.run</code> and <code>compass_v3_rollup</code> (created, not yet used by the code). Release integrity (the code bucket's Events rule and AD-032) is left out of this map.</p>
+ <p class="note">Drawn from the source in <code>compass/</code> on 8 December 2026 (<code>function/guard</code>, <code>terraform</code>, <code>ui/src</code>), NoSQL deployment (<code>DATA_BACKEND=nosql</code>). Settings as in <code>terraform.tfvars.example</code>: <code>enable_v3_tables</code>, <code>v3_dual_write</code>, <code>v3_read</code>, <code>enable_page_stores</code> and <code>read_page_stores</code> on, Audit-only ingestion. Nothing in Compass remediates; scanners hold read-only access.</p>
+</div>
+<script>
+{
+const NS="http://www.w3.org/2000/svg";
+const N=(id,x,y,t,s,k,w,h)=>({id,x,y,w:w||170,h:h||56,t,s,k});
+const C=(id,y,t,full)=>({id,x:935,y,w:190,h:26,t,s:"",k:"chip",full});
+const GROUPS=[[96,"compass_*  core store"],[248,"compass_v3_*  typed tables"],[432,"compass_page_*  page read copies"]];
+const NODES=[
+ N("sched",30,70,"Resource Scheduler","daily 8 PM CRON","trig"),
+ N("ons",30,230,"Notifications","email + Slack digests","svc"),
+ N("audit",30,540,"Audit log","home region","ext"),
+ N("browser",30,720,"Browser","dashboard + Admin","user"),
+ N("orch",280,70,"Orchestrator","fn, plan the run","fn"),
+ N("worker",280,230,"Workers","fn, one per job","fn"),
+ N("hub",280,540,"Connector Hub","filter by event name","svc"),
+ N("gw",280,720,"API Gateway","/api and /admin/api","svc"),
+ N("idd",280,820,"Identity Domain","OIDC sign-in, admin group","ext",170,50),
+ N("tenapi",560,70,"Tenancy APIs","regions, compartments","ext"),
+ N("oci",560,230,"OCI services","every region, read-only","ext"),
+ N("custom",560,370,"custom-checks","fn, own VCN, read-only","fn"),
+ N("eventfn",560,540,"Event function","fn, home region","fn"),
+ N("viewer",560,680,"Viewer function","fn, read-only","fn"),
+ N("admin",560,780,"Admin function","fn, edits + Run now","fn"),
+ C("config",104,"config","compass_config"),C("findings",136,"findings","compass_findings"),
+ C("history",168,"history","compass_history"),C("auditlog",200,"audit","compass_audit"),
+ C("resource",256,"resource","compass_v3_resource"),C("v3finding",288,"resource.finding","compass_v3_resource.finding"),
+ C("v3check",320,"resource.finding.check","compass_v3_resource.finding.check"),C("v3change",352,"resource.change","compass_v3_resource.change"),
+ C("v3event",384,"resource.event","compass_v3_resource.event"),
+ C("pfindings",440,"findings","compass_page_findings"),C("pchanges",472,"changes","compass_page_changes"),
+ C("pactivity",504,"activity","compass_page_activity"),C("pprofiles",536,"profiles","compass_page_profiles"),
+ C("evidence",640,"evidence","compass-evidence"),C("custombkt",672,"custom-files","compass-custom (CUSTOM_BUCKET)"),
+ C("worm",704,"admin audit (WORM)","NOSQL_TABLE_AUDIT bucket"),C("docs",736,"page documents","compass-page-<id>-alerts, -reviews, -access-events, -overview"),
+ N("costrep",1270,100,"Cost reports","FOCUS usage files","ext"),
+ N("finfn",1270,200,"FinOps functions","fn, ingest + cache","fn"),
+ {id:"fintable",x:1270,y:290,w:170,h:44,t:"FinOps charges",s:"",k:"chip",full:"FinOpsCharges (or FinOpsDashboardFiles)"},
+ N("audit2",1270,460,"Audit log","each secondary region","ext"),
+ N("hub2",1270,550,"Connector Hub","one per secondary region","svc"),
+ N("relay",1270,640,"Relay function","fn, forwards to home","fn")];
+const BY=Object.fromEntries(NODES.map(n=>[n.id,n]));
+const cy=id=>BY[id].y+BY[id].h/2;
+const T=(pre,lane,chip,dy=0)=>{const y=cy(chip)+dy,l=pre[pre.length-1];return [...pre,[lane,l[1]],[lane,y],[933,y]]};
+const F=(chip,lane,rest,dy=0)=>{const y=cy(chip)+dy;return [[935,y],[lane,y],...rest]};
+const INFO={
+ sched:"oci_resource_scheduler_schedule (terraform/scheduler.tf) starts the orchestrator on schedule_cron, default 0 20 * * * (daily 8 PM in schedule_time_zone). Admin Run now starts the same orchestrator.",
+ ons:"Default Notifications topic (terraform/notifications.tf) with email and Slack subscriptions. Rules can name their own topics. One digest per topic when a run finishes.",
+ audit:"The home region's Audit log: every API call with who made it, from where. The only source of real-time changes: the NoSQL deployment creates no Events rules.",
+ browser:"The React app (ui/src/App.jsx): Overview, Findings, Resources, Changes, Activity, Admin and the FinOps tab.",
+ orch:"FN_ROLE=orchestrator. Validates rules.json, loads plugins, loads regions and the compartment tree, plans one job per region × resource type × shard, snapshots the run and dispatches workers in pages.",
+ worker:"FN_ROLE=worker. Collects resources read-only, runs JSON conditions and plugins (CIS, best practice, risk), diffs against previous open findings, writes results, records changes, copies rows to the page tables and sends alerts.",
+ hub:"Service Connector Hub reads _Audit_Include_Subcompartment and keeps only the event names in events.json, the rules' Audit alerts and the Audit detections, so the whole Audit log is never forwarded.",
+ gw:"API Gateway deployments (terraform/viewer.tf, admin_auth.tf) route /api to the viewer function and /admin/api to the admin function.",
+ idd:"OCI Identity Domain issues the ID token. Functions verify it against the domain's signing keys (JWKS), issuer, audience and expiry (http_identity.py). Members of COMPASS_ADMIN_GROUP are administrators.",
+ tenapi:"Identity APIs for region subscriptions and the compartment tree (compartments.CompartmentTree).",
+ oci:"Compute, networking, storage, IAM, keys, containers, databases and more (function/guard/collectors). Compass only lists and reads.",
+ custom:"FN_ROLE=custom in its own application and VCN (terraform/custom_network.tf). Runs only checks whose name, file and SHA-256 are approved in rules.json, with a read-only identity. Writes nothing.",
+ eventfn:"FN_ROLE=event with AUDIT_ONLY=true. Parses Audit entries from the home connector and the relays, raises Audit detections (AD-0xx), writes Activity and privileged-access updates, rechecks changed resources and records change history. Transient errors are re-raised so batches are redelivered.",
+ viewer:"FN_ROLE=api. Serves the built React page and read-only data: Overview, Findings, finding timelines, Changes and Activity, from the page tables and v3.",
+ admin:"FN_ROLE=admin. About 45 routes: rules, validate, suppress, change alerts, status, Run now, privileged access, Audit detections, custom checks, FinOps data. Every write is logged and journaled.",
+ config:"Configuration documents: rules.json with version history, suppressions, change alerts and approved custom checks. Written by Admin; read by the orchestrator, workers, event and custom functions.",
+ findings:"Scan bookkeeping: each shard's open-findings state, which workers read to tell new findings from resolved ones, plus run manifests, config snapshots, job summaries and the compartment name cache.",
+ history:"Configuration baselines for each tracked resource type, which the change recorder compares against to detect a change, plus the change records.",
+ auditlog:"Admin audit log: who changed what in the Admin screen, with the before and after values. Read by the Admin audit view and the audit report.",
+ resource:"One row per resource: latest configuration, type, service, compartment, region and filter facets. Parent of the finding, change and event tables.",
+ v3finding:"Source of truth for findings: the current state of each rule on each resource (status, severity, CIS control, first and last seen).",
+ v3check:"One row per scan that evaluated a finding, with a pointer to its evidence file. Serves the finding timeline; rows expire through TTL.",
+ v3change:"Configuration changes detected by scans and Audit rechecks. Source of the Changes page copy.",
+ v3event:"Audit events shown on the Activity page, plus the queue of page-copy receipts that workers deliver to the page tables.",
+ pfindings:"Copy of resource.finding laid out for the Findings list, so list queries never scan the source table. Kept current from delivery receipts.",
+ pchanges:"Read copy of resource.change for the Changes page.",
+ pactivity:"Read copy of resource.event for the Activity page.",
+ pprofiles:"Privileged-access profiles: privileged users, groups and their credentials, published by the HRA and PA scans and updated from Audit events.",
+ evidence:"Compressed JSONL of every job's collected inventory and finding observations. Finding check rows point here; the viewer reads it for finding evidence.",
+ custombkt:"Uploaded Python checks. Admin only lists it; the custom function loads approved files from it.",
+ worm:"Write-once record of every Admin write (table_audit.Journal) and of NoSQL table changes found in OCI Audit.",
+ docs:"Documents routed by page_documents.py: Audit detections and portal alerts, risk reviews, access events and the Overview snapshot.",
+ costrep:"Oracle cost and usage reports in FOCUS format.",
+ finfn:"The FinOps app's own functions (compass/finops): ingest groups new reports by UTC charge day; the cache function refreshes daily blocks.",
+ fintable:"Charge rows and completion markers written by the FinOps ingest function; the Compass admin function reads it for the FinOps tab. Belongs to the FinOps app, which a new Compass deployment connects to rather than creates.",
+ audit2:"Audit is regional, so each secondary region has its own Audit log.",
+ hub2:"One connector per secondary region (terraform/regional-audit, deploy_regional_audit.ps1) with the same event-name filter, delivering to the regional relay.",
+ relay:"FN_ROLE=audit-relay. Forwards each batch to the home event function, stamped with audit_region. Nothing is processed here: a connector can only deliver to a function in its own region."};
+const FLOWS=[
+ {id:"scan",c:"#4f9dff",name:"Scheduled scan",why:"Every night every rule, CIS controls included, is checked against every in-scope resource.",steps:[
+  ["sched","orch","daily 8 PM","Starts the run","The Resource Scheduler invokes the orchestrator on the CRON schedule. Admin Run now enters here too.","terraform/scheduler.tf",[[200,98],[278,98]]],
+  ["config","orch","rules.json","Reads and validates rules","Loads plugins, reads rules.json, adds built-in rules and validates the file. An invalid file stops the run and alerts the admin topic.","orchestrator.run_orchestrator",F("config",908,[[908,40],[400,40],[400,68]],-8)],
+  ["tenapi","orch","regions, compartments","Finds the scope","Lists subscribed regions and loads the compartment tree, refreshing the OCID-to-name cache.","compartments.CompartmentTree.load",[[558,98],[452,98]]],
+  ["orch","findings","run manifest","Snapshots the plan","Writes the run's config, compartment tree and manifest, and marks the run dispatching so a cut-off run stays visible.","orchestrator.plan_run, status.mark_run",T([[440,112],[480,112],[480,160]],886,"findings",-6)],
+  ["orch","worker","fan out jobs","Fans out jobs","One worker per region × resource type × compartment shard. CIS, best-practice and risk checks go first; large plans dispatch in pages through a continuation call.","orchestrator._dispatch_page",[[365,126],[365,228]]],
+  ["oci","worker","resources","Collects resources","Reads the region's resources for the shard's compartments with read-only collectors.","collectors/*.py",[[558,258],[452,258]]],
+  ["worker","findings","shard state","Diffs and saves state","Reads the shard's previous open findings, works out what is new, still open or resolved, and saves the next state and the job summary.","findings.diff, worker.run_worker",T([[420,230],[420,190]],878,"findings",4)],
+  ["worker","resource","resources + findings","Writes typed rows","Writes each resource, its findings and one check row per evaluated finding to the v3 tables (resource, resource.finding, resource.finding.check).","v3_sink.V3Sink.scan",T([[440,230],[440,205]],870,"resource")],
+  ["worker","pfindings","page copies","Updates page tables","Each v3 write leaves a delivery receipt; workers copy the changed rows into the page tables the portal reads.","db/page_stores.PageStores.drain",T([[410,286],[410,320]],862,"pfindings")],
+  ["worker","evidence","evidence .gz","Archives evidence","Saves the inventory and finding observations as compressed JSONL.","evidence_archive.EvidenceArchive",T([[400,286],[400,335]],854,"evidence")],
+  ["worker","history","baselines","Compares baselines","ChangeRecorder compares tracked resources with their saved baseline, writes change records and moves the baseline forward.","changes.ChangeRecorder",T([[430,286],[430,305]],894,"history")],
+  ["worker","ons","alerts, digest","Sends alerts","Notifies new and resolved findings per topic; when the last job finishes, one digest per topic goes out.","worker._notify, worker.send_digest",[[278,252],[202,252]]]]},
+ {id:"live",c:"#ffb020",name:"Real-time Audit",why:"Changes are seen within minutes of the API call, between nightly scans.",steps:[
+  ["audit","hub","audit entries","Reads the Audit log","Connector Hub reads the home region's Audit log.","oci_sch_service_connector.audit_events",[[200,568],[278,568]]],
+  ["hub","eventfn","batch ~60 s","Delivers filtered batches","Keeps only the listed event names and delivers batches to the event function.","connector.tf, events.json",[[452,568],[558,568]]],
+  ["audit2","hub2","audit entries","Reads regional Audit","Each secondary region's connector reads that region's Audit log with the same filter.","terraform/regional-audit",[[1355,516],[1355,548]]],
+  ["hub2","relay","batch","Delivers to the relay","A connector can only deliver to a function in its own region, so it calls the relay.","deploy_regional_audit.ps1",[[1355,606],[1355,638]]],
+  ["relay","eventfn","relay to home","Forwards to home","The relay invokes the home event function with the batch and audit_region.","runtime._relay_audit",[[1268,668],[1190,668],[1190,588],[732,588]]],
+  ["eventfn","docs","AD-0xx detections","Flags anomalies","Records Audit detections such as AD-001 user added to a privileged group, AD-004 tenancy-wide admin policy and AD-021 bucket made public, and raises a portal alert.","audit_detections.record_batch",T([[732,548]],806,"docs",-6)],
+  ["eventfn","v3event","activity","Records activity","Writes each Audit event to the Activity ledger with who, where and when.","events.record_activity, v3_sink.activity",T([[732,556]],814,"v3event")],
+  ["eventfn","v3change","changes","Records changes","For tracked types, compares the changed resource with its baseline in compass_history and writes the change record, with who made it, to the v3 change table.","events._process_type, v3_sink.changes",T([[732,564]],822,"v3change")],
+  ["eventfn","pprofiles","privileged profiles","Updates privileged access","Updates privileged-access profiles and credential rotation dates from the Audit event.","privileged_access.profile_update",T([[732,572]],830,"pprofiles")],
+  ["oci","eventfn","recheck resource","Rechecks the resource","For successful create, update and delete calls, re-reads the changed resource and re-evaluates its rules at once.","audit_recheck.recheck",[[558,276],[538,276],[538,560],[558,560]]],
+  ["eventfn","v3finding","rechecked findings","Writes the recheck","Writes the rechecked findings to the v3 tables, so the Findings page changes within minutes.","audit_recheck.write_observations",T([[732,580]],838,"v3finding",4)],
+  ["eventfn","ons","audit alerts","Alerts","Sends the Audit-log change alerts set in the rules, and an admin alert when a batch had errors.","events.audit_alerts, events._alert_admin",[[600,538],[600,500],[240,500],[240,270],[202,270]]]]},
+ {id:"read",c:"#34d399",name:"Dashboard reads",why:"What happens when someone opens Overview, Findings, Changes or Activity.",steps:[
+  ["browser","idd","sign in","Signs in","The user signs in through the Identity Domain and receives an ID token.","ui/src/data.js",[[115,776],[115,845],[278,845]]],
+  ["browser","gw","HTTPS + token","Calls the API","The React app calls /api/data with the X-Compass-Id-Token header.","ui/src/data.js",[[200,740],[278,740]]],
+  ["gw","viewer","invoke","Invokes the viewer","API Gateway invokes the viewer function, which also serves the React page.","func.handler",[[452,728],[495,728],[495,694],[558,694]]],
+  ["viewer","idd","verify token","Verifies the token","Checks signature, issuer, audience and expiry. Admin-group members become administrators, everyone else a viewer.","http_identity.authenticate",[[558,722],[530,722],[530,852],[452,852]]],
+  ["pfindings","viewer","findings","Reads findings","The Findings list and filters read the page copy, paged with signed keyset cursors.","v3_reader, db/paging.py",F("pfindings",846,[[846,692],[732,692]])],
+  ["pchanges","viewer","changes","Reads changes","The Changes page reads its page copy, newest first.","v3_reader.history",F("pchanges",798,[[798,700],[732,700]])],
+  ["pactivity","viewer","activity","Reads activity","The Activity page reads its page copy, filterable by compartment, service or actor.","v3_reader.history",F("pactivity",790,[[790,708],[732,708]])],
+  ["v3check","viewer","timeline","Reads a finding timeline","Opening a finding reads its check rows, newest first, with links to the evidence.","v3_reader.finding_check_page",F("v3check",782,[[782,716],[732,716]])],
+  ["docs","viewer","overview","Reads the Overview","Overview donuts come from the snapshot the orchestrator builds before each run.","viewer.build_overview_snapshot",F("docs",774,[[774,724],[732,724]],4)],
+  ["viewer","gw","JSON","Returns JSON","Responds with no-store, frame-deny, CSP and HSTS headers.","func.handler",[[558,708],[510,708],[510,742],[452,742]]],
+  ["gw","browser","render","Renders the page","The UI draws Overview donuts and the Findings, Resources, Changes and Activity tables.","ui/src/App.jsx",[[278,730],[202,730]]]]},
+ {id:"admin",c:"#22d3ee",name:"Admin and Run now",why:"How rules, suppressions and on-demand scans change safely.",steps:[
+  ["browser","gw","POST JSON","Sends a change","The Admin tab posts JSON to /admin/api/admin/<route>, such as rules, suppress or run.","ui/src/Admin.jsx",[[200,750],[278,750]]],
+  ["gw","admin","invoke","Invokes admin","API Gateway invokes the admin function.","func.handler",[[452,756],[480,756],[480,796],[558,796]]],
+  ["admin","idd","check role","Checks the role","Writes need the admin group (403 otherwise); non-JSON bodies get 415. Read-only queries and finding suppressions are open to any signed-in member.","http_identity.authenticate",[[558,822],[540,822],[540,862],[452,862]]],
+  ["admin","config","save (etag)","Saves","Validates and saves rules, change alerts and suppressions with an etag check, so two editors cannot overwrite each other.","admin.serve, put_if_match",T([[732,790]],766,"config",-3)],
+  ["admin","auditlog","admin log","Logs the change","Records who made the change, with the before and after values, for the Admin audit view.","admin._log",T([[732,798]],758,"auditlog")],
+  ["admin","worm","journal","Journals the write","Every write is also recorded in the write-once admin audit bucket.","table_audit.Journal",T([[732,806]],750,"worm")],
+  ["admin","orch","Run now","Starts a scan","Starts the orchestrator for a full run, one rule (only_rule) or one change alert (only_watch). It then follows the Scheduled scan flow.","runtime._services run_rule, run_all",[[575,780],[575,758],[548,758],[548,84],[452,84]]]]},
+ {id:"custom",c:"#a78bfa",name:"Custom checks",why:"Customer Python runs isolated, read-only, and only once approved.",steps:[
+  ["custombkt","admin","list files","Lists uploaded code","An operator uploads a Python check to custom-files; Admin lists the files read-only.","admin.serve custom",F("custombkt",742,[[742,814],[732,814]])],
+  ["admin","config","approve SHA-256","Approves the check","Approval pins the check's name, file and SHA-256 in rules.json.","custom.sync_custom",T([[732,822]],902,"config",2)],
+  ["worker","custom","sync invoke","Calls the check","During a scan the worker sends the rule, region and compartments to the custom function.","custom.RemoteRunner",[[330,286],[330,390],[558,390]]],
+  ["config","custom","approved hashes","Verifies approval","Refuses any name, file or hash that rules.json does not approve.","runtime._run_custom_role",F("config",916,[[916,384],[732,384]],7)],
+  ["custombkt","custom","checked code","Loads the code","Loads the approved file and checks its hash.","custom.load_check",F("custombkt",926,[[926,412],[732,412]],4)],
+  ["oci","custom","read-only","Runs read-only","Runs in its own VCN with a read-only identity and writes nothing, not even status.","custom.run_custom",[[645,286],[645,368]]],
+  ["custom","worker","violations","Returns violations","Violations return to the worker and become ordinary findings.","worker.run_worker",[[558,408],[355,408],[355,288]]]]},
+ {id:"finops",c:"#c5e65a",name:"FinOps tab",why:"Cost data is ingested by the FinOps app and shown inside the portal.",steps:[
+  ["costrep","finfn","FOCUS files","Ingests reports","The FinOps ingest function groups new FOCUS cost reports by UTC charge day.","finops/backend/func.py",[[1355,156],[1355,198]]],
+  ["finfn","fintable","charges","Writes charges","Writes charge rows and completion markers; the cache function refreshes daily blocks.","finops/README.md",[[1355,256],[1355,288]]],
+  ["browser","gw","FinOps tab","Opens the tab","The FinOps tab requests /admin/api/admin/finops-dashboard with its filters.","ui/src/FinOps.jsx",[[200,760],[278,760]]],
+  ["gw","admin","invoke","Invokes admin","API Gateway invokes the admin function, which needs a signed-in user.","admin.serve finops-dashboard",[[452,766],[470,766],[470,806],[558,806]]],
+  ["fintable","admin","costs","Reads costs","dashboard_data reads the cached blocks and charges that match the filters.","compass_finops.func.dashboard_data",[[1268,318],[1210,318],[1210,830],[732,830]]]]}];
+const STEPS=[];FLOWS.forEach(f=>f.steps.forEach((s,k)=>STEPS.push({f,k,from:s[0],to:s[1],lb:s[2],t:s[3],d:s[4],r:s[5],pts:s[6]})));
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id),svg=$("arch");
+let saved={};try{saved=JSON.parse(localStorage.getItem("compass-flows-v3")||"{}")}catch(e){}
+const S={on:new Set(Array.isArray(saved.on)?saved.on.filter(i=>FLOWS.some(f=>f.id===i)):FLOWS.map(f=>f.id)),mode:saved.mode==="walk"?"walk":"all",labels:saved.labels==="all"?"all":"auto",play:true,speed:1,cur:0,node:null,t0:0};
+const save=()=>{try{localStorage.setItem("compass-flows-v3",JSON.stringify({on:[...S.on],mode:S.mode,labels:S.labels}))}catch(e){}};
+function longest(p){let b=1,L=-1;for(let i=1;i<p.length;i++){const l=Math.abs(p[i][0]-p[i-1][0])+Math.abs(p[i][1]-p[i-1][1]);if(l>L){L=l;b=i}}return[p[b-1],p[b]]}
+const D=s=>"M"+s.pts.map(p=>p.join(",")).join(" L");
+let clock=0,last=performance.now();
+function build(){
+ let h=`<defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#fff" stroke-opacity=".035"/></pattern>`+
+  FLOWS.map(f=>`<marker id="ah-${f.id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="${f.c}"/></marker>`).join("")+`</defs>`;
+ h+=`<rect width="1560" height="900" fill="url(#grid)"/>`;
+ h+=`<text x="30" y="30" class="lane">TRIGGERS &amp; USERS</text><text x="280" y="30" class="lane">ORCHESTRATION &amp; EDGE</text><text x="560" y="30" class="lane">FUNCTIONS &amp; OCI SERVICES</text><text x="920" y="30" class="lane">DATA</text>`;
+ h+=`<rect class="box" x="1235" y="50" width="290" height="310" rx="16"/><text x="1251" y="80" class="lane">FINOPS APP</text>`;
+ h+=`<rect class="box" x="1235" y="420" width="290" height="300" rx="16"/><text x="1251" y="446" class="lane">SECONDARY REGION(S)</text>`;
+ h+=`<rect class="cont" x="920" y="50" width="220" height="524" rx="14"/><text x="936" y="74" class="ct">NoSQL tables</text>`;
+ h+=`<rect class="cont" x="920" y="600" width="220" height="172" rx="14"/><text x="936" y="624" class="ct">Object Storage</text>`;
+ h+=GROUPS.map(([y,t])=>`<text x="936" y="${y}" class="gh">${esc(t)}</text>`).join("");
+ h+=`<g>`+STEPS.map((s,i)=>`<path class="edge" data-i="${i}" d="${D(s)}" stroke="${s.f.c}" marker-end="url(#ah-${s.f.id})"/>`).join("")+`</g>`;
+ h+=`<g>`+NODES.map(n=>n.k==="chip"
+  ?`<g class="node k-chip" data-n="${n.id}" tabindex="0" role="button" aria-label="${esc(n.full||n.t)}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="7"/><text x="${n.x+n.w/2}" y="${n.y+n.h/2+4.5}" class="chipt" text-anchor="middle">${esc(n.t)}</text></g>`
+  :`<g class="node k-${n.k}" data-n="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12"/><text x="${n.x+14}" y="${n.y+24}" class="nt">${esc(n.t)}</text><text x="${n.x+14}" y="${n.y+42}" class="ns">${esc(n.s)}</text></g>`).join("")+`</g>`;
+ h+=`<g>`+STEPS.map((s,i)=>`<path class="hit" data-i="${i}" d="${D(s)}"><title>${esc(s.f.name+" "+(s.k+1)+": "+s.t)}</title></path>`).join("")+`</g>`;
+ h+=`<g>`+STEPS.map((s,i)=>{const[a,b]=longest(s.pts),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,hz=a[1]===b[1];
+   return `<g class="bd" data-i="${i}"><circle cx="${mx}" cy="${my}" r="8" fill="${s.f.c}"/><text x="${mx}" y="${my+.5}">${s.k+1}</text></g><text class="lbl" data-i="${i}" x="${hz?mx:mx+12}" y="${hz?my-12:my+4}" text-anchor="${hz?"middle":"start"}" fill="${s.f.c}">${esc(s.lb)}</text>`}).join("")+`</g><g id="dg"></g>`;
+ svg.innerHTML=h;
+ const dg=$("dg");
+ STEPS.forEach((s,i)=>{
+  s.el=svg.querySelector(`.edge[data-i="${i}"]`);s.len=s.el.getTotalLength();s.hit=svg.querySelector(`.hit[data-i="${i}"]`);
+  s.bd=svg.querySelector(`.bd[data-i="${i}"]`);s.lbl=svg.querySelector(`.lbl[data-i="${i}"]`);
+  s.n=Math.max(1,Math.min(4,Math.round(s.len/160)));s.dots=[];
+  for(let j=0;j<4;j++){const g=document.createElementNS(NS,"g");g.setAttribute("class","dot");g.innerHTML=`<circle r="7" fill="${s.f.c}" opacity=".22"/><circle r="3.6" fill="${s.f.c}"/>`;g.style.display="none";dg.appendChild(g);s.dots.push(g)}
+ });
+}
+const seq=()=>STEPS.filter(s=>S.on.has(s.f.id));
+function chips(){
+ $("chips").innerHTML=FLOWS.map(f=>`<button class="chipbtn${S.on.has(f.id)?"":" off"}" data-f="${f.id}" style="--c:${f.c}" aria-pressed="${S.on.has(f.id)}"><i></i>${esc(f.name)}<span class="only" data-only="${f.id}" title="Show only this flow">Only</span></button>`).join("");
+}
+function info(){
+ const q=seq(),el=$("info");
+ if(S.node){
+  const n=BY[S.node],fl=FLOWS.filter(f=>f.steps.some(s=>s[0]===n.id||s[1]===n.id));
+  el.style.removeProperty("--c");
+  el.innerHTML=`<div class="big">&#9673;</div><div><b>${esc(n.t)}</b>${n.s?`<span class="via">${esc(n.s)}</span>`:""}<p>${esc(INFO[n.id])}</p><div class="acts">${fl.length?`<button class="ctl" data-act="via">Show only flows through this box (${fl.length})</button>`:""}<button class="ctl" data-act="close">Close</button></div></div>`;return;
+ }
+ if(!q.length){el.style.removeProperty("--c");el.innerHTML=`<div class="big">0</div><div><b>No flows selected</b><p>Switch a flow on with the chips above, or choose All flows.</p></div>`;return}
+ if(S.mode==="walk"){
+  const s=q[S.cur%q.length];el.style.setProperty("--c",s.f.c);
+  el.innerHTML=`<div class="big">${s.k+1}<small>/${s.f.steps.length}</small></div><div><b>${esc(s.t)}</b><span class="via"><span style="color:${s.f.c}">${esc(s.f.name)}</span>: ${esc(BY[s.from].t)} &#8594; ${esc(BY[s.to].t)}</span><p>${esc(s.d)}</p><div class="ref">Code: <code>${esc(s.r)}</code></div></div>`;
+ }else{
+  el.style.removeProperty("--c");
+  el.innerHTML=`<div class="big">${S.on.size}</div><div><b>${S.on.size===1?"flow":"flows"} live, ${q.length} steps</b><p>Dots move the way data moves. Click a box for what it does, or a numbered badge to stop on that step. Route labels show when three or fewer flows are on; the Labels button shows them all.</p></div>`;
+ }
+}
+function list(){
+ const q=seq(),cur=S.mode==="walk"&&q.length?q[S.cur%q.length]:null,on=FLOWS.filter(f=>S.on.has(f.id));
+ $("steps").innerHTML=on.length?on.map(f=>`<div class="fl" style="--c:${f.c}"><h3><i></i>${esc(f.name)}</h3><p class="why">${esc(f.why)}</p><ol>${f.steps.map((s,k)=>{const i=STEPS.findIndex(x=>x.f===f&&x.k===k);return `<li><button data-i="${i}" class="${cur===STEPS[i]?"now":""}"><span class="n">${k+1}</span><span>${esc(s[3])}: ${esc(s[4])}<span class="r">${esc(BY[s[0]].t)} &#8594; ${esc(BY[s[1]].t)}, <code>${esc(s[5])}</code></span></span></button></li>`}).join("")}</ol></div>`).join(""):`<p class="empty">No flows selected.</p>`;
+}
+function paint(){
+ const q=seq(),walk=S.mode==="walk",cur=walk&&q.length?q[S.cur%q.length]:null,used=new Set(),showL=S.labels==="all"||S.on.size<=3;
+ STEPS.forEach(s=>{
+  const on=S.on.has(s.f.id),dim=on&&walk&&s!==cur;
+  s.el.classList.toggle("off",!on);s.el.classList.toggle("dim",dim);s.el.classList.toggle("cur",s===cur);
+  s.hit.classList.toggle("off",!on);s.bd.classList.toggle("off",!on);s.bd.classList.toggle("dim",dim);
+  s.lbl.classList.toggle("off",!on||!(showL||s===cur));s.lbl.classList.toggle("dim",dim);
+  if(on){used.add(s.from);used.add(s.to)}
+ });
+ svg.querySelectorAll(".node").forEach(g=>{const id=g.dataset.n,hot=!!cur&&(cur.from===id||cur.to===id);
+  g.classList.toggle("mute",!used.has(id));g.classList.toggle("hot",hot);g.classList.toggle("sel",S.node===id);if(hot)g.style.setProperty("--hc",cur.f.c)});
+ $("mAll").setAttribute("aria-pressed",!walk);$("mWalk").setAttribute("aria-pressed",walk);
+ $("play").textContent=S.play?"Pause":"Play";
+ $("prev").disabled=$("next").disabled=!walk||!q.length;
+ $("lbls").textContent=S.labels==="all"?"Labels: all":"Labels: auto";$("lbls").setAttribute("aria-pressed",S.labels==="all");
+ info();list();save();
+}
+function refresh(){chips();paint()}
+function go(d){const q=seq();if(!q.length)return;S.mode="walk";S.node=null;S.cur=(S.cur+d+q.length)%q.length;S.t0=clock;paint()}
+function jump(i){const s=STEPS[i];if(!S.on.has(s.f.id)){S.on.add(s.f.id);chips()}S.mode="walk";S.node=null;S.cur=seq().indexOf(s);S.t0=clock;paint()}
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function tick(now){
+ const dt=Math.min(100,now-last);last=now;if(S.play)clock+=dt*S.speed;
+ const q=seq(),walk=S.mode==="walk";
+ if(walk&&S.play&&q.length&&clock-S.t0>3800){S.cur=(S.cur+1)%q.length;S.t0=clock;paint()}
+ const cur=walk&&q.length?q[S.cur%q.length]:null;
+ for(const s of STEPS){
+  const live=!reduce&&S.on.has(s.f.id)&&(!walk||s===cur),n=walk?3:s.n,dur=Math.max(1500,s.len*9);
+  for(let j=0;j<4;j++){const g=s.dots[j];
+   if(!live||j>=n){if(g.style.display!=="none")g.style.display="none";continue}
+   const p=((clock/dur)+j/n)%1,pt=s.el.getPointAtLength(p*s.len);
+   g.setAttribute("transform",`translate(${pt.x},${pt.y})`);if(g.style.display==="none")g.style.display="";
+  }
+ }
+ requestAnimationFrame(tick);
+}
+$("chips").addEventListener("click",e=>{
+ const o=e.target.closest("[data-only]");
+ if(o){S.on=new Set([o.dataset.only]);S.cur=0;S.node=null;refresh();return}
+ const c=e.target.closest("[data-f]");if(!c)return;const id=c.dataset.f;S.on.has(id)?S.on.delete(id):S.on.add(id);S.cur=0;refresh();
+});
+$("all").onclick=()=>{S.on=new Set(FLOWS.map(f=>f.id));S.cur=0;refresh()};
+$("none").onclick=()=>{S.on=new Set();refresh()};
+$("mAll").onclick=()=>{S.mode="all";paint()};
+$("mWalk").onclick=()=>{S.mode="walk";S.node=null;S.t0=clock;paint()};
+$("play").onclick=()=>{S.play=!S.play;S.t0=clock;paint()};
+$("prev").onclick=()=>go(-1);$("next").onclick=()=>go(1);
+$("speed").onchange=e=>{S.speed=+e.target.value||1};
+$("lbls").onclick=()=>{S.labels=S.labels==="all"?"auto":"all";paint()};
+svg.addEventListener("click",e=>{
+ const st=e.target.closest("[data-i]");if(st){jump(+st.dataset.i);return}
+ const n=e.target.closest("[data-n]");if(n){S.node=S.node===n.dataset.n?null:n.dataset.n;paint()}
+});
+svg.addEventListener("keydown",e=>{const n=e.target.closest("[data-n]");if(n&&(e.key==="Enter"||e.key===" ")){e.preventDefault();S.node=n.dataset.n;paint()}});
+$("info").addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a)return;
+ if(a.dataset.act==="via"){const id=S.node;S.on=new Set(FLOWS.filter(f=>f.steps.some(s=>s[0]===id||s[1]===id)).map(f=>f.id));S.cur=0}
+ S.node=null;refresh()});
+$("steps").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(b){jump(+b.dataset.i);$("info").scrollIntoView({block:"nearest"})}});
+document.addEventListener("keydown",e=>{if(e.target.closest("input,select,textarea"))return;if(e.key==="ArrowRight")go(1);else if(e.key==="ArrowLeft")go(-1);else if(e.key==="Escape"&&S.node){S.node=null;paint()}});
+const tip=$("tip");
+function showTip(n,x,y){const d=BY[n.dataset.n];
+ const users=FLOWS.flatMap(f=>f.steps.filter(s=>s[0]===d.id||s[1]===d.id).map(s=>f.name)).filter((v,i,a)=>a.indexOf(v)===i);
+ tip.innerHTML=`<b>${esc(d.t)}</b>${d.full?`<code>${esc(d.full)}</code>`:d.s?`<span style="color:#8ea0c4">${esc(d.s)}</span><br>`:""}${esc(INFO[d.id]||"")}${users.length?`<div class="u">Used in: ${esc(users.join(", "))}</div>`:""}`;
+ tip.style.display="block";placeTip(x,y)}
+function placeTip(x,y){const r=tip.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+ tip.style.left=Math.max(8,Math.min(x+16,W-r.width-8))+"px";tip.style.top=(y+16+r.height>H?Math.max(8,y-r.height-12):y+16)+"px"}
+svg.addEventListener("mouseover",e=>{const n=e.target.closest("[data-n]");if(n)showTip(n,e.clientX,e.clientY)});
+svg.addEventListener("mousemove",e=>{if(tip.style.display==="block"&&e.target.closest("[data-n]"))placeTip(e.clientX,e.clientY)});
+svg.addEventListener("mouseout",e=>{const n=e.target.closest("[data-n]");if(n&&!n.contains(e.relatedTarget))tip.style.display="none"});
+svg.addEventListener("focusin",e=>{const n=e.target.closest("[data-n]");if(n){const r=n.getBoundingClientRect();showTip(n,r.right,r.top)}});
+svg.addEventListener("focusout",()=>{tip.style.display="none"});
+addEventListener("scroll",()=>{tip.style.display="none"},{passive:true});
+build();refresh();requestAnimationFrame(tick);
+}
+</script></body></html>

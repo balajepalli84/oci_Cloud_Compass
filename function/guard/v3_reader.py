@@ -128,7 +128,7 @@ class V3FindingStore:
         ms = rows[0]["last_seen"] if rows else None
         return datetime.fromtimestamp(ms / 1000, timezone.utc).date().isoformat() if ms else None
 
-    def search_current_findings(self, lower, upper, compartment, terms, page, limit, view=None):
+    def search_current_findings(self, lower, upper, compartment, terms, page, limit, view=None, disabled_rules=()):
         """Same matching as the legacy store: every term must appear in the finding's text, or name one of the
         rules / resources the viewer resolved it to (descriptions, owners, tickets)."""
         filters = []
@@ -146,11 +146,16 @@ class V3FindingStore:
                 binds[f"o{i}_{j}"] = value
                 text.append(f"t.summary.resource_id = $o{i}_{j}")
             filters.append((f"({' OR '.join(text)})", binds))
-        if view in ("OPEN", "RESOLVED"):
+        if disabled_rules:
+            bound = {f"disabled{i}": rid for i, rid in enumerate(disabled_rules)}
+            comparison = "=" if view == "DISABLED" else "!="
+            conjunction = " OR " if view == "DISABLED" else " AND "
+            filters.append(("(" + conjunction.join(f"t.rule_id {comparison} ${k}" for k in bound) + ")", bound))
+        if view in ("OPEN", "DISABLED", "RESOLVED"):
             filters.extend([(INVENTORY_FILTER, {}),
                             ("t.last_seen >= $lower AND t.last_seen < $upper",
                              {"lower": _day_ms(lower), "upper": _day_ms(upper) + DAY_MS})])
-            rows, cursor = self._repos.findings.list(self._tid, status=view, filters=filters,
+            rows, cursor = self._repos.findings.list(self._tid, status="OPEN" if view == "DISABLED" else view, filters=filters,
                                                     confirmed_open=True, cursor=page or None, limit=limit)
             return [to_current(row) for row in rows], cursor
         return self._window(lower, upper, filters=filters, cursor=page, limit=limit)

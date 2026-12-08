@@ -1259,14 +1259,27 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         if not etag:
             return _j(400, {"error": "etag is required (reload the rules and try again)"})
         old, _ = _read(svc)
-        saved_ids = {r["id"] for r in (old or {}).get("rules", []) if r["id"].startswith("CIS-")}
+        saved_ids = {r["id"] for r in (old or {}).get("rules", []) if r["id"].startswith("CIS-") or r.get("plugin")}
         removed = sorted(saved_ids.difference(r["id"] for r in doc["rules"]))
         if removed:
             return _j(422, {"ok": False, "errors": [
-                "Built-in CIS checks can be disabled but cannot be deleted: " + ", ".join(removed)]})
+                "Function and CIS rules can be disabled but cannot be deleted: " + ", ".join(removed)]})
         if doc.get("pending_custom_checks", []) != (old or {}).get("pending_custom_checks", []):
             return _j(403, {"error": "Use the custom-check review screen for pending submissions."})
         approved = (old or {}).get("custom_checks") or []
+        if any(entry not in (doc.get("custom_checks") or []) for entry in approved):
+            return _j(422, {"error": "Disable the function rule to stop running it. Its code must be retained."})
+        previous_rules = {r["id"]: r for r in (old or {}).get("rules", [])}
+        for rule in doc["rules"]:
+            previous = previous_rules.get(rule["id"], {})
+            events = list(previous.get("disable_events") or [])
+            if rule.get("plugin") and rule.get("enabled") is False and previous.get("enabled") is not False:
+                events.append({"at": datetime.now(timezone.utc).isoformat(), "by": user,
+                               "reason": "Rule is disabled. Compass will not run this rule to update the finding."})
+            if events:
+                rule["disable_events"] = events
+            else:
+                rule.pop("disable_events", None)
         if any(entry not in approved for entry in doc.get("custom_checks") or []):
             return _j(403, {"error": "Authorize new or changed custom checks through the custom-check review screen."})
         if not svc.config_store.put_if_match(svc.config_object, json.dumps(doc, indent=2) + "\n", etag):

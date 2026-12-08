@@ -9,6 +9,12 @@ Deploy the prebuilt Compass application through OCI Resource Manager. The stack 
 - [Update an existing stack](#update-an-existing-stack)
 - [Advanced Terraform inputs](docs/terraform-inputs.md)
 
+## How Compass works
+
+![Compass data flows](docs/flows.png)
+
+[Download the interactive flow diagram](docs/flows.html?raw=1) and open the HTML file in a browser to toggle each flow.
+
 ## Deploy from public GitHub without a token
 
 [Deploy Compass in OCI Resource Manager](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/balajepalli84/oci_Cloud_Compass/releases/latest/download/compass-stack.zip)

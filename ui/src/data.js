@@ -271,13 +271,30 @@ export function mergeFindingHistory(all, observations) {
 }
 
 function historyFinding(f, rules, manualStates) {
+  const row = observedFinding(f, rules, manualStates);
+  const rule = rules[f.metadata.rule_id] || {};
+  const disabled = rule.disabled && ["OPEN","NEW"].includes(row.status);
+  const notes = (rule.disable_events || []).filter(event => {
+    const at = Date.parse(event.at);
+    if (Date.parse(f.firstSeen) > at) return false;
+    const segment = (f.segments || []).filter(s => Date.parse(s.from) <= at).at(-1);
+    if (segment && !["OPEN","NEW"].includes(segment.status)) return false;
+    const prior = (row.manual_history || []).filter(h => Date.parse(h.at) <= at).at(-1);
+    if (["suppressed","resolved"].includes(prior?.action) && !(prior.expires_on && Date.parse(prior.expires_on) <= at)) return false;
+    return segment || disabled;
+  }).map(event => ({...event, action:"Rule disabled"}));
+  return {...row, status:disabled ? "DISABLED" : row.status,
+    manual_history:[...(row.manual_history || []), ...notes].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))};
+}
+
+function observedFinding(f, rules, manualStates) {
   const r = rules[f.metadata.rule_id] || {};
   const row = { ...f.metadata, key: f.key, state: f.state, status: f.status, firstSeen: f.firstSeen,
     lastSeen: f.lastSeen, resolvedAt: f.resolvedAt, segments: f.segments,
     remediation: r.remediation || f.metadata.remediation, description: r.description, logic: r.logic, references: r.references,
     categories: r.categories || [], categories_provisional: r.categories_provisional };
   const item = manualStates[f.key];
-  if (!item) return row;
+  if (!item || item.state === "CLEARED") return {...row, manual_history:item?.history || []};
   const { owner, ticket, history, ...status } = item;
   row.manual_history = history ? [...history] : item.at ? [{ at: item.at, by: item.by, action: "suppressed", reason: item.reason }] : [];
   if (row.status === "RESOLVED" || item.state === "CLEARED") return row;

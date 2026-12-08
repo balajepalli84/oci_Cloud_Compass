@@ -1174,7 +1174,7 @@ function RuleCard({ r, fn, userCreated, onEdit, onDelete, onToggle, onRun, canRu
       <div className="rb"><button className="btn ghost" onClick={onEdit}>Edit</button>
         {r.plugin && <DownloadBtn plugin={r.plugin} label="Download code" />}
         {onRun && <ScanButton onRun={onRun} enabled={r.enabled !== false} canRun={canRun} name="rule" description="Scan the whole tenancy with this rule now" />}
-        {!r.id.startsWith("CIS-") && <button className="btn ghost danger" onClick={onDelete}>Delete</button>}</div>
+        {!r.plugin && !r.id.startsWith("CIS-") && <button className="btn ghost danger" onClick={onDelete}>Delete</button>}</div>
     </RuleRow>
   );
 }

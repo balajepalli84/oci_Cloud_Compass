@@ -344,6 +344,12 @@ def search_current_findings(svc, days, query, include_ownership):
     lower = anchor - timedelta(days=days - 1) if days else date.min
     view = query.get("view", [""])[0]
     options = {"view": view} if view in ("OPEN", "RESOLVED") and getattr(svc.store, "status_search_ready", False) is True else {}
+    if view in ("OPEN", "DISABLED") and getattr(svc.store, "status_search_ready", False) is True:
+        disabled = [rid for rid, rule in rules.items() if rule.get("disabled")]
+        if view == "DISABLED" and not disabled:
+            return {"current": [], "rules": rules, "next": None, "manual": {}, "anchor": anchor.isoformat()}
+        if disabled:
+            options.update(view=view, disabled_rules=disabled)
     rows, next_page = svc.store.search_current_findings(lower.isoformat(), anchor.isoformat(), compartment, terms, page, limit, **options)
     return {"current": rows, "rules": rules if not page else {}, "anchor": anchor.isoformat(),
             "next": {"page": next_page} if next_page else None,
@@ -513,6 +519,7 @@ def rule_info(svc, fallback: dict[str, str]) -> dict[str, dict]:
                                    "resource_types") if k in r}
         info[r.get("id")] = {k: v for k, v in {
             "name": r.get("name"), "description": r.get("description"), "remediation": r.get("remediation"),
+            "disabled": bool(r.get("plugin") and r.get("enabled") is False), "disable_events": r.get("disable_events"),
             "severity": r.get("severity"), "logic": logic, "references": r.get("references"), "categories": r.get("categories"),
             "categories_provisional": r.get("categories_provisional")}.items() if v}
     for watch in (doc.get("change_tracking") or {}).get("watch", []):
@@ -956,7 +963,19 @@ def read_manual_states(svc, *, allow_cache=False):
 
 def apply_suppressions(svc, payload: dict, include_ownership: bool = False) -> dict:
     """Overlay manual status while allowing later scans to reopen resolved findings."""
-    return apply_manual_states(payload, read_manual_states(svc), include_ownership)
+    result = apply_manual_states(payload, read_manual_states(svc), include_ownership)
+    disabled = {rid: rule for rid, rule in rule_info(svc, {}).items() if rule.get("disabled")}
+    if not disabled:
+        return result
+    findings = []
+    for row in result.get("findings", []):
+        rule = disabled.get(row.get("rule_id"))
+        if rule and row.get("status") in ("OPEN", "NEW"):
+            event = (rule.get("disable_events") or [{}])[-1]
+            row = {**row, "status": "DISABLED", "manual_history": [*(row.get("manual_history") or []),
+                   {**event, "action": "Rule disabled", "reason": "Rule is disabled. Compass will not run this rule to update the finding."}]}
+        findings.append(row)
+    return {**result, "findings": findings}
 
 
 def apply_manual_states(payload: dict, items: dict, include_ownership: bool = False) -> dict:

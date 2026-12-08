@@ -47,7 +47,7 @@ function saveFindingsPreference(key, value) {
   catch { /* Findings still works when browser storage is unavailable. */ }
 }
 
-const FINDING_STATUS_OPTIONS = [["OPEN","Active"],["SUPPRESSED","Suppressed"],["RESOLVED","Resolved"]];
+const FINDING_STATUS_OPTIONS = [["OPEN","Active"],["SUPPRESSED","Suppressed"],["RESOLVED","Resolved"],["DISABLED","Disabled"]];
 
 function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothing matches.", loading = false, scope, more, onMore, historyButtons, findingsPaging = false, findingStatus, scoped = false, historyError = false, exportName, exportHistory, extraFilters = [], savedView, onFilters, onBulk }) {
   const [saved] = useState(() => findingsPaging ? readFindingsPreference("table") : {});
@@ -147,7 +147,7 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
   return (
     <div className="card" style={{ padding: 0 }}>
       {savedView && <SavedFilters key={savedView.key} storageKey={savedView.key}
-        capture={()=>({...savedView.values, columns:filters, sort})} apply={v=>{setFilters(v.columns||{}); if(v.sort)setSort(v.sort);setPage(1);savedView.apply(v);}} />}
+        capture={()=>({...savedView.values, columns:filters, sort})} shareFindings={findingsPaging} shared={savedView.shared} apply={v=>{setFilters(v.columns||{}); if(v.sort)setSort(v.sort);setPage(1);savedView.apply(v);}} />}
       {(chips.length > 0 || exportName || historyButtons || savedView) && <div className="table-actions">
         {chips.length > 0 && <div className="active-filters" aria-label="Active filters">
           {chips.map(({label, value, clear}, i) => <button className="chip" key={i}
@@ -372,7 +372,7 @@ function manual(r, it) {
   const hist = it?.history || [];
   const next = { ...r, manual_history: hist };
   // A scan can resolve a finding independently of its saved exception.
-  if (r.status === "RESOLVED" && !r.resolution) return next;
+  if (r.status === "RESOLVED" && !r.resolution || r.status === "DISABLED") return next;
   const open = r.scanStatus || (r.suppression || r.resolution ? "OPEN" : r.status);
   const expired = it?.expires_on && it.expires_on <= new Date().toISOString().slice(0, 10);
   if (!it || it.state === "CLEARED" || expired) return { ...next, status: open, suppression: undefined, resolution: undefined };
@@ -561,6 +561,7 @@ function FindingDrawer({ f: summary, onClose, onChanged, onTrackerChanged, onRef
         setDetail((value) => value ? manual(value, item) : value);
         onChanged(key, item);
       }} initialAction={initialAction} />
+      {f.status === "DISABLED" && <p role="note"><strong>Rule disabled.</strong> Compass will not run this rule to update the finding.</p>}
       {f.description && f.description !== f.message && <div className="explain">
         <div className="sec" style={{ marginTop: 0 }}>What this means</div>
         <div>{f.description}</div>
@@ -1140,7 +1141,7 @@ export default function App() {
   useEffect(()=>{const update=()=>setTarget(new URLSearchParams(location.hash.slice(1)));window.addEventListener("hashchange",update);return ()=>window.removeEventListener("hashchange",update);},[]);
   const [initialFindings] = useState(() => window.location.hash === "#findings" ? readFindingsPreference("view") : {});
   const [sm, setSm] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [progress, setProgress] = useState("");
-  const [tab, setTab] = useState(() => ["#findings", "#risk-findings"].includes(window.location.hash) ? "findings" : "overview"), [finding, setFinding] = useState(null), [resource, setResource] = useState(null), [label, setLabel] = useState("");
+  const [tab, setTab] = useState(() => (target.has("filters") || ["#findings", "#risk-findings"].includes(window.location.hash)) ? "findings" : "overview"), [finding, setFinding] = useState(null), [resource, setResource] = useState(null), [label, setLabel] = useState("");
   const [change, setChange] = useState(null), [act, setAct] = useState(null), [q, setQ] = useState(initialFindings.q || ""), [sel, setSel] = useState(initialFindings.sel || {});
   const [lastSrc, setLastSrc] = useState(null), [live, setLive] = useState(false), [days, setDays] = useState(initialFindings.days ?? 7), [checking, setChecking] = useState(true);
   const [email, setEmail] = useState("");
@@ -1150,6 +1151,7 @@ export default function App() {
     const findingKey=target.get("finding"), profile=target.get("profile");
     const record=target.get("watch")||target.get("change")||target.get("detection")||target.get("access-event")||target.get("alert");
     let request;
+    if(target.has("filters"))setTab("findings");
     if(findingKey){setTab("findings");request=loadFindingByKey(findingKey).then(f=>{if(active)setFinding(f);});}
     else if(record){request=adminApi("GET","portal-alerts?record="+encodeURIComponent(record)).then(v=>{if(active){if(v.change)setChange(v.change);else setLinked(v);}});}
     else if(profile){setTab("privileged");}
@@ -1248,7 +1250,7 @@ export default function App() {
   const [trackers, setTrackers] = useState(null);
   const trackerRequest = useRef(0);
   const [status, setStatus] = useState({ findings: "idle", changes: "idle", activity: "idle" }), [prog, setProg] = useState({});
-  const manualView=tab==="resources" && resourcesSuppressed ? "SUPPRESSED" : tab==="findings" && findingView!=="OPEN" ? findingView : "";
+  const manualView=tab==="resources" && resourcesSuppressed ? "SUPPRESSED" : tab==="findings" && ["RESOLVED","SUPPRESSED"].includes(findingView) ? findingView : "";
   const requestingSuppressed = live && Boolean(manualView);
   useEffect(() => {
     if (!requestingSuppressed) return;
@@ -1514,7 +1516,7 @@ export default function App() {
   if (administrator) tabs.push(["admin","Admin"]);
   const selectTab = (next) => {
     closeAll(); setLinked(null);
-    if([...target.keys()].some(k=>["finding","profile","detection","access-event","cost","alert","watch","change"].includes(k))){
+    if([...target.keys()].some(k=>["filters","finding","profile","detection","access-event","cost","alert","watch","change"].includes(k))){
       history.replaceState(null,"",location.pathname+location.search);setTarget(new URLSearchParams());
     }
     const anchor = ["finops", "findings"].includes(next) ? `#${next}` : "";
@@ -1549,7 +1551,7 @@ export default function App() {
     setFindingView("OPEN");setResourcesSuppressed(false);
     selectTab(next);
   };
-  const savedView=email && {key:"compass.savedViews."+JSON.stringify([email,tab]), values:{q,sel,days,category,findingView,resourcesSuppressed,activityType,ignoredOnly},
+  const savedView=email && {key:"compass.savedViews."+JSON.stringify([email,tab]), shared:tab==="findings" ? target.get("filters") : null, values:{q,sel,days,category,findingView,resourcesSuppressed,activityType,ignoredOnly},
     apply:v=>{setQ(v.q||"");setSel(v.sel||{});setCategory(v.category||"");setDays(v.days??7);setFromOverview(false);
       if(tab==="findings")setFindingView(v.findingView||"OPEN");
       if(tab==="resources")setResourcesSuppressed(Boolean(v.resourcesSuppressed));

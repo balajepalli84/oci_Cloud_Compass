@@ -60,3 +60,26 @@ def test_simultaneous_audit_writes_keep_save_order(monkeypatch):
         assert admin._log(svc, "reviewer", action, {}, {}, None)
     records = admin._audit_list(svc, 2)["records"]
     assert [r["action"] for r in records] == ["second", "first"]
+def test_disable_preserves_function_and_adds_a_finding_comment(monkeypatch):
+    from guard import viewer
+    svc = SimpleNamespace(config_store=MemoryStore("config"), config_object="rules.json",
+                          custom_store=MemoryStore("code"), audit_store=MemoryStore("audit"))
+    rule = {"id": "CUSTOM-1", "name": "Example", "plugin": "example"}
+    svc.config_store.put("rules.json", json.dumps({"rules": [rule]}))
+    monkeypatch.setattr(admin, "check", lambda doc: [])
+    def save(rules):
+        _, etag = svc.config_store.get_with_etag("rules.json")
+        return admin.serve(svc, "PUT", "/admin/api/admin/rules", {"x-admin-user": "owner"},
+                           json.dumps({"doc": {"rules": rules}, "etag": etag}).encode())[0]
+    assert save([]) == 422
+    assert save([{**rule, "enabled": False}]) == 200
+    event, = svc.config_store.get_json("rules.json")["rules"][0]["disable_events"]
+    rows = [{"key": "one", "rule_id": rule["id"], "status": "OPEN"},
+            {"key": "two", "rule_id": rule["id"], "status": "RESOLVED"}]
+    shown = viewer.apply_suppressions(svc, {"findings": rows})["findings"]
+    assert [r["status"] for r in shown] == ["DISABLED", "RESOLVED"]
+    assert shown[0]["manual_history"][0]["reason"] == event["reason"]
+    assert save([rule]) == 200
+    assert svc.config_store.get_json("rules.json")["rules"][0]["disable_events"] == [event]
+    assert viewer.apply_suppressions(svc, {"findings": rows})["findings"][0]["status"] == "OPEN"
+

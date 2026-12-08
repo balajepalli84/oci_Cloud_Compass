@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from "react";
 
-export default function SavedFilters({storageKey, capture, apply}) {
+export default function SavedFilters({storageKey, capture, apply, shareFindings=false, shared=null}) {
   const [saved,setSaved] = useState(() => {
     try {
       const data = JSON.parse(localStorage.getItem(storageKey));
@@ -10,10 +10,33 @@ export default function SavedFilters({storageKey, capture, apply}) {
   });
   const [name,setName] = useState("");
   const [error,setError] = useState("");
+  const [copied,setCopied] = useState(false);
+  async function share() {
+    try {
+      const {q,sel,days,category,findingView,columns,sort} = capture();
+      const url = new URL(location.href);
+      url.search = "";
+      url.hash = new URLSearchParams({filters:JSON.stringify({q,sel,days,category,findingView,columns,sort})}).toString();
+      await navigator.clipboard.writeText(url.href);
+      setCopied(true); setError("");
+    } catch {setError("The link could not be copied. Allow clipboard access and try again.");}
+  }
   useEffect(() => {
+    if (shareFindings && shared != null) {
+      try {
+        const v=JSON.parse(shared);
+        const strings=obj=>Object.fromEntries(Object.entries(obj || {}).filter(([k,t])=>/^[a-z]+$/i.test(k) && typeof t==="string" && t.length<=512));
+        if (!v || typeof v!=="object" || Array.isArray(v)) throw Error();
+        apply({q:typeof v.q==="string"?v.q.slice(0,512):"", category:typeof v.category==="string"?v.category:"",
+          days:Number.isInteger(v.days)&&v.days>=0&&v.days<=365?v.days:7,
+          findingView:["OPEN","RESOLVED","DISABLED","SUPPRESSED"].includes(v.findingView)?v.findingView:"OPEN",
+          sel:strings(v.sel), columns:strings(v.columns), sort:typeof v.sort?.key==="string" && [1,-1].includes(v.sort.dir)?v.sort:undefined});
+      } catch {setError("This Findings filter link is invalid.");}
+      return;
+    }
     const active = saved.views.find(view => view.name === saved.selected);
     if (active) apply(active.filters);
-  }, []); // The parent keys this component by account and screen.
+  }, [shared]); // Shared links take precedence over the recipient’s saved default.
   function persist(views, selected) {
     const next = {views, selected};
     try { localStorage.setItem(storageKey, JSON.stringify(next)); }
@@ -40,6 +63,7 @@ export default function SavedFilters({storageKey, capture, apply}) {
         if(saved.views.some(v=>v.name===label)){setError("Choose a different name or update the selected view.");return;}
         if(persist([...saved.views,{name:label,filters:capture()}],label))setName("");
       }}>Save as default</button>
+      {shareFindings && <button type="button" className="btn ghost" onClick={share} onBlur={()=>setCopied(false)}>{copied ? "Link copied" : "Copy filter link"}</button>}
       {saved.selected && <><button className="btn ghost" onClick={()=>persist(saved.views.map(v=>v.name===saved.selected?{...v,filters:capture()}:v),saved.selected)}>Update saved view</button>
         <button className="btn ghost" onClick={()=>persist(saved.views.filter(v=>v.name!==saved.selected),"")}>Delete saved view</button></>}
     </div>{error && <p role="alert">{error}</p>}
