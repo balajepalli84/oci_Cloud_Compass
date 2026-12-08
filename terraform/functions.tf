@@ -90,6 +90,7 @@ resource "oci_functions_function" "custom" {
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
       object              = local.application_code_object
+      object_version_id   = local.bundled_version_id
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode
@@ -126,6 +127,7 @@ resource "oci_functions_function" "worker" {
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
       object              = coalesce(var.worker_code_object, local.application_code_object)
+      object_version_id   = var.worker_code_object == "" ? local.bundled_version_id : null
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode
@@ -174,6 +176,7 @@ resource "oci_functions_function" "orchestrator" {
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
       object              = local.application_code_object
+      object_version_id   = local.bundled_version_id
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode
@@ -203,6 +206,7 @@ resource "oci_functions_function" "event" {
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
       object              = local.application_code_object
+      object_version_id   = local.bundled_version_id
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode

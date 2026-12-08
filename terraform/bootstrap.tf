@@ -20,6 +20,7 @@ resource "oci_functions_function" "bootstrap" {
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
       object              = local.application_code_object
+      object_version_id   = local.bundled_version_id
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode

@@ -125,6 +125,7 @@ resource "oci_functions_function" "viewer" {
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
       object              = coalesce(var.viewer_code_object, local.application_code_object)
+      object_version_id   = var.viewer_code_object == "" ? local.bundled_version_id : null
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode
@@ -175,6 +176,7 @@ resource "oci_functions_function" "admin" {
       namespace           = local.namespace
       bucket              = oci_objectstorage_bucket.code.name
       object              = coalesce(var.admin_code_object, local.application_code_object)
+      object_version_id   = var.admin_code_object == "" ? local.bundled_version_id : null
     }
     runtime_config {
       runtime_config_type          = var.runtime_update_mode

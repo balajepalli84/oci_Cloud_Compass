@@ -36,3 +36,22 @@ resource "oci_objectstorage_object" "bundled_release" {
     }
   }
 }
+
+# Preserve the version uploaded for this digest across refreshes of the object resource.
+resource "terraform_data" "release_version" {
+  count            = local.functions_enabled && var.code_object == "" ? 1 : 0
+  input            = oci_objectstorage_object.bundled_release[0].version_id
+  triggers_replace = local.bundled_release_sha256
+
+  lifecycle {
+    ignore_changes = [input]
+    postcondition {
+      condition     = try(length(self.output) > 0, false)
+      error_message = "The release bucket must return a version ID for the bundled application."
+    }
+  }
+}
+
+locals {
+  bundled_version_id = try(terraform_data.release_version[0].output, null)
+}
