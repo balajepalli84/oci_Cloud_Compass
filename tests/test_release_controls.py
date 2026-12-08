@@ -42,3 +42,21 @@ def test_release_alert_is_scoped_and_deduplicated(monkeypatch):
     assert record(store, event, lambda: {}) == 1
     assert record(store, event, lambda: {}) == 0
     assert len(store.list("portal-alerts/")) == 1
+
+def test_simultaneous_audit_writes_keep_save_order(monkeypatch):
+    from datetime import datetime
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 7, tzinfo=tz)
+
+    suffixes = iter(["ffffff", "000000"])
+    monkeypatch.setattr(admin, "datetime", FixedClock)
+    monkeypatch.setattr(admin, "monotonic_ns", lambda: 1)
+    monkeypatch.setattr(admin.secrets, "token_hex", lambda size: next(suffixes))
+    svc = SimpleNamespace(audit_store=MemoryStore("audit"), config_object="rules.json")
+    for action in ("first", "second"):
+        assert admin._log(svc, "reviewer", action, {}, {}, None)
+    records = admin._audit_list(svc, 2)["records"]
+    assert [r["action"] for r in records] == ["second", "first"]
