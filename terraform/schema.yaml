@@ -8,6 +8,7 @@ variableGroups:
       - compartment_ocid
       - admin_domain_url
       - activate_ingestion
+      - enable_focus_ingestion
   - title: Regional Audit coverage (optional)
     variables:
       - admin_audit_regions
@@ -136,6 +137,11 @@ variables:
     valueType: audit_region_name
     title: Restrict regional Audit coverage
     description: Leave empty for all ready subscriptions. For a region-restricted tenancy enter permitted OCI region names. The home connector is always included when ingestion is active.
+  enable_focus_ingestion:
+    type: boolean
+    title: Enable priced Cost Explorer FOCUS feed
+    description: For commercial tenancies with access to the internal Cost Explorer feed. Start scheduled scans and Audit ingestion to also start hourly billing imports.
+    default: false
   activate_ingestion:
     type: boolean
     title: Start scheduled scans and Audit ingestion

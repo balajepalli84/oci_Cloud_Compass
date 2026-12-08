@@ -130,28 +130,63 @@ def ingest(ctx, event):
             details.get("namespace") != namespace or details.get("bucketName") != bucket or
             not REPORT.fullmatch(path)):
         return json_reply(ctx, {"skipped": True})
+    return json_reply(ctx, load_report(namespace, bucket, path))
+
+
+def load_report(namespace, bucket, path, period_prefix=""):
     store, db = clients()
     identity = file_key(path)
     try:
-        existing = db.get_row(TABLE, ["period:manifest", "fileKey:" + identity, "chunk:-1"],
+        existing = db.get_row(TABLE, ["period:" + period_prefix + "manifest", "fileKey:" + identity, "chunk:-1"],
                               compartment_id=os.environ["FINOPS_COMPARTMENT"], consistency="ABSOLUTE").data
     except oci.exceptions.ServiceError as error:
         if error.status != 404:
             raise
         existing = None
     if existing is not None and existing.value:
-        return json_reply(ctx, {"alreadyProcessed": True})
+        return {"alreadyProcessed": True}
     hourly = defaultdict(Counter)
     with store.get_object(namespace, bucket, path).data as raw:
         raw.raw.decode_content = False
         by_day, latest = rollup(raw.raw, path, hourly=hourly)
-    save_hourly(db, identity, hourly, latest)
+    save_hourly(db, identity, hourly, latest, period_prefix)
     for day, rolled in by_day.items():
         for part, payload in enumerate(pack([*dims, str(cost)] for dims, cost in sorted(rolled.items()))):
-            write_row(db, {"period": day, "fileKey": identity, "chunk": part, "payload": payload, "latest": ""})
-        write_row(db, {"period": day, "fileKey": identity, "chunk": -1, "payload": "", "latest": latest})
-    write_row(db, {"period": "manifest", "fileKey": identity, "chunk": -1, "payload": "", "latest": latest})
-    return json_reply(ctx, {"status": "loaded", "days": list(by_day), "latest": latest})
+            write_row(db, {"period": period_prefix + day, "fileKey": identity, "chunk": part, "payload": payload, "latest": ""})
+        write_row(db, {"period": period_prefix + day, "fileKey": identity, "chunk": -1, "payload": "", "latest": latest})
+    write_row(db, {"period": period_prefix + "manifest", "fileKey": identity, "chunk": -1, "payload": "", "latest": latest})
+    return {"status": "loaded", "days": list(by_day), "latest": latest}
+
+
+def poll_reports(probe=False):
+    """Stream Oracle FOCUS objects into the same charge partitions used by Compass."""
+    if __package__:
+        from .focus_poll import poll
+    else:
+        from focus_poll import poll
+    store, db = clients()
+    namespace = os.environ["FINOPS_FOCUS_NAMESPACE"]
+    bucket = os.environ["FINOPS_FOCUS_BUCKET"]
+    key = file_key(namespace + "/" + bucket)
+    def read_cursor():
+        try:
+            row = db.get_row(TABLE, ["period:focus:poll", "fileKey:" + key, "chunk:0"],
+                             compartment_id=os.environ["FINOPS_COMPARTMENT"], consistency="ABSOLUTE").data.value
+        except oci.exceptions.ServiceError as exc:
+            if exc.status != 404:
+                raise
+            row = None
+        return json.loads(row["payload"]) if row else None
+
+    def save_cursor(cursor):
+        write_row(db, {"period": "focus:poll", "fileKey": key, "chunk": 0,
+                       "payload": json.dumps(cursor), "latest": ""})
+
+    def load(namespace, bucket_name, path):
+        return load_report(namespace, bucket_name, path, "priced:")
+    result = poll(store, bucket, read_cursor, save_cursor, load, namespace=namespace, probe=probe)
+    LOG.info("Direct FOCUS poll: %s", result)
+    return result
 
 
 def query_day(day):
@@ -169,9 +204,9 @@ def query_day(day):
     return rows, latest
 
 
-def save_hourly(db, identity, hourly, latest):
+def save_hourly(db, identity, hourly, latest, period_prefix=""):
     for day, rolled in hourly.items():
-        period = "hour:" + day
+        period = period_prefix + "hour:" + day
         for part, payload in enumerate(pack([*dims, str(cost)] for dims, cost in sorted(rolled.items()))):
             write_row(db, {"period":period, "fileKey":identity, "chunk":part, "payload":payload, "latest":""})
         write_row(db, {"period":period, "fileKey":identity, "chunk":-1, "payload":"", "latest":latest})
@@ -184,7 +219,7 @@ def query_period(period, metadata_only=False):
         compartment_id=os.environ["FINOPS_COMPARTMENT"],
         statement=f"DECLARE $period STRING; SELECT {columns} FROM {TABLE} WHERE period = $period"
                   + (" AND chunk = -1" if metadata_only else ""),
-        variables={"$period":period},
+        variables={"$period":os.environ.get("FINOPS_PERIOD_PREFIX", "") + period},
         consistency="ABSOLUTE",
     )
     page = None
@@ -674,12 +709,13 @@ def daily_cost_spike():
 
 def dashboard_data(url, filter_header):
     query, days = parse_filters(url, filter_header)
-    cached = dashboard_snapshot(query, days)
+    direct = os.environ.get("FINOPS_PERIOD_PREFIX") == "priced:"
+    cached = None if direct else dashboard_snapshot(query, days)
     if cached is not None:
         return cached
     advanced_lookup = query.get("resourceOcid") or query.get("tagNamespace")
-    budgets = {"rows": [], "asOf": None} if advanced_lookup else get_budgets()
-    paths = get_compartment_paths()
+    budgets = {"rows": [], "asOf": None} if advanced_lookup or direct else get_budgets()
+    paths = {} if direct else get_compartment_paths()
     if len(days) == 1 and query.get("hourly") == "1":
         hourly = hourly_spend(days[0], query, paths, budgets)
         if hourly:

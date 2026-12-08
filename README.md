@@ -39,6 +39,12 @@ The release uses a checksum-based object name. Terraform can replace the Git-man
 
 Fresh stacks skip the unused v3 tables `rollup`, `tenant.run`, and `tenant.admin_log`. On upgrade, Plan lists the deployment compartment’s NoSQL tables and keeps any of these three already present under the stack’s prefix. There is no migration switch. An existing full installation therefore keeps its 20 table definitions.
 
+### Priced FOCUS reports
+
+In the tenancy home region, select **Enable priced Cost Explorer FOCUS feed** for tenancies entitled to Oracle's internal Cost Explorer feed. Select **Start scheduled scans and Audit ingestion** to start the hourly import at minute 02 UTC. The Function streams compressed reports directly from the Cost Explorer bucket into NoSQL. No report upload, staging bucket or dynamic group is required. Oracle's reporting tenancy must allow the Function to read the feed. To verify that access, invoke the focus-ingest Function with `{"operation":"probe-focus"}` and check that both `list` and `get` return true.
+
+A fresh installation adds one provisioned table (18 tables with the default Compass layout and this option enabled). The signed-in FinOps dashboard reads priced day and hour partitions. The first poll prioritizes current reports and starts catch-up seven days before activation. For an existing installation, supplying `finops_data_compartment_id` uses the compatible table named by `finops_table_name`. A configured legacy FinOps web bucket keeps its existing dashboard source while the importer populates isolated priced partitions. Review existing ingestion schedules before enabling another importer against the same table.
+
 ### Regional Audit coverage
 
 Deploy the stack in the tenancy home region. Enabling ingestion creates one connector there and one in each other READY subscribed region. Each remote connector watches tenancy Audit including subcompartments, applies the same operation filter as the home connector, and sends batches to a private regional relay Function. The relay invokes the home event handler synchronously and preserves the source region. Findings, Activity and Anomaly Activity are processed centrally.

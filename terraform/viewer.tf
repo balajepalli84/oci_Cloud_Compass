@@ -112,7 +112,7 @@ resource "oci_functions_function" "viewer" {
     COMPASS_ADMIN_GROUP = try(oci_identity_domains_group.compass_admins[0].display_name, "")
     COMPASS_ADMIN_GROUP_ID = try(oci_identity_domains_group.compass_admins[0].id, "")
     USE_AUDIT             = "false"
-    FINOPS_SHARED_SESSION = tostring(local.admin_domain_access && var.finops_web_bucket != "")
+    FINOPS_SHARED_SESSION = tostring(local.admin_domain_access && (var.finops_web_bucket != "" || local.focus_reader))
     },
     local.use_nosql ? { NOSQL_CURRENT_FINDINGS_READY = tostring(var.nosql_current_findings_ready) } : {},
   local.v3_read_env)
@@ -156,8 +156,9 @@ resource "oci_functions_function" "admin" {
     FINOPS_NAMESPACE             = local.namespace
     FINOPS_WEB_BUCKET            = local.admin_domain_access ? var.finops_web_bucket : ""
     FINOPS_COMPARTMENT           = local.finops_data_compartment
-    FINOPS_TABLE_NAME            = var.finops_table_name
-    FINOPS_CHARGE_STORAGE        = var.finops_charge_storage
+    FINOPS_TABLE_NAME            = local.focus_reader ? local.focus_table : var.finops_table_name
+    FINOPS_PERIOD_PREFIX         = local.focus_reader ? "priced:" : ""
+    FINOPS_CHARGE_STORAGE        = local.focus_reader ? "nosql" : var.finops_charge_storage
     FINOPS_CHILD_BUDGETS         = "1"
     USE_AUDIT                    = "false"
     AUDIT_ALERTS_ENABLED         = tostring(var.enable_admin_audit_alerts && local.audit_connector_enabled)

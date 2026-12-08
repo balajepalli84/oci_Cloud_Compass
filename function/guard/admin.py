@@ -971,7 +971,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             spike = None
         return _j(200, {"spike": spike})
     if route == "finops-dashboard" and method == "GET":
-        if not os.environ.get("FINOPS_WEB_BUCKET"):
+        if not (os.environ.get("FINOPS_WEB_BUCKET") or os.environ.get("FINOPS_PERIOD_PREFIX") == "priced:"):
             return _j(404, {"error": "FinOps is unavailable."})
         if user == "unknown (the gateway did not pass the user)":
             return _j(401, {"error": "Sign in to view billing data."})

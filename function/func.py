@@ -39,7 +39,10 @@ def handler(ctx, data: io.BytesIO = None):
         except ValueError:
             payload = {}
         # Connector Hub delivers a JSON list of log entries; the other roles take an object.
-        if os.environ.get("FN_ROLE") == "deployment_bootstrap":
+        if os.environ.get("FN_ROLE") == "focus_ingest":
+            from compass_finops.func import poll_reports
+            result = poll_reports(probe=isinstance(payload, dict) and payload.get("operation") == "probe-focus")
+        elif os.environ.get("FN_ROLE") == "deployment_bootstrap":
             from guard.deployment_bootstrap import handle as bootstrap_deployment
             result = bootstrap_deployment(payload if isinstance(payload, dict) else {})
         else:
