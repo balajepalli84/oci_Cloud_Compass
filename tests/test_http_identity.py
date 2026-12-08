@@ -38,10 +38,33 @@ def test_domain_member_write_scope(signed, monkeypatch):
     monkeypatch.setenv("COMPASS_ADMIN_GROUP", "test-administrators")
     h = {"x-compass-id-token":signed(), "content-type":"application/json", "x-compass-role":"administrator"}
     path = "/admin/api/admin/"
-    for route in ("rules", "risk-review", "scan"):
+    for route in ("rules", "risk-review", "scan", "resolve", "bulk-finding-status"):
         assert http_identity.authenticate("POST", path + route, h)[0] == 403
+    for route in ("suppress", "unsuppress", "bulk-suppress"):
+        assert http_identity.authenticate("POST", path + route, h)[0] == 200
+        assert http_identity.authenticate("PUT", path + route, h)[0] == 403
+        assert http_identity.authenticate("POST", path + route, {})[0] == 401
     assert http_identity.authenticate("POST", path + "access-findings", h)[0] == 200
     assert http_identity.authenticate("GET", path + "rules", h)[1]["x-compass-role"] == "viewer"
     h["x-compass-id-token"] = signed(groups=["test-administrators"])
     assert http_identity.authenticate("POST", path + "risk-review", h)[0] == 200
     assert http_identity.authenticate("POST", path + "risk-review", h | {"content-type":"text/plain"})[0] == 415
+
+def test_member_bulk_suppression_persists_comment_date_and_history():
+    import json
+    from guard import admin
+    from guard.store import MemoryStore
+    svc = SimpleNamespace(config_store=MemoryStore(), audit_store=MemoryStore(), config_object="rules.json")
+    headers = {"x-admin-user":"member", "origin":"https://compass.example", "content-type":"application/json"}
+    date = (datetime.now(timezone.utc) + timedelta(days=7)).date().isoformat()
+    body = {"rows":[{"key":"rule|one"},{"key":"rule|two"}], "action":"suppress", "reason":"Maintenance window", "expires_on":date}
+    def post(data):
+        return admin.serve(svc,"POST","/admin/api/admin/bulk-suppress",headers,json.dumps(data).encode())[0]
+    assert post(body | {"action":"resolve"}) == 400
+    assert post(body | {"expires_on":"2020-01-01"}) == 400
+    assert post(body) == post(body) == 200
+    items = admin.read_suppressions(svc)[0]
+    for key in ("rule|one","rule|two"):
+        row = items[key]
+        assert (row["by"],row["reason"],row["expires_on"]) == ("member","Maintenance window",date)
+        assert len(row["history"]) == 1 and row["history"][0]["expires_on"] == date

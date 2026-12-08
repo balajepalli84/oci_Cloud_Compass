@@ -620,6 +620,14 @@ STATE_OF = {"suppress": "SUPPRESSED", "resolve": "RESOLVED"}
 CLEARING = ("unsuppress", "reopen", "clear")
 
 
+def valid_reopen_date(value):
+    try:
+        day = date.fromisoformat(value)
+        return day.isoformat() == value and day > datetime.now(timezone.utc).date()
+    except (TypeError, ValueError):
+        return False
+
+
 def suppress_route(svc, route: str, payload: dict, user: str, headers) -> tuple[int, str, str] | None:
     """Manual status of a finding. SUPPRESSED stays until removed. RESOLVED lasts until a scan finds the issue
     again (the viewer then shows it as open again). Every action is kept in the entry's own history and in the audit trail."""
@@ -639,6 +647,8 @@ def suppress_route(svc, route: str, payload: dict, user: str, headers) -> tuple[
     timestamp = datetime.now(timezone.utc)
     now = timestamp.isoformat(timespec="seconds")
     prev = new.get(key) or {}
+    if route == "unsuppress" and prev.get("state") == "RESOLVED":
+        return _j(409, {"error": "This finding is already resolved."})
     if route in CLEARING and prev.get("state", "SUPPRESSED") == "CLEARED":
         return _j(200, {"ok": True, "items": new, "unchanged": True})
     if route in CLEARING and not prev:
@@ -657,11 +667,7 @@ def suppress_route(svc, route: str, payload: dict, user: str, headers) -> tuple[
     else:
         expiry = str(payload.get("expires_on") or "").strip() if route == "suppress" else ""
         if expiry:
-            try:
-                expires = date.fromisoformat(expiry)
-                if expiry != expires.isoformat() or expires <= timestamp.date():
-                    raise ValueError
-            except ValueError:
+            if not valid_reopen_date(expiry):
                 return _j(400, {"error": "Choose a reopening date after today (UTC)."})
             item["expires_on"] = expiry
         else:
@@ -692,6 +698,14 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
     path = parsed_url.path.rstrip("/")
     route = path.rsplit("/api/admin/", 1)[-1] if "/api/admin/" in path else ""
     user = identity(headers)
+    if method == "POST" and route in {"suppress", "unsuppress", "bulk-suppress"}:
+        if user.startswith("unknown ("):
+            return _j(403, {"error": "Sign in to change a finding suppression."})
+        h = _headers(headers)
+        if h.get("origin") or h.get("fn-http-h-origin"):
+            content = h.get("fn-http-h-content-type") or h.get("content-type") or ""
+            if str(content).partition(";")[0].strip().lower() != "application/json":
+                return _j(415, {"error": "Send suppression changes as JSON."})
     if body and len(body) > MAX_DOC_BYTES:
         return _j(413, {"error": "document too large"})
     try:
@@ -885,8 +899,13 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                 return _j(200, pa.live_audit(svc,profile,payload))
             return _j(200, pa.activity(svc.v3_reader,profile,direction,payload.get("next")))
         return _j(405, {"error":"Unsupported method"})
-    if route == "bulk-finding-status" and method == "POST":
+    if route in ("bulk-finding-status", "bulk-suppress") and method == "POST":
         action, reason, rows = payload.get("action"), str(payload.get("reason") or "").strip(), payload.get("rows")
+        if route == "bulk-suppress" and action != "suppress":
+            return _j(400, {"error": "This action only suppresses findings."})
+        expiry = payload.get("expires_on") or ""
+        if expiry and (action != "suppress" or not valid_reopen_date(expiry)):
+            return _j(400, {"error": "Choose a reopening date after today (UTC)."})
         if action not in ("suppress", "resolve") or not 3 <= len(reason) <= 500:
             return _j(400, {"error": "Choose an action and enter a reason (3–500 characters)."})
         if not isinstance(rows, list) or not 1 <= len(rows) <= 100 or any(
@@ -898,13 +917,16 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         for row in rows:
             key = row["key"]
             prev = new.get(key, {})
-            if prev.get("state") == STATE_OF[action] and prev.get("reason") == reason and not prev.get("expires_on"):
+            if prev.get("state") == STATE_OF[action] and prev.get("reason") == reason and (prev.get("expires_on") or "") == expiry:
                 continue
             history = list(prev.get("history") or [])
-            history.append({"at": timestamp, "by": user, "action": "suppressed" if action == "suppress" else "marked resolved", "reason": reason})
+            history.append({"at": timestamp, "by": user, "action": "suppressed" if action == "suppress" else "marked resolved", "reason": reason, **({"expires_on": expiry} if expiry else {})})
             item = {**prev, **{field:str(row[field])[:300] for field in ("rule_id","resource_id","resource_name") if row.get(field)},
                     "state": STATE_OF[action], "reason": reason, "at": timestamp, "by": user, "history": history[-30:]}
-            item.pop("expires_on", None)
+            if expiry:
+                item["expires_on"] = expiry
+            else:
+                item.pop("expires_on", None)
             new[key] = changed[key] = item
         if changed:
             if not _write_suppressions(svc, new, etag):

@@ -60,7 +60,9 @@ def authenticate(method, url, headers):
                         "status-rule", "status-explain", "rule-preview", "audit-event-preview"}
         path = urlsplit(url).path.rstrip("/")
         query = method == "POST" and path in {"/admin/api/admin/" + route for route in read_queries}
-        if not (administrator or query):
+        suppression = method == "POST" and path in {
+            "/admin/api/admin/suppress", "/admin/api/admin/unsuppress", "/admin/api/admin/bulk-suppress"}
+        if not (administrator or query or suppression):
             return 403, {}
     for name in ("x-admin-user", "x-admin-email", "x-compass-role", "x-compass-id-token"):
         headers.pop(name, None)

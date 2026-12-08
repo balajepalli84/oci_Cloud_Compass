@@ -70,6 +70,8 @@ When reusing an OAuth application, register the full HTTPS gateway URLs for the 
 
 A successful tracked mutation triggers a recheck of existing open resource findings when v3 writes are enabled. Compass reads current configuration and retains the observation time with its evidence. The latest observation determines current status even if an older shard finishes later. A redelivery of the same identified Audit events reuses the saved observation for that resource. Daily scans discover new findings. Anomaly Activity separately records qualifying Audit actions.
 
+Signed-in users can suppress one finding or all matching open findings, edit the comment and optional UTC reopening date, or remove a suppression. Compass saves the actor and timestamp in the history. Admin configuration still requires the administrators group.
+
 For a suppression error, check the HTTP status. **405** means the API Gateway route did not accept the request method. Check the signed-in Admin deployment's POST route for suppression. **403** means the caller lacks permission. Keep write authorization enforced when updating gateway routes.
 
 ## Anomaly Activity

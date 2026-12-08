@@ -117,7 +117,7 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
     label: cols[i].label, value: filters[cols[i].key],
     clear: () => setFilters(previous => ({...previous, [cols[i].key]: ""}))
   }))];
-  const [bulk, setBulk] = useState(null), [reason,setReason] = useState("");
+  const [bulk, setBulk] = useState(null), [reason,setReason] = useState(""), [bulkExpiry,setBulkExpiry] = useState("");
   const signature=JSON.stringify([q,filters,scope,extraFilters.map(f=>[f.label,f.value])]);
   useEffect(()=>{
     if (!bulk || bulk.rows || bulk.running) return;
@@ -132,7 +132,7 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
     try {
       while(pending.length) {
         const rows=pending.slice(0,100).map(({key,rule_id,resource_id,resource_name})=>({key,rule_id,resource_id,resource_name}));
-        const data=await adminApi("POST","bulk-finding-status",{rows,reason,action:bulk.action});
+        const data=await adminApi("POST",bulk.action==="suppress" ? "bulk-suppress" : "bulk-finding-status",{rows,reason,action:bulk.action,...(bulk.action==="suppress" ? {expires_on:bulkExpiry} : {})});
         onBulk(data.items); pending=pending.slice(rows.length);
       }
       setBulk(null); setReason("");
@@ -151,7 +151,7 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
             aria-label={`Clear ${label} filter ${value}`} onClick={clear}>{label}: <b>{value}</b> ×</button>)}
           <button className="btn ghost" onClick={() => { setFilters({}); extraFilters.forEach(f => f.clear()); }}>Clear filters</button>
         </div>}
-      {onBulk && (active.length>0 || terms.length>0 || scoped) && ["suppress","resolve"].map(action=><button className="btn ghost" key={action} disabled={!!bulk || historyError} onClick={()=>{setReason("");setBulk({action,signature});}}>{action==="suppress"?"Suppress":"Resolve"} matching findings</button>)}
+      {onBulk && (active.length>0 || terms.length>0 || scoped) && ["suppress","resolve"].map(action=><button className="btn ghost" key={action} disabled={!!bulk || historyError} onClick={()=>{setReason("");setBulkExpiry("");setBulk({action,signature});}}>{action==="suppress"?"Suppress":"Resolve"} matching findings</button>)}
       {exportName && <button className="btn excel-download" disabled={loading || exporting || historyError}
         onClick={() => { setExportError(""); setExporting(true); }}>
         {exporting ? "Preparing Excel report..." : "Download Excel"}
@@ -159,7 +159,8 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
       {bulk && <div className="card" role="group" aria-label="Review matching findings">
         {!bulk.rows ? <Pending>Loading all matching findings…</Pending> : <>
           <strong>{bulk.action==="suppress"?"Suppress":"Resolve"} {bulk.rows.length} matching open findings?</strong>
-          <label> Reason <input maxLength={500} value={reason} disabled={bulk.running} onChange={e=>setReason(e.target.value)}/></label>
+          <label> Comment <input maxLength={500} value={reason} disabled={bulk.running} onChange={e=>setReason(e.target.value)}/></label>
+          {bulk.action==="suppress" && <label>Reopen on (optional, UTC) <input type="date" disabled={bulk.running} value={bulkExpiry} onChange={e=>setBulkExpiry(e.target.value)}/></label>}
           <button className="btn" disabled={bulk.running || !bulk.rows.length || reason.trim().length<3 || bulk.signature!==signature} onClick={applyBulk}>{bulk.running?"Saving…":"Confirm"}</button>
           {bulk.error && <p role="alert">{bulk.error} {bulk.rows.length} remaining.</p>}
         </>}<button className="btn ghost" disabled={bulk.running} onClick={()=>setBulk(null)}>Cancel</button></div>}
@@ -387,7 +388,7 @@ function FindingStatusBox({ f, onChanged, initialAction }) {
   const go = async (route) => {
     setBusy(true); setErr("");
     try {
-      const reason = ask === "expiry" ? f.suppression?.reason : why.trim();
+      const reason = why.trim();
       const r = await adminApi("POST", route, { key: f.key, rule_id: f.rule_id, resource_id: f.resource_id, resource_name: f.resource_name,
         reason, ...(route === "suppress" ? { expires_on: expiry } : {}) });
       onChanged(f.key, r.items[f.key] || null); setAsk(null); setWhy(""); setExpiry("");
@@ -402,11 +403,12 @@ function FindingStatusBox({ f, onChanged, initialAction }) {
       {err && <div className="err">{err}</div>}
       <div className="row" style={{ marginTop: 8 }}><ActionButton className="btn ghost" working="Removing suppression…" onClick={() => go("unsuppress")}>Remove suppression</ActionButton></div>
       {ask === "expiry" ? <div className="feature-action">
+        <label>Comment <input maxLength={500} value={why} onChange={e=>setWhy(e.target.value)}/></label>
         <label>Reopen on (UTC) <input type="date" min={earliestReopen} value={expiry} onChange={(e) => setExpiry(e.target.value)} /></label>
         {invalidExpiry && <p className="err" role="alert">Choose a date after today (UTC).</p>}
-        <ActionButton className="btn ghost" working="Saving date…" disabled={busy || invalidExpiry} onClick={() => go("suppress")}>Save review date</ActionButton>
+        <ActionButton className="btn ghost" working="Saving date…" disabled={busy || invalidExpiry || why.trim().length < 3} onClick={() => go("suppress")}>Save suppression</ActionButton>
         <button type="button" className="btn ghost" disabled={busy} onClick={() => setAsk(null)}>Cancel</button>
-      </div> : <button type="button" className="btn ghost" onClick={() => { setExpiry(f.suppression?.expires_on || ""); setAsk("expiry"); }}>Edit review date</button>}
+      </div> : <button type="button" className="btn ghost" onClick={() => { setWhy(f.suppression?.reason || ""); setExpiry(f.suppression?.expires_on || ""); setAsk("expiry"); }}>Edit comment and date</button>}
     </div>);
   if (f.status === "RESOLVED") return (
     <div className="explain" style={{ marginTop: 10 }}>
@@ -418,9 +420,9 @@ function FindingStatusBox({ f, onChanged, initialAction }) {
   return (
     <div style={{ marginTop: 10 }}>
       {!ask ? <div className="row" style={{ gap: 8 }}><button className="btn ghost" onClick={() => setAsk("resolve")}>Mark resolved</button><button className="btn ghost" onClick={() => setAsk("suppress")}>Suppress</button></div> : <div className="explain">
-        <div><b>{ask === "resolve" ? "What was done to resolve it?" : "Why is this finding acceptable?"}</b> <span className="mute">Required. Saved with your name in the admin activity.</span></div>
-        <div className="mute">{ask === "resolve" ? "It shows as resolved. If the next scan still finds the issue, it opens again." : "It stays suppressed, with no notifications, until you remove the suppression."}</div>
-        <input autoFocus style={{ width: "100%", marginTop: 6 }} value={why} onChange={(e) => setWhy(e.target.value)} placeholder={ask === "resolve" ? "For example: added the missing tags, ticket OPS-42" : "For example: approved exception, ticket SEC-123"} />
+        <div><b>{ask === "resolve" ? "What was done to resolve it?" : "Suppression comment"}</b> <span className="mute">Required. Saved with your name in the admin activity.</span></div>
+        <div className="mute">{ask === "resolve" ? "It shows as resolved. If the next scan still finds the issue, it opens again." : "Notifications resume on the reopening date or when someone removes the suppression."}</div>
+        <input autoFocus maxLength={500} style={{ width: "100%", marginTop: 6 }} value={why} onChange={(e) => setWhy(e.target.value)} placeholder={ask === "resolve" ? "For example: added the missing tags, ticket OPS-42" : "For example: approved exception, ticket SEC-123"} />
         {ask === "suppress" && <label className="exception-date">Reopen on (optional, UTC) <input type="date" min={earliestReopen} value={expiry} onChange={(e) => setExpiry(e.target.value)} /></label>}
         {ask === "suppress" && invalidExpiry && <p className="err" role="alert">Choose a date after today (UTC).</p>}
         {err && <div className="err">{err}</div>}
