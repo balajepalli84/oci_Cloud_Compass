@@ -1226,6 +1226,11 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         if not etag:
             return _j(400, {"error": "etag is required (reload the rules and try again)"})
         old, _ = _read(svc)
+        saved_ids = {r["id"] for r in (old or {}).get("rules", []) if r["id"].startswith("CIS-")}
+        removed = sorted(saved_ids.difference(r["id"] for r in doc["rules"]))
+        if removed:
+            return _j(422, {"ok": False, "errors": [
+                "Built-in CIS checks can be disabled but cannot be deleted: " + ", ".join(removed)]})
         if doc.get("pending_custom_checks", []) != (old or {}).get("pending_custom_checks", []):
             return _j(403, {"error": "Use the custom-check review screen for pending submissions."})
         approved = (old or {}).get("custom_checks") or []
