@@ -1,5 +1,17 @@
 # Deploy OCI Cloud Compass
 
+## Deploying updates
+
+Set the Resource Manager Git branch to **release** and working directory to **terraform**. This branch receives the packaged build after the Linux runtime tests pass. In an existing stack, edit the configuration source once to select this branch. Plan, review replacements and IAM changes, then Apply. Warm Functions can briefly serve the preceding build. Keep the last successful release commit for rollback.
+
+For development, edit the Python under `function/` and the UI under `ui/src/`. GitHub builds both on pushes to main. To reproduce the package locally, use a full Git checkout, Python 3.12, Node with npm, and run `python scripts/build_release.py`. The build uses the npm lockfile and copies the exact previously qualified Linux dependencies from a checksum-verified Git revision. Dependency upgrades require qualifying a new Linux dependency layer. A zip-only download of the sources lacks the Git object required to rebuild.
+
+Terraform seeds rules.json on first install. Edit existing installation rules in Admin. Daily scans also load the built-in stale registry rule on upgrade. AD-033 uses GetContainerRepository to check the last image push. An empty repository with no push timestamp qualifies 90 days after creation. Results appear by UTC scan date in Anomaly Activity → Container Registry.
+
+All users who authenticate in the configured login domain can view Compass. The stack creates **<name prefix>-administrators** in that domain. Add approved administrators to this group in Identity Domains and have them sign in again. Administrative changes, including privileged access reviews, require group membership in the signed ID token. Authorization follows the lifetime of that token.
+
+
+
 Deploy the prebuilt Compass application through OCI Resource Manager. The stack verifies the application archive from this repository, copies it to a private OCI Object Storage bucket, deploys the Functions and portal, and seeds NoSQL with the starter rules. Deployers do not need to build the UI, create a Terraform variables file, or upload the application ZIP.
 
 - [Before you deploy](#before-you-deploy)
@@ -15,7 +27,7 @@ Deploy the prebuilt Compass application through OCI Resource Manager. The stack 
 
 ## Create the stack and verify it
 
-1. In the target deployment region, open **Resource Manager → Stacks → Create stack**. Select **Source code control system → GitHub**, the GitHub provider, and `balajepalli84/oci_Cloud_Compass`. Set **Branch** to `main`, **Working directory** to `terraform`, and **Terraform version** to **1.5.x**. The Console stack name and stack compartment control where you manage the Resource Manager job. **Compass compartment** in the variables form controls where the application resources are provisioned. [Create a stack from Git](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-stack-git.htm)
+1. In the target deployment region, open **Resource Manager → Stacks → Create stack**. Select **Source code control system → GitHub**, the GitHub provider, and `balajepalli84/oci_Cloud_Compass`. Set **Branch** to `release`, **Working directory** to `terraform`, and **Terraform version** to **1.5.x**. The Console stack name and stack compartment control where you manage the Resource Manager job. **Compass compartment** in the variables form controls where the application resources are provisioned. [Create a stack from Git](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-stack-git.htm)
 2. Fill in the [Console inputs](#console-inputs). The bundled application deploys automatically. Leave **Start scheduled scans and Audit ingestion** off for the first Apply.
 3. Run **Plan**, review the resources, then **Apply** using the reviewed plan. Under **Show advanced options**, set **Maximum number of parallel operations** to **1** for the infrastructure and application deployment. If an Apply partially succeeds, re-plan the same stack so Terraform can reuse resources it already created. [Resource Manager Apply jobs](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-job-apply.htm)
 4. Open **Outputs** on the completed Apply job and follow `admin_url`. Check that sign-in works and that the starter rules appear. `code_bucket` identifies the private release bucket, and `nosql_deployment` describes the stack's scan and ingestion resources.
@@ -48,7 +60,7 @@ Defaults below are for this GitHub stack, including [its Terraform overrides](te
 | **Vault secret OCID** | `admin_client_secret_id` | Blank | Required when app creation is off. Enter the `ocid1.vaultsecret...` identifier of the Vault secret containing the application's client secret. |
 | **Vault secret version** | `admin_client_secret_version` | `1` | Enter the exact version that holds the current client secret. Update this field after rotating the secret and apply again. |
 
-When reusing an OAuth application, register the full HTTPS gateway URLs for the paths in `admin_paths` in [admin_auth.tf](terraform/admin_auth.tf) as allowed redirects. Add the full HTTPS `/viewer/signed-out` URL as the logout redirect. For the default single-domain mode, users who are permitted to sign in can view the portal and record Privileged Access review decisions. Other write routes remain restricted by the gateway.
+When reusing an OAuth application, register the full HTTPS gateway URLs for the paths in `admin_paths` in [admin_auth.tf](terraform/admin_auth.tf) as allowed redirects. Add the full HTTPS `/viewer/signed-out` URL as the logout redirect. For the default single-domain mode, users who are permitted to sign in can view the portal. Administrative changes require membership in the stack administrators group.
 
 ### Application release
 

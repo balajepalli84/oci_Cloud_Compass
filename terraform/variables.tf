@@ -328,7 +328,7 @@ variable "admin_default_domain_url" {
 variable "admin_domain_wide_access" {
   type        = bool
   default     = false
-  description = "Use one OAuth app at admin_domain_url for signed-in domain users. Redirect the public viewer URL to sign-in and allow portal reads plus Privileged Access review decisions."
+  description = "Use one OAuth app at admin_domain_url for signed-in domain users. Redirect the public viewer URL to sign-in and allow portal reads. Administrative changes require the stack administrators group."
 }
 
 variable "finops_web_bucket" {

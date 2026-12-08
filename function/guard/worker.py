@@ -161,6 +161,10 @@ def run_worker(svc: Services, payload: dict) -> dict:
                 continue
             stats[rule.id]["evaluated"] = len(ids)
             stats[rule.id]["non_compliant"] = len(found)
+            if spec.name == "stale_repository":
+                from .registry_activity import record
+                for violation in found:
+                    record(svc.store, violation, now, region, svc.ctx.tenancy_id)
             add_violations(rule, found)
             if spec.custom or rule.id.startswith(("OBP-", "HRA-", "PA-")):
                 custom_pending.append((rule, spec, pctx, t_rule, len(ids), len(found)))

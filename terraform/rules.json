@@ -11,6 +11,17 @@
   },
   "rules": [
     {
+      "id": "AD-033",
+      "name": "Container repository without a push for 90 days",
+      "plugin": "stale_repository",
+      "severity": "LOW",
+      "enabled": true,
+      "categories": [
+        "Anomaly Activity"
+      ],
+      "description": "Checks each repository's last image push in the daily regional inventory."
+    },
+    {
       "id": "CIS-1.1",
       "name": "CIS 1.1 Ensure service level admins are created to manage resources of particular service",
       "description": "To apply least-privilege security principle, one can create service-level administrators in corresponding groups and assigning specific users to each service-level administrative group in a tenancy. This limits administrative access in a tenancy.\n\nIt means service-level administrators can only manage resources of a specific service.\n\nExample policies for global/tenant level service-administrators\n\nAllow group VolumeAdmins to manage volume-family in tenancy\nAllow group ComputeAdmins to manage instance-family in tenancy\nAllow group NetworkAdmins to manage virtual-network-family in tenancy\n\nOrganizations have various ways of defining service-administrators. Some may prefer creating service administrators at a tenant level and some per department or per project or even per application environment (dev/test/production etc.). Either approach works so long as the policies are written to limit access given to the service-administrators.\n\nExample policies for compartment level service-administrators \n\nAllow group NonProdComputeAdmins to manage instance-family in compartment dev\nAllow group ProdComputeAdmins to manage instance-family in compartment production\nAllow group A-Admins to manage instance-family in compartment Project-A\nAllow group A-Admins to manage volume-family in compartment Project-A",

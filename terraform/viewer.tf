@@ -109,7 +109,8 @@ resource "oci_functions_function" "viewer" {
     COMPASS_OIDC_DOMAIN   = local.admin_login_domain
     COMPASS_OIDC_AUDIENCE = local.admin_client_id
     COMPASS_DOMAIN_WIDE   = tostring(local.admin_domain_access)
-    COMPASS_DOMAIN_POSTS  = jsonencode(local.admin_domain_posts)
+    COMPASS_ADMIN_GROUP = try(oci_identity_domains_group.compass_admins[0].display_name, "")
+    COMPASS_ADMIN_GROUP_ID = try(oci_identity_domains_group.compass_admins[0].id, "")
     USE_AUDIT             = "false"
     FINOPS_SHARED_SESSION = tostring(local.admin_domain_access && var.finops_web_bucket != "")
     },
@@ -150,7 +151,8 @@ resource "oci_functions_function" "admin" {
     COMPASS_OIDC_DOMAIN          = local.admin_login_domain
     COMPASS_OIDC_AUDIENCE        = local.admin_client_id
     COMPASS_DOMAIN_WIDE          = tostring(local.admin_domain_access)
-    COMPASS_DOMAIN_POSTS         = jsonencode(local.admin_domain_posts)
+    COMPASS_ADMIN_GROUP = try(oci_identity_domains_group.compass_admins[0].display_name, "")
+    COMPASS_ADMIN_GROUP_ID = try(oci_identity_domains_group.compass_admins[0].id, "")
     FINOPS_NAMESPACE             = local.namespace
     FINOPS_WEB_BUCKET            = local.admin_domain_access ? var.finops_web_bucket : ""
     FINOPS_COMPARTMENT           = local.finops_data_compartment

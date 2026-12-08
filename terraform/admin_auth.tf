@@ -5,8 +5,7 @@
 #        -> client secret in OCI Vault -> read by the gateway through a dynamic group + policy
 #        -> second deployment at /admin with TOKEN_AUTHENTICATION + an OAUTH2 failure policy (cookie session)
 #
-# Who can sign in is decided in the domain: the group in admin_group_name is assigned to the application and
-# access control is enforced, so users outside it are refused before they reach the gateway.
+# All domain users can sign in. The Function authorizes changes using the signed group claim.
 
 locals {
   admin_create_app    = local.admin_enabled && var.admin_create_app
@@ -18,14 +17,7 @@ locals {
   admin_discovery     = "${trimsuffix(local.admin_login_domain, ":443")}/.well-known/openid-configuration"
   admin_host          = local.admin_enabled ? oci_apigateway_gateway.viewer[0].hostname : ""
   admin_paths         = ["/admin/", "/admin", "/admin/api/health", "/admin/api/data", "/admin/api/admin/rules", "/admin/api/admin/versions", "/admin/api/admin/whoami"]
-  admin_domain_posts = [
-    "access-findings", "access-credentials", "privileged-activity", "status-rule",
-    "status-explain", "rule-preview", "audit-event-preview", "risk-review",
-  ]
-  admin_api_routes = merge(
-    { "/api/admin/{route}" = local.admin_domain_access ? ["GET"] : ["GET", "POST", "PUT"] },
-    local.admin_domain_access ? { for route in local.admin_domain_posts : "/api/admin/${route}" => ["POST"] } : {}
-  )
+  admin_api_routes = { "/api/admin/{route}" = ["GET", "POST", "PUT"] }
 
   admin_original_client_id      = local.admin_create_app ? oci_identity_domains_app.admin[0].name : var.admin_client_id
   admin_original_secret_id      = local.admin_create_app ? oci_vault_secret.admin_client[0].id : var.admin_client_secret_id
@@ -42,6 +34,17 @@ data "oci_identity_domains_groups" "admin" {
   count         = local.admin_create_app && var.admin_group_name != "" ? 1 : 0
   idcs_endpoint = local.admin_domain
   group_filter  = "displayName eq \"${var.admin_group_name}\""
+}
+
+resource "oci_identity_domains_group" "compass_admins" {
+  provider      = oci.home
+  count         = local.admin_enabled ? 1 : 0
+  idcs_endpoint = local.admin_login_domain
+  schemas       = ["urn:ietf:params:scim:schemas:core:2.0:Group"]
+  display_name  = "${local.prefix}-administrators"
+  lifecycle {
+    ignore_changes = [schemas, members]
+  }
 }
 
 resource "oci_identity_domains_app" "admin" {
@@ -65,8 +68,8 @@ resource "oci_identity_domains_app" "admin" {
   redirect_uris             = [for p in local.admin_paths : "https://${local.admin_host}${p}"]
   post_logout_redirect_uris = ["https://${local.admin_host}/viewer/signed-out"]
   show_in_my_apps           = false
-  # With a group set, only its members can sign in ("enforce grants as authorization").
-  allow_access_control = var.admin_group_name != ""
+  # The Function authorizes writes using the signed group claim.
+  allow_access_control = false
 
   lifecycle {
     ignore_changes = [schemas] # Identity Domains adds its application extension schemas on creation.
@@ -190,7 +193,7 @@ resource "oci_apigateway_deployment" "admin" {
         validation_failure_policy {
           type                               = "OAUTH2"
           response_type                      = "CODE"
-          scopes                             = ["openid", "email"]
+          scopes                             = ["openid", "email", "get_groups"]
           use_cookies_for_session            = true
           use_cookies_for_intermediate_steps = true
           use_pkce                           = true

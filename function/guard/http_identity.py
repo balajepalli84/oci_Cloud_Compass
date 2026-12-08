@@ -1,5 +1,4 @@
 """Authenticate Compass HTTP requests at the Function boundary."""
-import json
 import os
 from functools import lru_cache
 from urllib.parse import urlsplit
@@ -43,17 +42,29 @@ def authenticate(method, url, headers):
         return 401, {}
     except (KeyError, ValueError, requests.RequestException):
         return 503, {}
+    groups = claims.get("groups")
+    identifiers = {v for v in (os.environ.get("COMPASS_ADMIN_GROUP"),
+                                os.environ.get("COMPASS_ADMIN_GROUP_ID")) if v}
+    def is_admin_group(group):
+        if isinstance(group, str):
+            return group in identifiers
+        return isinstance(group, dict) and any(isinstance(group.get(k), str) and
+                                               group[k] in identifiers for k in ("value", "display"))
+    administrator = isinstance(groups, list) and any(is_admin_group(group) for group in groups)
     method = method.upper()
     if method != "GET":
         content = headers.get("fn-http-h-content-type") or headers.get("content-type") or ""
         if not isinstance(content, str) or content.partition(";")[0].strip().lower() != "application/json":
             return 415, {}
-        if os.environ.get("COMPASS_DOMAIN_WIDE") != "false":
-            allowed = json.loads(os.environ.get("COMPASS_DOMAIN_POSTS", "[]"))
-            if method != "POST" or urlsplit(url).path.rstrip("/").split("/api/admin/")[-1] not in allowed:
-                return 403, {}
-    for name in ("x-admin-user", "x-admin-email", "x-compass-id-token"):
+        read_queries = {"access-findings", "access-credentials", "privileged-activity",
+                        "status-rule", "status-explain", "rule-preview", "audit-event-preview"}
+        path = urlsplit(url).path.rstrip("/")
+        query = method == "POST" and path in {"/admin/api/admin/" + route for route in read_queries}
+        if not (administrator or query):
+            return 403, {}
+    for name in ("x-admin-user", "x-admin-email", "x-compass-role", "x-compass-id-token"):
         headers.pop(name, None)
         headers.pop("fn-http-h-" + name, None)
+    headers["x-compass-role"] = "administrator" if administrator else "viewer"
     headers.update({"x-admin-user": claims["sub"], "x-admin-email": claims.get("email", "")})
     return 200, headers

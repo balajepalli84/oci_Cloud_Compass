@@ -1,9 +1,12 @@
 name: Verify and attest Compass release
 on:
   push:
-    branches: [main, security/function-identity-and-iam]
-    paths: ['release/**', 'function/**', 'tests/**', '.github/workflows/verify-release.yml']
+    branches: [main, feature/registry-and-admin-releases]
+  pull_request:
   workflow_dispatch:
+concurrency:
+  group: compass-release-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -17,6 +20,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Build application and UI against the pinned Linux runtime
+        run: python scripts/build_release.py
       - name: Verify release checksum and sources
         run: |
           set -eu
@@ -55,7 +61,7 @@ jobs:
           proxypid=$!
           timeout 60 bash -c 'until (: >/dev/tcp/127.0.0.1/8080) 2>/dev/null; do sleep 1; done' || { cat "$RUNNER_TEMP/kvproxy.log"; exit 1; }
           export COMPASS_NOSQL_ENDPOINT=http://127.0.0.1:8080
-          "$RUNNER_TEMP/compass-test/bin/python" -m pytest tests/test_http_identity.py tests/test_release_controls.py tests/v3 -q -ra --junitxml="$RUNNER_TEMP/tests.xml"
+          "$RUNNER_TEMP/compass-test/bin/python" -m pytest tests/test_registry_activity.py tests/test_http_identity.py tests/test_release_controls.py tests/v3 -q -ra --junitxml="$RUNNER_TEMP/tests.xml"
           python -c "import os, xml.etree.ElementTree as ET; assert not ET.parse(os.environ['RUNNER_TEMP']+'/tests.xml').findall('.//skipped'), 'Tests were skipped'"
       - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:
@@ -63,10 +69,48 @@ jobs:
           format: spdx-json
           output-file: compass.spdx.json
           upload-release-assets: false
-      - uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661
+      - if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661
         with:
           subject-path: release/compass-console-release.zip
-      - uses: actions/attest-sbom@51e74621a501c89df81fc1391c5a8f4cfc9fab2f
+      - if: github.event_name != 'pull_request'
+        uses: actions/attest-sbom@51e74621a501c89df81fc1391c5a8f4cfc9fab2f
         with:
           subject-path: release/compass-console-release.zip
           sbom-path: compass.spdx.json
+
+      - name: Save the tested release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-compass
+          path: |
+            release/
+            function/guard/web/index.html
+  promote:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-compass
+          path: .
+      - name: Advance the Resource Manager release branch
+        run: |
+          set -eu
+          git config user.name "Compass release"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add release/ function/guard/web/index.html
+          tree=$(git write-tree)
+          parents=(-p "$GITHUB_SHA")
+          if git show-ref --verify --quiet refs/remotes/origin/release; then
+            parents+=(-p refs/remotes/origin/release)
+          fi
+          release=$(git commit-tree "$tree" "${parents[@]}" -m "Verified Compass release $GITHUB_SHA")
+          git push origin "$release:refs/heads/release"

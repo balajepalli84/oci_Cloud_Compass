@@ -98,7 +98,11 @@ def run_orchestrator(svc: Services, event: dict | None = None) -> dict:
     except ValueError:
         return {"status": "invalid_config", "errors": ["rules file is not valid JSON"]}
     if isinstance(cfg_document, dict):
-        raw = json.dumps(normalize(cfg_document))
+        cfg_document = normalize(cfg_document)
+        if isinstance(cfg_document.get("rules"), list) and not any(
+                r.get("id") == "AD-033" for r in cfg_document["rules"] if isinstance(r, dict)):
+            cfg_document["rules"].append({'id': 'AD-033', 'name': 'Container repository without a push for 90 days', 'plugin': 'stale_repository', 'severity': 'LOW', 'enabled': True, 'categories': ['Anomaly Activity'], 'description': "Checks each repository's last image push in the daily regional inventory."})
+        raw = json.dumps(cfg_document)
     only_rule = public_id(str((event or {}).get("only_rule") or "").strip())
     only_watch = str((event or {}).get("only_watch") or "").strip()
     if only_watch:      # on-demand tracking scan for one change alert's resource types; no rules are evaluated

@@ -35,8 +35,13 @@ def test_missing_expired_wrong_audience_and_issuer(signed):
 
 
 def test_domain_member_write_scope(signed, monkeypatch):
-    monkeypatch.setenv("COMPASS_DOMAIN_POSTS", '["risk-review"]')
-    h = {"x-compass-id-token":signed(), "content-type":"application/json"}
-    assert http_identity.authenticate("POST", "/admin/api/admin/rules", h)[0] == 403
-    assert http_identity.authenticate("POST", "/admin/api/admin/risk-review", h)[0] == 200
-    assert http_identity.authenticate("POST", "/admin/api/admin/risk-review", h | {"content-type":"text/plain"})[0] == 415
+    monkeypatch.setenv("COMPASS_ADMIN_GROUP", "test-administrators")
+    h = {"x-compass-id-token":signed(), "content-type":"application/json", "x-compass-role":"administrator"}
+    path = "/admin/api/admin/"
+    for route in ("rules", "risk-review", "scan"):
+        assert http_identity.authenticate("POST", path + route, h)[0] == 403
+    assert http_identity.authenticate("POST", path + "access-findings", h)[0] == 200
+    assert http_identity.authenticate("GET", path + "rules", h)[1]["x-compass-role"] == "viewer"
+    h["x-compass-id-token"] = signed(groups=["test-administrators"])
+    assert http_identity.authenticate("POST", path + "risk-review", h)[0] == 200
+    assert http_identity.authenticate("POST", path + "risk-review", h | {"content-type":"text/plain"})[0] == 415

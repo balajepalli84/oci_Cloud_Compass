@@ -784,7 +784,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
     if route == "portal-alerts" and method == "GET":
         from .alert_hub import recent
         return _j(200,{"alerts":recent(svc.store)})
-    if route == "audit-detections" and method == "GET":
+    if route in ("audit-detections", "registry-activity") and method == "GET":
         from .audit_detections import describe
         from .high_risk_items import documents
         if user.startswith("unknown ("):
@@ -793,6 +793,8 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             day = date.fromisoformat(dict(parse_qsl(parsed_url.query)).get("day", "")).isoformat()
         except ValueError:
             return _j(400, {"error":"Select a valid UTC date."})
+        if route == "registry-activity":
+            return _j(200, {"items": [item for _, item in documents(svc.store, f"registry-activity/{day}/")]})
         return _j(200, {"items":[describe(item) for _, item in documents(svc.store, f"audit-detections/{day}/")]})
     if route == "service-cost-anomalies" and method == "GET":
         if user.startswith("unknown ("):
@@ -910,7 +912,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             _log(svc, user, action, _as_doc(old), _as_doc(new), etag, headers, extra={"object": SUPPRESSIONS})
         return _j(200, {"items": {r["key"]:new[r["key"]] for r in rows}})
     if route == "whoami" and method == "GET":
-        return _j(200, {"user": user, "email": identity_email(headers)})
+        return _j(200, {"user": user, "email": identity_email(headers), "role": (headers or {}).get("x-compass-role", "viewer")})
     if route == "cost-spike" and method in ("GET", "POST"):
         if not os.environ.get("FINOPS_WEB_BUCKET") or user.startswith("unknown ("):
             return _j(403, {"error": "Sign in to view billing alerts."})
