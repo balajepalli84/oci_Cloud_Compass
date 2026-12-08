@@ -796,7 +796,18 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         if not row:
             return _j(404, {"error":"Profile is no longer present."})
         return _j(200,{k:row.get(k) for k in ("credentials","credential_note")})
-    if route == "portal-alerts" and method == "GET":
+    if route == "portal-alerts" and method in ("GET", "POST"):
+        from .alert_hub import acknowledge, dismissal_key
+        if user.startswith("unknown ("):
+            return _j(403, {"error":"Sign in to view or dismiss alerts."})
+        if method == "POST":
+            ids = payload.get("ids") if isinstance(payload, dict) else None
+            if not isinstance(ids, list) or not 0 < len(ids) <= 200 or not all(
+                    isinstance(i, str) and re.fullmatch(r"(?:[a-f0-9]{64}|cost-spike:\d{4}-\d{2}-\d{2})", i) for i in ids):
+                return _j(400, {"error":"Invalid alert IDs."})
+            if not acknowledge(svc.config_store, user, ids):
+                return _j(409, {"error":"Dismissal changed concurrently. Please retry."})
+            return _j(200, {"dismissed":True})
         from .alert_hub import recent
         query = dict(parse_qsl(parsed_url.query))
         if "record" in query:
@@ -831,7 +842,9 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                                 return _j(200, {"detection":describe(item)})
                 return _j(200, {"alert":row}) if row else _j(404, {"error":"This alert is no longer available."})
             return _j(400, {"error":"Invalid alert link."})
-        return _j(200,{"alerts":recent(svc.store)})
+        dismissed = svc.config_store.get_json(dismissal_key(user)) or {}
+        return _j(200,{"alerts":[a for a in recent(svc.store) if a["event_id"] not in dismissed],
+                       "dismissedCosts":[k for k in dismissed if k.startswith("cost-spike:")]})
     if route == "credential-privilege" and method == "GET":
         from .audit_detections import OCID, privilege_subject
         from .privileged_access import profiles

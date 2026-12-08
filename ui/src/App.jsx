@@ -1149,12 +1149,12 @@ export default function App() {
     if(!live)return;
     let active=true;
     const findingKey=target.get("finding"), profile=target.get("profile");
-    const record=target.get("watch")||target.get("change")||target.get("detection")||target.get("access-event")||target.get("alert");
+    const record=target.get("watch")||target.get("change")||target.get("detection")||target.get("alert");
     let request;
     if(target.has("filters"))setTab("findings");
     if(findingKey){setTab("findings");request=loadFindingByKey(findingKey).then(f=>{if(active)setFinding(f);});}
     else if(record){request=adminApi("GET","portal-alerts?record="+encodeURIComponent(record)).then(v=>{if(active){if(v.change)setChange(v.change);else setLinked(v);}});}
-    else if(profile){setTab("privileged");}
+    else if(profile || target.has("access-event")){setTab("privileged");}
     else if(target.has("cost") && finopsTabEndpoint()){setTab("finops");}
     request?.catch(e=>{if(active)setLinked({error:e.message || "The linked record is unavailable."});});
     return ()=>{active=false;};
@@ -1632,7 +1632,7 @@ export default function App() {
       </>}
       {live && adminSettings()?.enabled && <AccountMenu email={email} tab={tab} />}
     </header>
-    {tab==="privileged" ? <main><PrivilegedAccess savedView={savedView} linkedId={target.get("profile")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
+    {tab==="privileged" ? <main><PrivilegedAccess savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
       : tab==="anomalies" ? <main><AnomalyActivity savedView={savedView} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
       : inFinOps ? <main><FinOps savedKey={target.has("cost")?null:savedView?.key} endpoint={finopsTabEndpoint()} /></main> : <main className={inTimeline ? "timeline-main" : undefined}>
       {tab !== "timeline" && <div className="category-bar"><label>Category <select aria-label="Category" value={category} onChange={(e) => { closeAll(); setCategory(e.target.value); }}>

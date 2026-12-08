@@ -26,7 +26,57 @@ def _recent(store, interval):
     for offset in range(7):
         day = (now-timedelta(days=offset)).isoformat()
         items.extend(item for _,item in documents(store,f"portal-alerts/{day}/"))
+    groups = {}
+    for item in items:
+        identity = item["event_id"]
+        links = []
+        for kind, ref in item.get("links", []):
+            if kind == "access-event":
+                links.append(["profile", "audit-" + ref.rsplit("/", 1)[-1]])
+            else:
+                links.append([kind, ref])
+            if kind == "detection" and "/AD-040/" not in ref and item["source"] == "audit-detections":
+                identity = _audit_identity(store, ref) or identity
+        group = groups.setdefault(identity, {**item, "event_id":identity, "aliases":[], "links":[]})
+        if item["source"] == "privileged-access":
+            group.update(title=item["title"], message=item["message"])
+        if item["event_id"] not in group["aliases"]:
+            group["aliases"].append(item["event_id"])
+        for link in links:
+            if link not in group["links"]:
+                group["links"].append(link)
+    for group in groups.values():
+        profiles = [link for link in group["links"] if link[0] == "profile"]
+        if profiles:
+            group["links"] = [link for link in profiles if not link[1].startswith("audit-")] or profiles
+    items = groups.values()
     return sorted(items,key=lambda i:(i["event_time"],i["event_id"]),reverse=True)
+
+
+@lru_cache(maxsize=2048)
+def _audit_identity(store, ref):
+    incident = store.get_json("audit-detections/" + ref + ".json") or {}
+    eid = incident.get("event_id")
+    return hashlib.sha256(("privileged-access|" + eid).encode()).hexdigest() if eid else None
+
+
+def dismissal_key(subject):
+    return "portal-dismissals/" + hashlib.sha256(subject.encode()).hexdigest() + ".json"
+
+
+def acknowledge(store, subject, ids):
+    from time import time
+    key = dismissal_key(subject)
+    now = int(time())
+    for _ in range(5):
+        raw, etag = store.get_with_etag(key)
+        prior = json.loads(raw) if raw else {}
+        saved = {k:v for k,v in prior.items() if v >= now - 14*86400 or k.startswith("cost-spike:")}
+        saved.update(dict.fromkeys(ids, now))
+        body = json.dumps(saved)
+        if (store.put_if_match(key, body, etag) if raw else store.put_new(key, body)):
+            return True
+    return False
 
 
 def access_diff(before, after, rule, run):

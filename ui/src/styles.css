@@ -710,7 +710,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #62
 
 .audit-help{position:relative;display:inline-flex}.audit-help [role=tooltip]{display:none;position:absolute;bottom:calc(100% + 6px);left:0;z-index:4;width:max-content;max-width:min(15rem,65vw);padding:.55rem .7rem;border-radius:6px;background:#20324c;color:white;box-shadow:0 3px 12px #13243a33;white-space:normal;pointer-events:none}.audit-help:hover [role=tooltip],.audit-help button:focus-visible + [role=tooltip]{display:block}
 
-.portal-alert-list{max-height:55vh;overflow:auto;list-style:none;padding:0;margin:0}.portal-alert-list li{padding:.75rem 0}.portal-alert-list li+li{border-top:1px solid #dbe4f0}.portal-alert-list p{margin:.35rem 0}
+.portal-alert-list{max-height:55vh;overflow:auto;list-style:none;padding:0;margin:0}.portal-alert-list li{padding:.75rem 0;overflow-wrap:anywhere;min-width:0}.portal-alert-list li+li{border-top:1px solid #dbe4f0}.portal-alert-list p{margin:.35rem 0}
 
 .activity-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .access-state.rejected { background: #f9e5eb; color: #8c2e46; }

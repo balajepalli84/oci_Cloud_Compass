@@ -24,6 +24,7 @@ def _provider(domain):
 
 
 MEMBER_POST = {
+    "portal-alerts",
     "suppress", "unsuppress", "resolve", "reopen", "clear", "bulk-suppress", "bulk-finding-status",
     "resource-trackers", "finding-ownership", "change-suppressions",
     "access-findings", "access-credentials", "privileged-activity",

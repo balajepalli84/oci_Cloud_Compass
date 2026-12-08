@@ -18,6 +18,9 @@ export function PortalAlerts({ api, user, onReviewFinOps }) {
   const [dismissed, setDismissed] = useState(() => storedDismissals(key));
   const [alerts, setAlerts] = useState([]);
   const [spike, setSpike] = useState(null);
+  const [remoteCosts,setRemoteCosts] = useState([]);
+  const [saving,setSaving] = useState(false);
+  const [error,setError] = useState("");
   const hasFinOps = Boolean(onReviewFinOps);
 
   useEffect(() => {
@@ -30,8 +33,11 @@ export function PortalAlerts({ api, user, onReviewFinOps }) {
         hasFinOps ? api("GET", "cost-spike") : Promise.resolve({})
       ]);
       if (!active || request !== revision) return;
-      if (policy.status === "fulfilled") setAlerts(policy.value.alerts || []);
-      if (spending.status === "fulfilled") setSpike(spending.value.spike);
+      if (policy.status === "fulfilled") {
+        setAlerts(policy.value.alerts || []);
+        setRemoteCosts(policy.value.dismissedCosts || []);
+      }
+      if (policy.status === "fulfilled" && spending.status === "fulfilled") setSpike(spending.value.spike);
     };
     const syncDismissals = event => {
       if (event.key === key) setDismissed(storedDismissals(key));
@@ -46,21 +52,30 @@ export function PortalAlerts({ api, user, onReviewFinOps }) {
     };
   }, [api, key, hasFinOps]);
 
-  const pending = new Map(alerts.filter(alert => !dismissed[alert.event_id])
+  const pending = new Map(alerts.filter(alert => !dismissed[alert.event_id] && !(alert.aliases || []).some(id=>dismissed[id]))
     .map(alert => [alert.event_id, alert]));
   const spikeId = spike && "cost-spike:" + spike.day;
-  const showSpike = hasFinOps && spikeId && !dismissed[spikeId];
+  const showSpike = hasFinOps && spikeId && !dismissed[spikeId] && !remoteCosts.includes(spikeId);
   if (showSpike) pending.set(spikeId, null);
   if (!pending.size) return null;
 
-  function dismiss(review = false) {
+  async function dismiss(review = false) {
+    if (saving) return;
+    setSaving(true);setError("");
+    const ids = [...pending.keys()];
+    try {
+      for (let i=0;i<ids.length;i+=200) await api("POST","portal-alerts",{ids:ids.slice(i,i+200)});
+    } catch (e) {
+      setError(e.message || "Could not save dismissal. Please retry.");
+      return;
+    } finally {setSaving(false);}
     const now = Date.now();
     const stored = { ...storedDismissals(key), ...dismissed };
     const next = Object.fromEntries(Object.entries(stored).filter(([, at]) => now - at < RETENTION_MS));
     for (const id of pending.keys()) next[id] = now;
     setDismissed(next);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
-    if (review) onReviewFinOps();
+    if (review) location.hash = "cost="+spike.day;
   }
 
   return <div className="overlay"><section className="card cost-spike" role="alertdialog" aria-modal="true" aria-labelledby="portal-alerts-title">
@@ -75,7 +90,8 @@ export function PortalAlerts({ api, user, onReviewFinOps }) {
         <li key={alert.event_id}><strong>{alert.title}</strong><p>{alert.message}</p><small>{new Date(alert.event_time).toLocaleString()}</small><div>{(alert.links?.length ? alert.links : [["alert",alert.event_time.slice(0,10)+"/"+alert.event_id]]).map(([kind,id],i)=>
           <a key={id} href={"#"+kind+"="+encodeURIComponent(id)} target="_blank" rel="noopener">{kind==="profile"?"View privileged access":kind==="detection"?"View detection":kind==="finding"?"View finding":kind==="access-event"?"View access event":"View alert"}{alert.links?.length>1?" "+(i+1):""} </a>)}</div></li>)}
     </ul>
-    <button className="btn" autoFocus onClick={() => dismiss()}>{pending.size === 1 ? "Dismiss" : "Dismiss all"}</button>
-    {showSpike && <button className="btn ghost" onClick={() => dismiss(true)}>Review in FinOps</button>}
+    {error && <p role="alert">{error}</p>}
+    <button className="btn" disabled={saving} autoFocus onClick={() => dismiss()}>{pending.size === 1 ? "Dismiss" : "Dismiss all"}</button>
+    {showSpike && <button className="btn ghost" disabled={saving} onClick={() => dismiss(true)}>Review in FinOps</button>}
   </section></div>;
 }

@@ -120,7 +120,7 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
   const [priorityFilter,setPriorityFilter]=useState("");
   const [regions,setRegions]=useState([]),[region,setRegion]=useState(""),[day,setDay]=useState(()=>new Date().toISOString().slice(0,10)),[query,setQuery]=useState(null);
   const [selected,setSelected]=useState(null),[direction,setDirection]=useState("actor");
-  const [events,setEvents]=useState([]),[statusFilter,setStatusFilter]=useState(initialStatus),[reviewReady,setReviewReady]=useState(false);
+  const [events,setEvents]=useState([]),[eventsReady,setEventsReady]=useState(false),[statusFilter,setStatusFilter]=useState(initialStatus),[reviewReady,setReviewReady]=useState(false);
   const [reviews,setReviews]=useState({}),[until,setUntil]=useState(""),[reviewError,setReviewError]=useState(""),[now,setNow]=useState(Date.now());
   const [comment,setComment]=useState("");
   const [reviewer,setReviewer]=useState(false),[saved,setSaved]=useState("");
@@ -129,7 +129,7 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
     const fail=e=>{if(active)setError(e.message);};
     function refreshInventory() {
       api("GET","access-identities").then(d=>{if(active)setRecords(d.items);}).catch(fail);
-      api("GET","access-events").then(d=>{if(active)setEvents(d.items);}).catch(fail);
+      api("GET","access-events").then(d=>{if(active){setEvents(d.items);setEventsReady(true);}}).catch(fail);
     }
     api("GET","whoami").then(d=>{if(active)setReviewer(d.role==="administrator");}).catch(fail);
     refreshInventory();
@@ -146,9 +146,12 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
   function rejected(p){const r=reviews[p.id];return r?.version===p.version && r?.decision==="deny";}
   const [openedLink,setOpenedLink]=useState("");
   useEffect(()=>{if(!linkedId||openedLink===linkedId||!records)return;
-    const p=records.find(r=>r.id===linkedId);setOpenedLink(linkedId);
+    const event=events.find(r=>r.id===linkedId) || events.filter(r=>r.resource_id===linkedId).sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))[0];
+    const p=records.find(r=>r.id===linkedId || (event?.resource_id && r.id===event.resource_id)) || event;
+    if(!p && !eventsReady)return;
+    setOpenedLink(linkedId);
     if(p)open(p);else setError("This privileged profile is no longer in the current inventory.");
-  },[linkedId,records,openedLink]);
+  },[linkedId,records,openedLink,events,eventsReady]);
   function open(p){setSaved("");setSelected(p);setLinkPage(0);setReviewError("");setUntil("");setComment(reviews[p.id]?.comment || "");setQuery(null);setDirection(["User","Confidential application"].includes(p.kind)?"actor":"target");}
   useEffect(()=>{
     if(selected?.kind!=="User") return;
