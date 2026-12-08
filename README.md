@@ -19,7 +19,7 @@ For a ZIP-backed stack update, replace the configuration on the existing stack w
 
 ## Before you deploy
 
-1. Choose a compartment for Compass and confirm the tenancy's home region. Check regional headroom for the main and isolated custom-check Functions applications, their functions, and up to 20 NoSQL table definitions with the default layout. Oracle NoSQL's table quota and DDL rate limit apply per region. [Functions limits](https://docs.oracle.com/en-us/iaas/Content/Functions/Tasks/functionsviewinglimits.htm) · [NoSQL limits](https://docs.oracle.com/en/cloud/paas/nosql-cloud/dtddt/oracle-nosql-database-cloud-service-limits.html)
+1. Choose a compartment for Compass and confirm the tenancy's home region. Check regional headroom for the main and isolated custom-check Functions applications, their functions, and 17 NoSQL table definitions with the default fresh-install layout. Oracle NoSQL's table quota and DDL rate limit apply per region. [Functions limits](https://docs.oracle.com/en-us/iaas/Content/Functions/Tasks/functionsviewinglimits.htm) · [NoSQL limits](https://docs.oracle.com/en/cloud/paas/nosql-cloud/dtddt/oracle-nosql-database-cloud-service-limits.html)
 2. Confirm the Apply identity can provision the resources in the deployment compartment, create IAM policies in the tenancy root through the home region, and create the OAuth app in the selected Identity Domain if you enable app creation. [Resource Manager IAM](https://docs.oracle.com/en-us/iaas/Content/Security/Reference/resourcemanager_security.htm) · [Compass IAM policies](terraform/iam.tf)
 3. Connect Resource Manager to GitHub through a **GitHub configuration source provider**. For this repository, the GitHub server URL is `https://github.com`. Enter the GitHub personal access token into the OCI provider form. Keep it out of the stack variables and repository. Oracle documents the supported token scope and any SSO requirements. [GitHub configuration source provider](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-csp-github.htm)
 
@@ -36,6 +36,8 @@ The release uses a checksum-based object name. Terraform can replace the Git-man
 ## Console inputs
 
 **Identity Domain URL** is the only value you need to type for a standard install. Copy the HTTPS **Domain URL** from **Identity & Security → Domains → your domain**. Confirm the preselected **Compass compartment** and leave **Start scheduled scans and Audit ingestion** off until you verify sign-in.
+
+Fresh stacks skip the unused v3 tables `rollup`, `tenant.run`, and `tenant.admin_log`. On upgrade, Plan lists the deployment compartment’s NoSQL tables and keeps any of these three already present under the stack’s prefix. There is no migration switch. An existing full installation therefore keeps its 20 table definitions.
 
 ### Regional Audit coverage
 

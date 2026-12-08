@@ -33,16 +33,30 @@ variable "v3_capacity" {
   description = "Capacity of the v3 top-level tables."
 }
 
+# Preserve earlier installations at the same Terraform resource addresses.
+# This read uses the deployment region and the selected compartment at Plan time.
+data "oci_nosql_tables" "existing_v3" {
+  count          = local.v3 ? 1 : 0
+  compartment_id = var.compartment_ocid
+}
+
 locals {
-  v3        = local.use_nosql && var.enable_v3_tables
-  v3_prefix = var.v3_table_prefix
-  v3_schema = jsondecode(file("${path.module}/../function/guard/db/schema.json"))
-  v3_tables = { for t in local.v3_schema.tables : t.name => replace(t.ddl, "{p}", local.v3_prefix) }
+  v3                   = local.use_nosql && var.enable_v3_tables
+  v3_prefix            = var.v3_table_prefix
+  v3_schema            = jsondecode(file("${path.module}/../function/guard/db/schema.json"))
+  compatibility_tables = toset(["rollup", "tenant.run", "tenant.admin_log"])
+  existing_table_names = toset(flatten([for result in data.oci_nosql_tables.existing_v3 : [
+    for table in result.table_collection : lower(table.name)
+  ]]))
+  v3_tables = {
+    for t in local.v3_schema.tables : t.name => replace(t.ddl, "{p}", local.v3_prefix)
+    if !contains(local.compatibility_tables, t.name) || contains(local.existing_table_names, lower("${local.v3_prefix}_${t.name}"))
+  }
   # Depth = number of dots in the table name: parents must exist before their children.
   v3_level = { for depth in [0, 1, 2] : depth => { for name, ddl in local.v3_tables : name => ddl if length(split(".", name)) == depth + 1 } }
   v3_indexes = merge([for table, indexes in local.v3_schema.indexes : {
     for name, columns in indexes : "${table}/${name}" => { table = table, name = name, columns = columns }
-  }]...)
+  } if contains(keys(local.v3_tables), table)]...)
 }
 
 resource "oci_nosql_table" "v3_top" {

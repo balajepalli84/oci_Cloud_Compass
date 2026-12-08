@@ -80,9 +80,9 @@ These inputs support existing deployments, migration, or operator tuning. Consol
 | --- | --- | --- |
 | `data_backend` | `nosql` | Storage backend. Keep NoSQL for this deployment. `object_storage` selects the legacy storage path and changes how configuration and findings are initialized. |
 | `nosql_capacity_overrides` | `{}` | Per-table capacity map for base keys `findings`, `history`, `activity`, `config`, and `audit`. Each override specifies `gb`, `read`, `write`, and `mode`. See the base capacity in [nosql.tf](../terraform/nosql.tf). |
-| `enable_v3_tables` | `true` | Provisions the typed findings, changes, Activity, and rollup tables. |
+| `enable_v3_tables` | `true` | Provisions the active typed tables. Older installations also retain their existing rollup, tenant.run, and tenant.admin_log tables. |
 | `v3_table_prefix` | Derived from `name_prefix` plus `_v3` | Overrides the typed table name prefix. Prefixes use letters, digits, and underscores and must start with a letter. Changing names on a populated stack can require migration. |
-| `v3_capacity` | Provisioned per table | Capacity map for v3 top-level `tenant`, `resource`, and `rollup` tables. Provide all three entries when overriding the map. Each entry specifies `gb`, `read`, `write`, and `mode`. Defaults are in [nosql_v3.tf](../terraform/nosql_v3.tf). |
+| `v3_capacity` | Provisioned per table | Capacity map for v3 top-level `tenant`, `resource`, and `rollup` tables. Provide tenant and resource for a new installation. Include rollup when upgrading an installation that already has that table. Each entry specifies `gb`, `read`, `write`, and `mode`. Defaults are in [nosql_v3.tf](../terraform/nosql_v3.tf). |
 | `v3_dual_write` | `true` | Lets workers and the Audit handler write typed v3 rows alongside the existing data representation. |
 | `v3_read` | `true` | Lets the viewer, Admin, and orchestrator read typed v3 records. Coordinate any change with the writer and backfill state. |
 | `v3_tenant` | `t0000001` | Deployment identifier used in v3 table keys. Use `t` followed by seven lowercase letters or digits. Changing it can make existing records invisible to the new application. |
