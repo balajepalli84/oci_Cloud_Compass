@@ -155,6 +155,7 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
           <button className="btn ghost" onClick={() => { setFilters({}); extraFilters.forEach(f => f.clear()); }}>Clear filters</button>
         </div>}
       {onBulk && (active.length>0 || terms.length>0 || scoped) && ["suppress","resolve"].map(action=><button className="btn ghost" key={action} disabled={!!bulk || historyError || loading} onClick={()=>{setReason("");setBulkExpiry("");setBulk({action,signature});}}>{action==="suppress"?"Suppress":"Resolve"} matching findings</button>)}
+      {findingsPaging && savedView && <CopySearchLink capture={()=>({...savedView.values,columns:filters,sort})}/>}
       {exportName && <button className="btn excel-download" disabled={loading || exporting || historyError}
         onClick={() => { setExportError(""); setExporting(true); }}>
         {exporting ? "Preparing Excel report..." : "Download Excel"}
@@ -1130,7 +1131,7 @@ function AccountMenu({ email, tab }) {
 
 import {PrivilegedAccess} from "./PrivilegedAccess.jsx";
 import AnomalyActivity from "./AnomalyActivity.jsx";
-import SavedFilters from "./SavedFilters.jsx";
+import SavedFilters, {CopySearchLink} from "./SavedFilters.jsx";
 import {AuditDetails} from "./AnomalyActivity.jsx";
 import {PortalAlerts} from "./PortalAlerts.jsx";
 
