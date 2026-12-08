@@ -95,3 +95,28 @@ def test_guarded_reports_instead_of_raising():
     summary = {}
     assert guarded(summary, "scan", lambda: 1 / 0) is None
     assert summary["v3"]["scan_error"].startswith("ZeroDivisionError")
+
+
+def test_late_scan_does_not_reopen_and_replay_preserves_all_checks(sink, monkeypatch):
+    finding = {"key":"NET-001|i-1", "rule_id":"NET-001", "resource_id":"i-1",
+               "resource_type":"compute_instance", "severity":"HIGH"}
+    def observe(minute, status):
+        at = f"2026-12-08T10:{minute:02d}:00Z"
+        sink.scan(None, [], [dict(finding, checked_at=at, status=status, message=f"at {minute}")],
+                  f"20261208T10{minute:02d}00Z-run")
+    observe(1,"OPEN")
+    observe(4,"RESOLVED")
+    # Force the first optimistic write to race against a later observation.
+    original = sink.repos.findings.record_all
+    def concurrent(*args, **kwargs):
+        monkeypatch.setattr(sink.repos.findings,"record_all",original)
+        observe(6,"RESOLVED")
+        return original(*args, **kwargs)
+    monkeypatch.setattr(sink.repos.findings,"record_all",concurrent)
+    observe(3,"OPEN")
+    observe(3,"OPEN")
+    observe(5,"OPEN")
+    row = sink.repos.findings.get(sink.tid,finding["key"])
+    assert (row["status"], row["message"], row["last_seen"]) == ("RESOLVED","at 6",keys.to_ms("2026-12-08T10:06:00Z"))
+    assert [(s["status"],s["runs"]) for s in row["segments"]] == [("OPEN",2),("RESOLVED",1),("OPEN",1),("RESOLVED",1)]
+    assert len(sink.repos.findings.checks(sink.tid,finding["key"])) == 5

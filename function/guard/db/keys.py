@@ -66,7 +66,7 @@ def to_ms(value) -> int:
 def from_ms(ms: int | None) -> str | None:
     if ms is None:
         return None
-    return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat(timespec="seconds")
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat(timespec="milliseconds" if ms % 1000 else "seconds")
 
 
 def reverse(ms: int) -> int:

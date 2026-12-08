@@ -607,6 +607,15 @@ def _compartment_paths(svc, events: list[dict]) -> dict:
         return {}
 
 
+def audit_finding_run(region, resource_id, events):
+    identities = sorted({(e.get("event_id") or e.get("request_id") or "", e.get("event_time") or "") for e in events})
+    when = max((ts for _, at in identities if (ts := parse_ts(at))), default=None)
+    if not when or any(not eid for eid, _ in identities):
+        return new_event_run_id()
+    digest = hashlib.sha256(json.dumps([region, resource_id, identities]).encode()).hexdigest()[:20]
+    return when.strftime("%Y%m%dT%H%M%SZ") + "-evt-" + digest
+
+
 def new_event_run_id() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-evt-" + secrets.token_hex(2)
 
@@ -736,6 +745,7 @@ def _run_event_handler(svc, payload) -> dict:
         if getattr(svc, "v3", None) is not None:
             from .audit_recheck import recheck
             ids = {}
+            triggers = defaultdict(list)
             for event in events:
                 if (event["source"] != "audit-log" or event["action"] not in MUTATING
                         or not str(event["status"]).startswith("2")):
@@ -743,16 +753,18 @@ def _run_event_handler(svc, payload) -> dict:
                 rid = event.get("resource_id") or ""
                 if rid.startswith("ocid1."):
                     ids[rid] = event.get("compartment_id")
+                    triggers[rid].append(event)
                 elif _op_of(event)[0] == "objectstorage" and find_bucket_name(event):
                     tree = _tree(svc.ctx)
                     bucket = REGISTRY["object_storage_bucket"](svc.ctx, region, tree, prune=False)
                     doc = bucket.get_one(find_bucket_name(event))
                     if doc:
                         ids[doc["id"]] = doc["compartment_id"]
+                        triggers[doc["id"]].append(event)
             if ids:
-                tree, ruleset, check_run = _tree(svc.ctx), _ruleset(svc), new_event_run_id()
+                tree, ruleset = _tree(svc.ctx), _ruleset(svc)
                 inventory = {}
-                summary["findings_rechecked"] = sum(recheck(svc, ruleset, tree, rid, region, check_run, deadline,
+                summary["findings_rechecked"] = sum(recheck(svc, ruleset, tree, rid, region, audit_finding_run(region, rid, triggers[rid]), deadline,
                                                            inventory, ids[rid]) for rid in sorted(ids))
     except Exception as exc:
         log.exception("Audit finding recheck failed")
@@ -767,10 +779,14 @@ def _run_event_handler(svc, payload) -> dict:
     try:
         ruleset = _ruleset(svc)
     except ConfigError as e:
+        if recheck_failure:
+            raise recheck_failure
         summary["errors"] = e.errors[:10]
         log.error("event handler: rules not usable: %s", e.errors[:3])
         return summary
     if not ruleset.tracking.enabled or svc.history_store is None:
+        if recheck_failure:
+            raise recheck_failure
         summary["skipped"] = "change tracking is disabled or no history bucket is configured"
         return summary
 

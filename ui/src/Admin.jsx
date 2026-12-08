@@ -13,11 +13,14 @@ import { hasCategory, parseCategories } from "./categories.js";
 export async function adminApi(method, route, body) {
   let r;
   try {
-    r = await fetch(new URL(`api/admin/${route}`, window.location.href).toString(), { method, redirect: "manual", credentials: "same-origin",
+    const base = new URL(window.location.href);
+    if (base.pathname.endsWith("/admin")) base.pathname += "/";
+    r = await fetch(new URL(`api/admin/${route}`, base).toString(), { method, redirect: "manual", credentials: "same-origin",
       headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   } catch { const e = new Error("Your session has expired."); e.status = 401; throw e; }
   if (r.type === "opaqueredirect" || r.status === 401 || r.status === 302) { const e = new Error("Your session has expired."); e.status = 401; throw e; }
   const j = await r.json().catch(() => ({}));
+  if (r.status === 405) throw Object.assign(new Error(`The gateway does not accept ${method} for ${route}. Ask the Compass administrator to check the API Gateway route.`), { status: 405 });
   if (r.status === 403 && !j.error) j.error = "This action requires membership in the Compass administrators group.";
   if (!r.ok) { const e = new Error(j.error || (j.errors || []).join("; ") || (r.status >= 500 ? `The gateway returned HTTP ${r.status} without a reason: the Admin function failed before it could answer. Look at its log in the OCI Console (Logging, cfgguard-invoke).` : `HTTP ${r.status}`)); e.status = r.status; e.errors = j.errors; throw e; }
   return j;

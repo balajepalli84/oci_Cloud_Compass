@@ -19,7 +19,7 @@ from collections import defaultdict
 from .cis_rules.catalog import info as cis_info
 from .db import connect, keys, repos as build_repos, services
 from .db.changes import change_row
-from .db.findings import check_row, finding_row
+from .db.findings import PAIRS_PER_BATCH, check_row, finding_row
 from .db.resources import resource_row, stub_row
 from .history_shape import compact_change
 
@@ -66,6 +66,46 @@ def extend_segments(segments, *, at: str, run_id: str, status: str, source: str 
     return out[-MAX_SEGMENTS:]
 
 
+def ordered_segments(repo, pk, segments, at, run_id, status, source):
+    """Merge a late observation. Read individual checks only to split an existing period."""
+    stamp = (keys.to_ms(at), run_id)
+    if not segments or stamp >= (keys.to_ms(segments[-1]["to"]), segments[-1]["last_run"]):
+        return extend_segments(segments, at=at, run_id=run_id, status=status, source=source)
+    point = extend_segments([], at=at, run_id=run_id, status=status, source=source)[0]
+    periods = []
+    for segment in segments:
+        first, last = (keys.to_ms(segment["from"]), segment["first_run"]), (keys.to_ms(segment["to"]), segment["last_run"])
+        if not first < stamp < last:
+            periods.append(segment)
+            continue
+        if status == segment["status"]:
+            return [{**s, "runs": s["runs"] + 1} if s is segment else s for s in segments]
+        sql = (f"SELECT * FROM {repo.checks_table} t WHERE t.tid=$tid AND t.rkey=$rkey AND t.fid=$fid "
+               "AND t.at >= $lo AND t.at <= $hi")
+        checks = repo.db.query(sql, {**pk, "lo": first[0], "hi": last[0]})
+        points = {segment["first_run"]: (segment["from"], segment.get("source")),
+                  segment["last_run"]: (segment["to"], segment.get("source"))}
+        from datetime import datetime, timezone
+        for check in checks:
+            if first <= (check["at"], check["run_id"]) <= last:
+                when = datetime.fromtimestamp(check["at"]/1000, timezone.utc).isoformat(timespec="milliseconds")
+                points.setdefault(check["run_id"], (when, check.get("evidence_ref")))
+        if len(points) != segment["runs"]:
+            # Pre-upgrade compact history or expired checks cannot be split exactly.
+            # Keep the original period and retain the late observation in the check table.
+            return segments
+        for run, (when, ref) in points.items():
+            periods.extend(extend_segments([], at=when, run_id=run, status=segment["status"], source=ref))
+    periods.append(point)
+    merged = []
+    for segment in sorted(periods, key=lambda s: (keys.to_ms(s["from"]), s["first_run"])):
+        if merged and merged[-1]["status"] == segment["status"]:
+            merged[-1].update(to=segment["to"], last_run=segment["last_run"], runs=merged[-1]["runs"] + segment["runs"])
+        else:
+            merged.append(dict(segment))
+    return merged[-MAX_SEGMENTS:]
+
+
 def _fit(value, what: str):
     if len(json.dumps(value, default=str)) <= MAX_JSON_BYTES:
         return value
@@ -101,22 +141,55 @@ class V3Sink:
         return row, bool(stale)
 
     def _finding(self, tree, finding: dict, run_id: str, now: int, source: str | None = None,
-                 lifecycle: str | None = None) -> tuple[dict, dict]:
+                 lifecycle: str | None = None):
         status = display_status(finding)
         state = status if status in UNCONFIRMED else finding.get("state")
         rtype = finding.get("resource_type")
-        previous = self.repos.findings.get(self.tid, finding["key"])
+        repo = self.repos.findings
+        pk = {"tid": self.tid, "rkey": keys.rkey(finding["resource_id"]), "fid": keys.fid(finding["rule_id"], finding.get("check"))}
+        previous, version = repo.db.get(repo.table, pk)
         from .viewer import run_time
         at = (finding.get("checked_at") or finding.get("observed_at") or finding.get("resolved_at")
               or run_time(run_id) or finding.get("first_seen") or keys.from_ms(now))
-        segments = extend_segments((previous or {}).get("segments"), at=at, run_id=run_id, status=status, source=source)
         at_ms = keys.to_ms(at)                     # the time the scan looked, as the legacy history records it
+        check_at = at_ms
+        # The existing schema keys checks by millisecond. Resolve ties on this finding only.
+        if previous and at_ms <= previous["last_seen"] + 1000:
+            while True:
+                existing, _ = repo.db.get(repo.checks_table, {**pk, "at": check_at})
+                if not existing:
+                    break
+                if existing["run_id"] == run_id and existing["status"] == ("RESOLVED" if status == "RESOLVED" else "OPEN") and existing.get("state") == state:
+                    return None
+                check_at += 1
+        history = (previous or {}).get("segments") or []
+        segments = ordered_segments(repo, pk, history, at, run_id, status, source)
         row = finding_row(self.tid, {**finding, "state": state, "run_id": run_id, "lifecycle": lifecycle}, now_ms=at_ms,
                           service=services.of_type(rtype, finding["resource_id"]), previous=previous,
                           ancestors=ancestors(tree, finding.get("compartment_id")), cis=cis_info(finding["rule_id"]),
                           segments=segments)
         row["summary"] = _fit(row["summary"], "finding details")
-        return row, check_row(row, at_ms=now, run_id=run_id, evidence_ref=source)   # ms clock: one row per check
+        check = check_row(row, at_ms=check_at, run_id=run_id, evidence_ref=source)
+        if previous:
+            first = min(row["first_seen"], at_ms, previous["first_seen"])
+            if (at_ms, run_id) < (previous["last_seen"], previous.get("last_run") or ""):
+                row = {**previous, "segments": segments}
+            row["first_seen"] = first
+        return row, check, version
+
+    def _record(self, tree, resource, found, run_id, now, source, lifecycle=None, stub=False):
+        repo = self.repos.findings
+        for start in range(0, len(found), PAIRS_PER_BATCH):
+            chunk = found[start:start + PAIRS_PER_BATCH]
+            for attempt in range(8):
+                prepared = [self._finding(tree, f, run_id, now, source, lifecycle) for f in chunk]
+                pairs = [entry[:2] for entry in prepared if entry]
+                versions = {entry[0]["fid"]: entry[2] for entry in prepared if entry}
+                if not pairs or repo.record_all(resource, pairs, resource_if_absent=stub, versions=versions):
+                    break
+                time.sleep(min(0.005 * 2**attempt, 0.2))
+            else:
+                raise TimeoutError("Concurrent finding writes exceeded the retry budget")
 
     def scan(self, tree, resources: list[dict], observations: list[dict], run_id: str, source: str | None = None,
              inventory_ref: str | None = None) -> dict:
@@ -133,8 +206,7 @@ class V3Sink:
                 row["config"]["note"] = "Full configuration is in config_ref, keyed by resource OCID."
             found = by_resource.pop(res["id"], [])
             if found:
-                self.repos.findings.record_all(row, [self._finding(tree, f, run_id, now, source, res.get("lifecycle_state"))
-                                                     for f in found])
+                self._record(tree, row, found, run_id, now, source, res.get("lifecycle_state"))
             elif stale:
                 self.repos.resources.put(row)
             else:
@@ -146,8 +218,7 @@ class V3Sink:
             stub = stub_row(self.tid, resource_id, now, found[0].get("compartment_id"))
             stub.update(name=found[0].get("resource_name"), rtype=found[0].get("resource_type"),
                         service=services.of_type(found[0].get("resource_type"), resource_id))
-            self.repos.findings.record_all(stub, [self._finding(tree, f, run_id, now, source) for f in found],
-                                           resource_if_absent=True)
+            self._record(tree, stub, found, run_id, now, source, stub=True)
             stats["findings"] += len(found)
         return stats
 

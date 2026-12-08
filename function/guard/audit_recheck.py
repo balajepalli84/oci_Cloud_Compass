@@ -12,6 +12,10 @@ from .worker import run_partition
 
 
 def recheck(svc, ruleset, tree, resource_id, region, run_id, deadline, inventory=None, compartment_hint=None):
+    source = f"findings/{run_partition(run_id)}/run={run_id}/resource={keys.rkey(resource_id)}.jsonl"
+    saved = svc.store.get(source)
+    if saved is not None:
+        return write_observations(svc, tree, source, saved, run_id)
     sink = svc.v3
     repo = sink.repos.findings
     prior = repo.db.query(f"SELECT * FROM {repo.table} t WHERE t.tid = $tid AND t.rkey = $rid AND t.status = $status",
@@ -40,9 +44,10 @@ def recheck(svc, ruleset, tree, resource_id, region, run_id, deadline, inventory
         if inventory is None:
             inventory = {}
         if cache_key not in inventory:
+            checked = findings.now_iso()
             resources, errors = collector.collect([compartment], deadline=deadline)
-            inventory[cache_key] = ({r["id"]: r for r in resources}, errors)
-        resources, errors = inventory[cache_key]
+            inventory[cache_key] = ({r["id"]: r for r in resources}, errors, checked)
+        resources, errors, checked = inventory[cache_key]
         if any(error.get("resource_id") in (None, resource_id) or error.get("incomplete_compartment") for error in errors):
             raise RuntimeError(f"Incomplete {kind} collection for Audit finding recheck")
         resource = resources.get(resource_id)
@@ -59,7 +64,6 @@ def recheck(svc, ruleset, tree, resource_id, region, run_id, deadline, inventory
             else:
                 current = ([findings.build_finding(rule, resource, run_id)]
                            if rule.violated(evaluate(rule.condition, resource)) else [])
-            checked = findings.now_iso()
             by_key = {f["key"]: f for f in current}
             for row in rows:
                 if row["rule_id"] != rule.id:
@@ -76,12 +80,17 @@ def recheck(svc, ruleset, tree, resource_id, region, run_id, deadline, inventory
                 observations.append({**finding, "checked_at": checked, "run_id": run_id,
                                      "first_seen": keys.from_ms(row["first_seen"])})
     if observations:
-        source = f"findings/{run_partition(run_id)}/run={run_id}/resource={keys.rkey(resource_id)}.jsonl"
         body = "".join(json.dumps(row, default=str) + "\n" for row in observations)
-        if svc.archive:
-            svc.archive.save(source, body)
-        svc.store.put(source, body, "application/x-ndjson")
-        if hasattr(svc.store, "merge_finding"):
-            record_batch(svc.store, source, observations)
-        sink.scan(tree, [], observations, run_id, source)
+        if not svc.store.put_new(source, body):
+            body = svc.store.get(source)
+        return write_observations(svc, tree, source, body, run_id)
+    return 0
+
+def write_observations(svc, tree, source, body, run_id):
+    observations = [json.loads(line) for line in body.splitlines() if line]
+    if svc.archive:
+        svc.archive.save(source, body.decode() if isinstance(body, bytes) else body)
+    if hasattr(svc.store, "merge_finding"):
+        record_batch(svc.store, source, observations)
+    svc.v3.scan(tree, [], observations, run_id, source)
     return len(observations)

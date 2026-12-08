@@ -10,7 +10,7 @@ MAX_SNAPSHOT_BYTES = 12000
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
 def finding_key(rule_id: str, resource_id: str, check: str | None = None) -> str:

@@ -66,6 +66,12 @@ When reusing an OAuth application, register the full HTTPS gateway URLs for the 
 | **Initial scan recurrence** | `schedule_cron` | `0 20 * * *` | Enter a five-field UNIX cron expression. The default is 8 PM daily in the time zone below. |
 | **Initial scan time zone** | `schedule_time_zone` | `America/Chicago` | Use an IANA time zone such as `America/Chicago` or `UTC`. After creation, change scan timing or pause the schedule in OCI Resource Scheduler. Terraform preserves edits to the recurrence, time zone, start and end dates, and activation state. |
 
+## Finding status and Audit rechecks
+
+A successful tracked mutation triggers a recheck of existing open resource findings when v3 writes are enabled. Compass reads current configuration and retains the observation time with its evidence. The latest observation determines current status even if an older shard finishes later. A redelivery of the same identified Audit events reuses the saved observation for that resource. Daily scans discover new findings. Anomaly Activity separately records qualifying Audit actions.
+
+For a suppression error, check the HTTP status. **405** means the API Gateway route did not accept the request method. Check the signed-in Admin deployment's POST route for suppression. **403** means the caller lacks permission. Keep write authorization enforced when updating gateway routes.
+
 ## Anomaly Activity
 
 With Audit ingestion enabled, open **Anomaly Activity** and select an alert to see its trigger, actor, scope, evidence and review steps. A single firewall change produces the highest applicable network alert. Private CIDRs, rule reordering and unsuccessful calls do not trigger these checks.

@@ -129,7 +129,7 @@ def run_worker(svc: Services, payload: dict) -> dict:
     checked_at = {}
 
     def add_violations(rule, violations, resource=None):
-        check_time = F.now_iso() if resource is not None else None
+        check_time = collection_time if resource is not None else None
         for v in violations:
             f = F.build_plugin_finding(rule, v, run_id, region, resource, svc.ctx.tenancy_id, tree)
             if check_time:
@@ -177,6 +177,7 @@ def run_worker(svc: Services, payload: dict) -> dict:
                 if collector.tenancy_level else [c for c in mine if c in track_ids]
             prior = recorder.load_states(track_mine)
             extra.update(c for c, st in prior.items() if st and st.get("items"))
+        collection_time = F.now_iso()
         resources, errors = collector.collect(mine, deadline=deadline, extra_ids=extra)
         errored = {e["compartment_id"] for e in errors if not e.get("resource_id")}
         incomplete = {e["compartment_id"] for e in errors}
@@ -219,17 +220,17 @@ def run_worker(svc: Services, payload: dict) -> dict:
                         stats[rule.id]["non_compliant"] += 1
                         add_violations(rule, found, res)
                     if (rule.id, res["id"]) in previously_open:
-                        checked_at[(rule.id, res["id"])] = F.now_iso()
+                        checked_at[(rule.id, res["id"])] = collection_time
                     continue
                 matched = evaluate(rule.condition, res) if rule.condition else None
                 log.debug("rule %s on %s %s: matched=%s", rule.id, rtype, res.get("id"), matched)
                 if rule.violated(matched):
                     stats[rule.id]["non_compliant"] += 1
                     f = F.build_finding(rule, res, run_id)
-                    f["checked_at"] = F.now_iso()
+                    f["checked_at"] = collection_time
                     current[f["key"]] = f
                 elif (rule.id, res["id"]) in previously_open:
-                    checked_at[(rule.id, res["id"])] = F.now_iso()
+                    checked_at[(rule.id, res["id"])] = collection_time
 
     for rid, stt in stats.items():
         if rid == "CIS-1.7":

@@ -66,7 +66,7 @@ class Findings:
         """Resource, finding and check in one atomic write. A repeated check (retried scan) is ignored."""
         return self.record_all(resource, [(finding, check)])
 
-    def record_all(self, resource: dict, rows, *, resource_if_absent: bool = False) -> bool:
+    def record_all(self, resource: dict, rows, *, resource_if_absent: bool = False, versions=None) -> bool:
         """One resource and any number of its (finding, check) pairs, in atomic batches on the resource's shard.
         resource_if_absent: write the resource only if it is missing (a stub must never replace a scanned row)."""
         parent = Put(self.resources_table, resource, if_absent=resource_if_absent, required=not resource_if_absent)
@@ -74,7 +74,10 @@ class Findings:
         for finding, check in rows:
             if not resource["tid"] == finding["tid"] == check["tid"] or resource["rkey"] != finding["rkey"]:
                 raise ValueError("A finding must be written with its own resource.")
-            pairs.append([Put(self.table, finding), Put(self.checks_table, check, if_absent=True, required=False)])
+            version = versions[finding["fid"]] if versions is not None else None
+            pairs.append([Put(self.table, finding, if_absent=versions is not None and version is None,
+                              match_version=version),
+                          Put(self.checks_table, check, if_absent=True, required=versions is not None)])
         ok = True
         for start in range(0, max(len(pairs), 1), PAIRS_PER_BATCH):      # a finding and its check never split
             chunk = [op for pair in pairs[start:start + PAIRS_PER_BATCH] for op in pair]

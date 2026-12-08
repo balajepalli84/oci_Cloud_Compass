@@ -59,13 +59,15 @@ def summarize(history, ttl):
         if "checkTimes" in history:
             history["checkTimes"] = {run: at for run, at in history["checkTimes"].items() if run in points and at == points[run][0]}
     segments = []
-    for run, (at, status, evidence, _) in sorted(points.items()):
+    from .db.keys import to_ms
+    ordered = sorted(points.items(), key=lambda pair: (to_ms(pair[1][0]), pair[0]))
+    for run, (at, status, evidence, _) in ordered:
         if segments and segments[-1]["status"] == status:
             segments[-1].update(to=at, last_run=run, runs=segments[-1]["runs"] + 1)
         else:
             segments.append({"from": at, "to": at, "first_run": run, "last_run": run,
                              "status": status, "runs": 1, "source": evidence})
-    at, status, _, state = points[max(points)]
+    at, status, _, state = ordered[-1][1]
     return {"key": history["key"], "metadata": history["metadata"], "firstSeen": history["firstSeen"],
             "lastSeen": at, "resolvedAt": at if status == "RESOLVED" else None,
             "status": status, "state": state, "segments": segments}
