@@ -154,6 +154,13 @@ def load_report(namespace, bucket, path, period_prefix=""):
         for part, payload in enumerate(pack([*dims, str(cost)] for dims, cost in sorted(rolled.items()))):
             write_row(db, {"period": period_prefix + day, "fileKey": identity, "chunk": part, "payload": payload, "latest": ""})
         write_row(db, {"period": period_prefix + day, "fileKey": identity, "chunk": -1, "payload": "", "latest": latest})
+    if os.environ.get("FINOPS_IMPORT_CACHE") == "1":
+        # Publish after every affected partition is complete and before marking the file done.
+        # A retry after a failed marker write must still be able to finish the import.
+        stamp = datetime.now(UTC).isoformat(timespec="microseconds")
+        for day in by_day:
+            write_row(db, {"period": period_prefix + "cache-days", "fileKey": day, "chunk": -1,
+                           "payload": identity, "latest": stamp})
     write_row(db, {"period": period_prefix + "manifest", "fileKey": identity, "chunk": -1, "payload": "", "latest": latest})
     return {"status": "loaded", "days": list(by_day), "latest": latest}
 
@@ -189,18 +196,40 @@ def poll_reports(probe=False):
     return result
 
 
-def query_day(day):
+def import_revisions(days):
+    if os.environ.get("FINOPS_IMPORT_CACHE") != "1":
+        return {}
+    _, db = clients()
+    query = oci.nosql.models.QueryDetails(
+        compartment_id=os.environ["FINOPS_COMPARTMENT"], consistency="ABSOLUTE",
+        statement=f"DECLARE $p STRING; $lo STRING; $hi STRING; SELECT fileKey, latest, payload FROM {TABLE} "
+                  "WHERE period = $p AND fileKey >= $lo AND fileKey <= $hi",
+        variables={"$p": os.environ.get("FINOPS_PERIOD_PREFIX", "") + "cache-days",
+                   "$lo": days[0], "$hi": days[-1]})
+    revisions = {}
+    page = None
+    while True:
+        response = db.query(query, page=page, retry_strategy=oci.retry.DEFAULT_RETRY_STRATEGY)
+        for row in response.data.items:
+            revisions[row["fileKey"]] = (row["latest"], row["payload"])
+        page = response.headers.get("opc-next-page")
+        if not page:
+            return revisions
+
+
+def query_day(day, revision=None):
     day = date.fromisoformat(day).isoformat()
+    key = day if revision is None else (day, revision)
     with DAY_CACHE_LOCK:
-        cached = DAY_CACHE.get(day)
+        cached = DAY_CACHE.get(key)
         if cached is not None and time.monotonic() - cached[0] < 90:
             return cached[1]
     blocks, latest = query_charge_blocks(day)
     rows = list(chain.from_iterable(map(unpack, blocks)))
     with DAY_CACHE_LOCK:
-        if day not in DAY_CACHE and len(DAY_CACHE) >= 32:
+        if key not in DAY_CACHE and len(DAY_CACHE) >= 32:
             del DAY_CACHE[min(DAY_CACHE, key=lambda key: DAY_CACHE[key][0])]
-        DAY_CACHE[day] = time.monotonic(), (rows, latest)
+        DAY_CACHE[key] = time.monotonic(), (rows, latest)
     return rows, latest
 
 
@@ -484,7 +513,7 @@ def charge_view(packed):
     return chain.from_iterable(map(unpack, blocks)) if blocks else (), latest
 
 
-def read_rolling_week(week):
+def read_rolling_week(week, with_timestamp=False):
     def load():
         store, _ = clients()
         with store.get_object(os.environ["FINOPS_NAMESPACE"], os.environ["FINOPS_WEB_BUCKET"],
@@ -499,10 +528,28 @@ def read_rolling_week(week):
     info = ROLLING_CACHE[week % ROLLING_SLOTS].read(load)
     if info is None or info["week"] != week:
         raise RollingCacheUnavailable(f"Missing rolling cache for week {week}")
-    return info["days"]
+    return (info["days"], info.get("generatedAt", "")) if with_timestamp else info["days"]
 
 
-def load_dashboard_days(days, today):
+def load_dashboard_days(days, today, revisions=None):
+    if revisions:
+        # Reuse immutable historical partitions. Refresh imported days independently.
+        current = {day for day in days if day in revisions}
+        if os.environ.get("FINOPS_CHARGE_STORAGE") != "nosql":
+            cutoff = (today - timedelta(days=ROLLING_DAYS - 1)).isoformat()
+            for week, group in groupby([d for d in days if d in current and cutoff <= d <= today.isoformat()], key=charge_week):
+                try:
+                    cached, generated = read_rolling_week(week, with_timestamp=True)
+                except RollingCacheUnavailable:
+                    continue
+                for day in group:
+                    if day in cached and generated > revisions[day][0]:
+                        current.remove(day)
+        changed = sorted(current)
+        others = [day for day in days if day not in current]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            fresh = dict(zip(changed, pool.map(lambda day: query_day(day, revisions[day]), changed)))
+        return (load_dashboard_days(others, today) if others else {}) | fresh
     end = today.isoformat()
     future = {day: ((), "") for day in days if day > end}
     if os.environ.get("FINOPS_CHARGE_STORAGE") == "nosql":
@@ -709,19 +756,26 @@ def daily_cost_spike():
 
 def dashboard_data(url, filter_header):
     query, days = parse_filters(url, filter_header)
+    revisions = import_revisions(days)
+    token = json.dumps(sorted(revisions.items()), separators=(",", ":"))
+    if query.pop("importRevisionOnly", "") == "1":
+        return {"importRevision": token}
+    def result(value):
+        return {**value, "importRevision": token} if os.environ.get("FINOPS_IMPORT_CACHE") == "1" else value
     direct = os.environ.get("FINOPS_PERIOD_PREFIX") == "priced:"
     cached = None if direct else dashboard_snapshot(query, days)
-    if cached is not None:
-        return cached
+    if cached is not None and all(stamp < cached.get("snapshotAsOf","") for stamp, _ in revisions.values()):
+        return result(cached)
     advanced_lookup = query.get("resourceOcid") or query.get("tagNamespace")
     budgets = {"rows": [], "asOf": None} if advanced_lookup or direct else get_budgets()
     paths = {} if direct else get_compartment_paths()
     if len(days) == 1 and query.get("hourly") == "1":
         hourly = hourly_spend(days[0], query, paths, budgets)
         if hourly:
-            return hourly
-    daily = load_dashboard_days(days, datetime.now(UTC).date())
-    return dashboard(days, query, daily, budgets, paths)
+            return result(hourly)
+    daily = (load_dashboard_days(days, datetime.now(UTC).date(), revisions) if revisions
+             else load_dashboard_days(days, datetime.now(UTC).date()))
+    return result(dashboard(days, query, daily, budgets, paths))
 
 
 def api(ctx):

@@ -472,6 +472,7 @@ export default function Dashboard({ savedKey, FilterPresets, onActivity, native 
   const periodSelect = useRef(null);
   const fromDate = useRef(null);
   const [result, setResult] = useState(null);
+  const [importRefresh, setImportRefresh] = useState(0);
   const [renderedFilters, setRenderedFilters] = useState(null);
   const [failedFilters, setFailedFilters] = useState(null);
   const [message, setMessage] = useState('');
@@ -612,7 +613,30 @@ export default function Dashboard({ savedKey, FilterPresets, onActivity, native 
         if (!abort.signal.aborted) setLoading(false);
       });
     return () => { clearInterval(timer); abort.abort(); };
-  }, [signedIn, filters, endpointPath, native, auth]);
+  }, [signedIn, filters, endpointPath, native, auth, importRefresh]);
+
+  useEffect(() => {
+    if (!native || !signedIn || loading || result?.importRevision == null || filters !== renderedFilters) return;
+    const controller = new AbortController();
+    let checking = false;
+    const check = async () => {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const url = new URL(endpointPath, document.baseURI);
+        url.search = new URLSearchParams({from:filters.from, to:filters.to, importRevisionOnly:"1"});
+        const reply = await fetch(url, {signal:controller.signal, redirect:"manual"});
+        if (!reply.ok) return;
+        const {importRevision} = await reply.json();
+        if (!controller.signal.aborted && importRevision != null && importRevision !== result.importRevision)
+          setImportRefresh(n=>n+1);
+      } catch { /* A later poll or manual refresh can retry. */ }
+      finally { checking=false; }
+    };
+    const timer=setInterval(check,60000);
+    document.addEventListener("visibilitychange",check);
+    return ()=>{clearInterval(timer);controller.abort();document.removeEventListener("visibilitychange",check);};
+  }, [native,signedIn,endpointPath,filters,renderedFilters,result,loading]);
 
   const selection = key => filters[key] || emptySelection;
   const readDateDraft = event => setDraftDates(readDates(event.currentTarget.form));

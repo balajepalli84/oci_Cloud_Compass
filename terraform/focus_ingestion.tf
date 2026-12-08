@@ -21,6 +21,7 @@ resource "oci_functions_function" "focus" {
     FN_ROLE                = "focus_ingest"
     FINOPS_FOCUS_NAMESPACE = "axvl7chrr9th"
     FINOPS_FOCUS_BUCKET    = "internal-${var.tenancy_ocid}"
+    FINOPS_IMPORT_CACHE    = "1"
     FINOPS_TABLE_NAME      = local.focus_table
     FINOPS_COMPARTMENT     = local.finops_data_compartment
   }

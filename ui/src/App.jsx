@@ -148,13 +148,13 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
     <div className="card" style={{ padding: 0 }}>
       {savedView && <SavedFilters key={savedView.key} storageKey={savedView.key}
         capture={()=>({...savedView.values, columns:filters, sort})} apply={v=>{setFilters(v.columns||{}); if(v.sort)setSort(v.sort);setPage(1);savedView.apply(v);}} />}
-      {(chips.length > 0 || exportName) && <div className="table-actions">
+      {(chips.length > 0 || exportName || historyButtons || savedView) && <div className="table-actions">
         {chips.length > 0 && <div className="active-filters" aria-label="Active filters">
           {chips.map(({label, value, clear}, i) => <button className="chip" key={i}
             aria-label={`Clear ${label} filter ${value}`} onClick={clear}>{label}: <b>{value}</b> ×</button>)}
           <button className="btn ghost" onClick={() => { setFilters({}); extraFilters.forEach(f => f.clear()); }}>Clear filters</button>
         </div>}
-      {onBulk && (active.length>0 || terms.length>0 || scoped) && ["suppress","resolve"].map(action=><button className="btn ghost" key={action} disabled={!!bulk || historyError} onClick={()=>{setReason("");setBulkExpiry("");setBulk({action,signature});}}>{action==="suppress"?"Suppress":"Resolve"} matching findings</button>)}
+      {onBulk && (active.length>0 || terms.length>0 || scoped) && ["suppress","resolve"].map(action=><button className="btn ghost" key={action} disabled={!!bulk || historyError || loading} onClick={()=>{setReason("");setBulkExpiry("");setBulk({action,signature});}}>{action==="suppress"?"Suppress":"Resolve"} matching findings</button>)}
       {exportName && <button className="btn excel-download" disabled={loading || exporting || historyError}
         onClick={() => { setExportError(""); setExporting(true); }}>
         {exporting ? "Preparing Excel report..." : "Download Excel"}
@@ -168,8 +168,8 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
           {bulk.error && <p role="alert">{bulk.error} {bulk.rows.length} remaining.</p>}
         </>}<button className="btn ghost" disabled={bulk.running} onClick={()=>setBulk(null)}>Cancel</button></div>}
       {exportError && <div role="alert">{exportError}</div>}
-      {searching && <div className="history-progress"><Pending>Searching the selected history…</Pending></div>}
-      <table className="dt">
+      
+      <div className="table-result-space" style={{minHeight: (findingsPaging || exportName || savedView) ? "min(56vh, 34rem)" : undefined}}><table className="dt">
         <colgroup>{cols.map((c) => <col key={c.key} style={{ width: c.w + "%" }} />)}</colgroup>
         <thead>
           <tr>{cols.map((c) => (
@@ -190,8 +190,9 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
             <tr key={k} onClick={() => onRow && onRow(p.r)}>{cols.map((c, i) => <td key={c.key} title={String(c.get(p.r) ?? "")}>{c.render ? c.render(p.r) : <OcidText value={String(c.get(p.r) ?? "")} />}</td>)}</tr>))}
           {!shown.length && <tr><td colSpan={cols.length} className="mute">{searching ? "Matches will appear here as history is searched." : loading ? "More history is loading…" : more ? "No matches in the loaded pages." : empty}</td></tr>}
         </tbody>
-      </table>
+      </table></div>
       <div className="foot">
+        <span role="status" className="table-search-status">{searching ? "Searching history…" : loading ? "Loading records…" : ""}</span>
         {!findingsPaging && !loading && !more && !historyError && <span>{shown.length ? `${start + 1}–${Math.min(start + PAGE_SIZE, shown.length)} of ${shown.length.toLocaleString()}` : "0 rows"}</span>}
         {(findingsPaging || pageCount > 1 || more || historyButtons) && <div className="table-pagination" role="group" aria-label={findingsPaging ? "Findings pages" : "Table pages"}>
           {findingsPaging && <button className="btn ghost" disabled={visiblePage === 1} onClick={() => setPage(1)}>First page</button>}
@@ -910,12 +911,6 @@ function Loading({ what, info, variant = "table" }) {
     <div className="skelcard card loadbox"><Pending size={26}>{what}{info && info.total ? ` ${info.loaded.toLocaleString()} of ${info.total.toLocaleString()}` : ""}</Pending></div>
   </div>);
 }
-// Shown above a table that already has some rows while the rest is still arriving.
-function MoreComing({ what, info }) {
-  const pct = info && info.total ? Math.round((info.loaded / info.total) * 100) : 0;
-  return <div className="morebar"><Pending>Still loading {what}. You can use what is here already.</Pending><i style={{ width: `${pct}%` }} /></div>;
-}
-
 const SEV_COLORS = { CRITICAL: "#b42318", HIGH: "#d9480f", MEDIUM: "#b7791f", LOW: "#2b7a4b", INFO: "#667085", UNRATED: "#6a7894" };
 const PALETTE = ["#2f5bea", "#12a594", "#e8590c", "#7048e8", "#c2255c", "#2b8a3e", "#f08c00", "#0b7285"];
 const DIMS = [
@@ -1146,7 +1141,7 @@ export default function App() {
   const [initialFindings] = useState(() => window.location.hash === "#findings" ? readFindingsPreference("view") : {});
   const [sm, setSm] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [progress, setProgress] = useState("");
   const [tab, setTab] = useState(() => ["#findings", "#risk-findings"].includes(window.location.hash) ? "findings" : "overview"), [finding, setFinding] = useState(null), [resource, setResource] = useState(null), [label, setLabel] = useState("");
-  const [change, setChange] = useState(null), [act, setAct] = useState(null), [q, setQ] = useState(initialFindings.q || ""), [sel, setSel] = useState(initialFindings.sel || {}), [refreshing, setRefreshing] = useState(false);
+  const [change, setChange] = useState(null), [act, setAct] = useState(null), [q, setQ] = useState(initialFindings.q || ""), [sel, setSel] = useState(initialFindings.sel || {});
   const [lastSrc, setLastSrc] = useState(null), [live, setLive] = useState(false), [days, setDays] = useState(initialFindings.days ?? 7), [checking, setChecking] = useState(true);
   const [email, setEmail] = useState("");
   useEffect(()=>{
@@ -1353,7 +1348,6 @@ export default function App() {
     const current = (name) => liveRequests.current[name] === requests[name];
     names.forEach((name) => loadingParts.current.add(name));
     setErr(""); setLabel("Live"); setLastSrc({ src: "api", days: d });
-    if (quiet) setRefreshing(true);
     setStatus((s) => ({ ...s, ...Object.fromEntries(names.map((n) => [n, "loading"])) }));
     const revision = ignoreRevision.current;
     const data = streamApi(d, (name, value, info) => {
@@ -1374,7 +1368,6 @@ export default function App() {
     const tracking = names.includes("findings") && adminSettings()?.enabled ? loadTrackers() : undefined;
     return Promise.all([data, tracking]).finally(() => {
       names.filter(current).forEach((name) => loadingParts.current.delete(name));
-      setRefreshing(false);
     });
   };
   const loadOlderFindings = useCallback((count) => {
@@ -1457,7 +1450,6 @@ export default function App() {
     (activityType !== "events" && status.changes === "loading"));
   if (checking) return <main><Loading variant="overview" what="Connecting…" /></main>;
   if (!m) return <main><Setup onLoad={onLoad} busy={busy} err={err} progress={progress} /></main>;
-  const pending = (k, n) => status[k] === "loading" && !n;               // nothing to show yet for this part
   const matches = (f, s, except) => (!s.cis || overview?.cis_scan?.outcomes?.[f.rule_id] === s.cis) && DIMS.every((d) => d.key === except || !s[d.key] || d.get(f) === s[d.key]);
   const anySel = Object.values(sel).some(Boolean);
   const snapshotFindings = live && tab === "findings" && fromOverview && canLoadFindingByKey();
@@ -1606,10 +1598,10 @@ export default function App() {
       onReviewFinOps={finopsTabEndpoint() ? () => selectTab("finops") : undefined}/>}
     <header>
       <h1 className="brand-title"><button type="button" onClick={() => selectTab("overview")} aria-label="OCI Cloud Compass home"><span className="brand-symbol"><img src={oracleLogo} alt="" /></span><span>OCI Cloud Compass</span></button></h1>
-      <nav>{tabs.map(([k, v]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => selectTab(k)}>{live && !inAdmin && status[k] === "loading" ? <Pending size={10} announce={false}>{v}</Pending> : v}</button>)}</nav>
+      <nav>{tabs.map(([k, v]) => <button key={k} className={[(tab === k ? "on" : ""),live && !inAdmin && status[k] === "loading" ? "table-nav-loading" : ""].join(" ")} onClick={() => selectTab(k)}>{v}</button>)}</nav>
       {!inAdmin && !inFinOps && <>
       {tab !== "timeline" && <input className="gsearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything: rule, resource, compartment, user, message…" />}
-      <small>{refreshing ? <><Pending size={12}>Refreshing data…</Pending>{" · "}</> : null}{label} · {fmt(m.loadedAt)}</small>
+      <small>{label} · {fmt(m.loadedAt)}</small>
       {live && adminSettings() && !adminSettings().enabled && adminSettings().url && <a className="btn ghost" href={adminSettings().url}>Admin sign-in</a>}
       {live && !["privileged","anomalies"].includes(tab) && (!inTimeline || !rangedTimeline) && <select value={snapshotFindings ? "overview" : days}
         aria-label="History window"
@@ -1656,8 +1648,7 @@ export default function App() {
       </div>}
       {!inAdmin && err && <div className="err">{err}</div>}
       {requestingSuppressed && suppressedLoadError && <div className="err">{suppressedLoadError}</div>}
-      {waitingForManual && findingSearch && findingView==="RESOLVED" && !findingsLoading &&
-        <div className="history-progress"><Pending>Loading manually resolved findings…</Pending></div>}
+
       <AuditReportStatus job={reportJob} showProgress={!inAdmin} />
       {inAdmin && <Admin Badge={Badge} Drawer={Drawer} category={category} categoryLabel={categories.find((item) => categoryKey(item) === category)} onCategoryRules={setCategoryRules} reportJob={reportJob} />}
       {tab === "overview" && <>
@@ -1665,20 +1656,20 @@ export default function App() {
         {live && !overviewModel && !overviewError && <Loading variant="overview" what="Loading findings snapshot…" />}
         {(!live || overviewModel) && <OverviewTab onAccess={live && adminSettings()?.enabled ? status=>{setAccessStatus(status);setQ("");selectTab("privileged");} : null} cisScan={overview?.cis_scan} m={live ? overviewModel : shown} sel={sel} setSel={setSel} matches={matches} go={openOverviewResults} />}
       </>}
-      {(tab === "findings" || tab === "resources") && live && !manualOnly && !snapshotFindings && pending("findings", parts.findings) && <Loading what="Loading findings…" />}
-      {tab === "resources" && live && !pending("findings", parts.findings) && (status.changes === "loading" || status.activity === "loading") && <MoreComing what="change history, so the change counts below may grow" info={prog.changes} />}
+      
+      
       {snapshotFindings && <div className="scope">
         <span className="mute">Open findings from Overview · All retained history</span>
         <button className="btn ghost" onClick={() => { closeAll(); setFromOverview(false); }}>Use findings history window</button>
       </div>}
       {snapshotFindings && overviewError && <div className="err">{overviewError}</div>}
-      {tab === "findings" && (snapshotFindings || manualOnly || !(live && pending("findings", parts.findings))) && <>
-        <DataTable savedView={savedView} extraFilters={tableFilters} key="findings" findingStatus={{value:findingView,onChange:changeFindingStatus}} onBulk={adminSettings()?.enabled && findingView==="OPEN" ? items=>setSupp(s=>({...s,...items})) : undefined} exportName="Findings" rows={searchTransition ? [] : scopedFindings} cols={adminSettings()?.enabled ? ADMIN_FINDING_COLS : FINDING_COLS} q={q} rowText={findingText} onRow={setFinding} defaultSort={{ key: "sev", dir: -1 }} loading={snapshotFindings ? !overviewModel && !overviewError : live && (findingsLoading || searchTransition)} scope={`${category}:${days}:${findingView}:${snapshotFindings}:${searchKey}`} scoped={filteringScope} historyError={!snapshotFindings && (status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError))} more={!searchTransition && moreFindings} onMore={loadOlderFindings} onFilters={setFindingFilters} empty={`No ${findingView.toLowerCase()} findings match.`} findingsPaging />
+      {tab === "findings" && <>
+        <DataTable savedView={savedView} extraFilters={tableFilters} key="findings" findingStatus={{value:findingView,onChange:changeFindingStatus}} onBulk={adminSettings()?.enabled && findingView==="OPEN" ? items=>setSupp(s=>({...s,...items})) : undefined} exportName="Findings" rows={scopedFindings} cols={adminSettings()?.enabled ? ADMIN_FINDING_COLS : FINDING_COLS} q={q} rowText={findingText} onRow={setFinding} defaultSort={{ key: "sev", dir: -1 }} loading={snapshotFindings ? !overviewModel && !overviewError : live && (findingsLoading || searchTransition)} scope={`${category}:${days}:${findingView}:${snapshotFindings}:${searchKey}`} scoped={filteringScope} historyError={!snapshotFindings && (status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError))} more={!searchTransition && moreFindings} onMore={loadOlderFindings} onFilters={setFindingFilters} empty={`No ${findingView.toLowerCase()} findings match.`} findingsPaging />
       </>}
-      {tab === "resources" && !(live && pending("findings", parts.findings)) && <DataTable savedView={savedView} extraFilters={tableFilters} key="resources" exportName="Resources" exportHistory={live ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null} historyButtons={historyButtons} rows={scopedResources} cols={adminSettings()?.enabled ? ADMIN_RESOURCE_COLS : RESOURCE_COLS} q={q} rowText={(r) => r.id} onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }} loading={live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope} historyError={status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)} more={moreFindings} onMore={loadOlderFindings} empty={suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
-      {browsingActivity && activityLoading && !feedRows.length && <Loading what="Loading activity and configuration changes…" />}
-      {browsingActivity && (feedRows.length > 0 || !activityLoading) && <>
-        {activityLoading && !q.trim() && <div className="history-progress"><Pending>Loading more activity and configuration changes…</Pending></div>}
+      {tab === "resources" && <DataTable savedView={savedView} extraFilters={tableFilters} key="resources" exportName="Resources" exportHistory={live ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null} historyButtons={historyButtons} rows={scopedResources} cols={adminSettings()?.enabled ? ADMIN_RESOURCE_COLS : RESOURCE_COLS} q={q} rowText={(r) => r.id} onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }} loading={live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope} historyError={status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)} more={moreFindings} onMore={loadOlderFindings} empty={suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
+      
+      {browsingActivity && <>
+        
         <DataTable savedView={savedView} extraFilters={tableFilters} historyButtons={historyButtons} rows={feedRows} cols={ACTIVITY_COLS} q={q} rowText={feedSearchText} onRow={openFeedRow}
           defaultSort={{ key: "when", dir: -1 }} loading={activityLoading}
           scope={`${category}:${days}:${ignoredOnly}:${activityType}`}

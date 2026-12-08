@@ -29,12 +29,12 @@ export default function SavedFilters({storageKey, capture, apply}) {
     setSaved(next); setError(""); return true;
   }
   return <details className="saved-filters"><summary>Saved filters{saved.selected ? " · "+saved.selected : ""}</summary>
-    <div className="row">
+    <div className="saved-filter-controls">
       <label>Saved view <select value={saved.selected} onChange={e=>{
         const selected=e.target.value;
         if (persist(saved.views,selected) && selected) apply(saved.views.find(v=>v.name===selected).filters);
       }}><option value="">No default</option>{saved.views.map(v=><option key={v.name}>{v.name}</option>)}</select></label>
-      <input aria-label="New filter name" placeholder="Name these filters" maxLength={64} value={name} onChange={e=>setName(e.target.value)}/>
+      <label>Filter name<input aria-label="New filter name" placeholder="Name these filters" maxLength={64} value={name} onChange={e=>setName(e.target.value)}/></label>
       <button className="btn ghost" disabled={!name.trim()} onClick={()=>{
         const label=name.trim();
         if(saved.views.some(v=>v.name===label)){setError("Choose a different name or update the selected view.");return;}

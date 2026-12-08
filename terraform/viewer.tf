@@ -156,6 +156,7 @@ resource "oci_functions_function" "admin" {
     FINOPS_NAMESPACE             = local.namespace
     FINOPS_WEB_BUCKET            = local.admin_domain_access ? var.finops_web_bucket : ""
     FINOPS_COMPARTMENT           = local.finops_data_compartment
+    FINOPS_IMPORT_CACHE          = "1"
     FINOPS_TABLE_NAME            = local.focus_reader ? local.focus_table : var.finops_table_name
     FINOPS_PERIOD_PREFIX         = local.focus_reader ? "priced:" : ""
     FINOPS_CHARGE_STORAGE        = local.focus_reader ? "nosql" : var.finops_charge_storage
