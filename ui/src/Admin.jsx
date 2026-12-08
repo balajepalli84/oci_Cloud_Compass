@@ -1173,8 +1173,7 @@ function RuleCard({ r, fn, userCreated, onEdit, onDelete, onToggle, onRun, canRu
   const { Badge } = useUI();
   const obpTitle = r.id.startsWith("OBP-") && /^OBP[- ](\d+\.\d+)\s*[·–-]\s*(.+)/i.exec(r.name || "");
   return (
-    <RuleRow id={obpTitle?.[1] ? "OBP-"+obpTitle[1] : r.id} name={obpTitle ? "" : r.name} kind={r.id.startsWith("OBP-") ? "OBP" : userCreated ? "User-created rule" : r.plugin ? null : "Rule"} sev={r.severity} on={r.enabled !== false} onToggle={onToggle} Badge={Badge}>
-      {obpTitle && <strong>{obpTitle[2]}</strong>}
+    <RuleRow id={obpTitle?.[1] ? "OBP-"+obpTitle[1] : r.id} name={obpTitle ? obpTitle[2] : r.name} kind={r.id.startsWith("OBP-") ? "OBP" : userCreated ? "User-created rule" : r.plugin ? null : "Rule"} sev={r.severity} on={r.enabled !== false} onToggle={onToggle} Badge={Badge}>
       {r.description && <div className="mute rdesc">{r.description}</div>}
       <div className="mute">{ruleSummary(r)}</div>
       {r.plugin && !/^(CIS|OBP|HRA)-/.test(r.id) && r.plugin !== "required_tags" && <div className="mute rdesc">Input passed to the function (ctx.settings): <code>{JSON.stringify(r.settings || {})}</code></div>}

@@ -123,6 +123,7 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
   const [events,setEvents]=useState([]),[statusFilter,setStatusFilter]=useState(initialStatus),[reviewReady,setReviewReady]=useState(false);
   const [reviews,setReviews]=useState({}),[until,setUntil]=useState(""),[reviewError,setReviewError]=useState(""),[now,setNow]=useState(Date.now());
   const [comment,setComment]=useState("");
+  const [reviewer,setReviewer]=useState(false),[saved,setSaved]=useState("");
   useEffect(()=>{
     let active=true;
     const fail=e=>{if(active)setError(e.message);};
@@ -130,6 +131,7 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
       api("GET","access-identities").then(d=>{if(active)setRecords(d.items);}).catch(fail);
       api("GET","access-events").then(d=>{if(active)setEvents(d.items);}).catch(fail);
     }
+    api("GET","whoami").then(d=>{if(active)setReviewer(d.role==="administrator");}).catch(fail);
     refreshInventory();
     function refreshOnReturn() {
       if (document.visibilityState === "visible") refreshInventory();
@@ -142,7 +144,7 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
   },[api]);
   function granted(p){const r=reviews[p.id];return r?.version===p.version && r?.decision==="grant" && Date.parse(r.until)>now;}
   function rejected(p){const r=reviews[p.id];return r?.version===p.version && r?.decision==="deny";}
-  function open(p){setSelected(p);setLinkPage(0);setReviewError("");setUntil("");setComment(reviews[p.id]?.comment || "");setQuery(null);setDirection(["User","Confidential application"].includes(p.kind)?"actor":"target");}
+  function open(p){setSaved("");setSelected(p);setLinkPage(0);setReviewError("");setUntil("");setComment(reviews[p.id]?.comment || "");setQuery(null);setDirection(["User","Confidential application"].includes(p.kind)?"actor":"target");}
   useEffect(()=>{
     if(selected?.kind!=="User") return;
     let active=true;
@@ -151,9 +153,10 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
   },[api,selected?.id]);
   async function save(decision){
     try {
-      setReviewError("");
+      setSaved("");setReviewError("");
       const r=await api("POST","risk-review",{id:selected.id,version:selected.version,revision:reviews[selected.id]?.at,decision,comment,until:decision==="grant"?new Date(until).toISOString():null});
       setReviews(prev=>({...prev,[r.id]:r}));
+      setSaved(decision==="grant" ? "Granted until "+dateText(r.until) : "Marked as not allowed.");
     } catch(e){setReviewError(e.message);}
   }
   const allItems=[...(records || []),...events];
@@ -263,10 +266,12 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
     <RelatedFindings key={selected.id} api={api} profile={selected} descriptions={descriptions}/>
     <details><summary>Admin review</summary>{review && <p><OcidText value={review.by}/> · {dateText(review.at)} · {review.decision==="deny"?"Not allowed":"Allowed until "+dateText(review.until)}{review.version!==selected.version?" · Access changed since review":""}</p>}
     {review?.comment && <p className="review-comment"><strong>Saved comment</strong><br/>{review.comment}</p>}
-    <label>Allow until (local time) <input type="datetime-local" value={until} onChange={e=>setUntil(e.target.value)}/></label>
+    {reviewer ? <><label>Allow until (local time) <input type="datetime-local" value={until} onChange={e=>setUntil(e.target.value)}/></label>
     <label className="review-comment-field">Review comment <textarea rows={3} maxLength={2000} value={comment} onChange={e=>setComment(e.target.value)}/></label>
-    <div className="scope"><ActionButton className="btn" disabled={!reviewReady || !until || new Date(until).getTime()<=now} onClick={()=>save("grant")}>Grant until selected time</ActionButton>
+    <div className="scope"><ActionButton className="btn" working="Saving grant..." disabled={!reviewReady} onClick={()=>{if (!until || !(Date.parse(until)>Date.now())) {setSaved("");setReviewError("Select a future local date and time.");return;} return save("grant");}}>Grant until selected time</ActionButton>
     <ActionButton className="btn ghost" disabled={!reviewReady} onClick={()=>save("deny")}>Mark not allowed</ActionButton></div>
+    </> : <p className="mute">An administrator can grant or reject this access.</p>}
+    {saved && <p role="status">{saved}</p>}
     <p className="mute">This review is recorded in Compass. OCI permissions are managed separately.</p>
     {reviewError && <p role="alert">{reviewError}</p>}</details>
     {selected.kind==="User" && <details><summary>Credential dates</summary>

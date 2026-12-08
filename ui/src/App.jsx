@@ -494,7 +494,7 @@ function FindingScanTimeline({ findingKey }) {
       {page.checks.map((scan) => <div key={scan.run} className={`it ${scan.status}`}>
         <Badge v={scan.status} /> <b>{CHECK_TIME_LABEL[scan.time_kind]} {fmt(scan.at)}</b>
         <div className="mute">Run {scan.run}</div>
-        {SCAN_STATUS_TEXT[scan.status] && <div className="mute">{SCAN_STATUS_TEXT[scan.status]}</div>}
+        {scan.status === "RESOLVED" && scan.run?.includes("-evt-") ? <div className="mute">Marked as resolved by Audit after Compass rechecked the resource configuration.</div> : SCAN_STATUS_TEXT[scan.status] && <div className="mute">{SCAN_STATUS_TEXT[scan.status]}</div>}
         <ScanEvidence findingKey={findingKey} scan={scan} />
       </div>)}
     </div>}
