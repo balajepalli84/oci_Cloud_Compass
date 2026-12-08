@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ActivityEvidence from "./ActivityEvidence.jsx";
 import ChangeValue from "./ChangeValue.jsx";
 import ResourceOcid, { OcidText } from "./ResourceOcid.jsx";
 import { exactPath } from "./activity.js";
@@ -102,8 +103,6 @@ export default function ActivityTimeline({ event, events, onSelect, onCompartmen
   const next = index > 0 ? events[index - 1] : null;
   const comparable = Boolean(resource.id && previous?.resource?.id === resource.id);
   const config = event.configuration_change;
-  const context = [config ? ["Change ID", config.change_id] : ["Event ID", event.event_id], ["IP address", event.actor?.ip_address], ["Region", region],
-    ["Identity domain", event.identity?.domain], ["Request ID", event.request_id]].filter(([, value]) => value);
   const path = compartmentPath(event);
   const summary = eventChangeSummary(event);
   return <section className="story-detail" data-tone={timelineTone(event)} aria-label={config ? "Selected configuration change details" : "Selected event details"}>
@@ -139,10 +138,7 @@ export default function ActivityTimeline({ event, events, onSelect, onCompartmen
     </section> : <ChangeDetails event={event} ignored={ignored} extraEvidence={extraEvidence} linkedEvidence={linkedEvidence} />}
     {comparable && <label className="timeline-toggle"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> Compare with previous event</label>}
     {compare && comparable && <Comparison previous={previous} current={event} />}
-    {context.length > 0 && <details className="card timeline-event-context">
-      <summary>{config ? "Change context" : "Event context"}</summary>
-      <dl>{context.map(([label, value]) => <div key={label}><dt>{label}</dt><dd><OcidText value={value} /></dd></div>)}</dl>
-    </details>}
+    <ActivityEvidence event={event} change={config} />
     <div className="story-detail-nav">
       <button type="button" className="btn ghost" disabled={!previous} onClick={() => onSelect(previous)}>← Older event</button>
       <button type="button" className="btn ghost" disabled={!next} onClick={() => onSelect(next)}>Newer event →</button>

@@ -254,6 +254,16 @@ def parse_entry(raw) -> dict | None:
     for key in ("auditEventMapValue", "adminValuesRemoved", "adminValuesAdded"):
         if isinstance(add.get(key), dict):
             details[key] = json.dumps(add[key], separators=(",", ":"))
+    settings = {}
+    params = _d(req, "parameters")
+    for source in (add, _d(params, "shapeConfig"), params):
+        for key in ("shape", "ocpus", "memoryInGBs", "gpus", "publicAccessType", "isPublic",
+                    "regionName", "availabilityDomain", "lifecycleState", "quantity", "sizeInGBs"):
+            value = source.get(key)
+            if isinstance(value, list) and len(value) == 1:
+                value = value[0]
+            if isinstance(value, (str, int, float)):
+                settings[key] = str(value)[:160]
     event = {
         "source": "audit-log" if is_audit else "events-service",
         "event_id": raw.get("id") or raw.get("eventID"),
@@ -265,6 +275,11 @@ def parse_entry(raw) -> dict | None:
         "path": req.get("path"), "request_id": req.get("id"), "status": resp.get("status"),
         "compartment_id": d.get("compartmentId"),
         "details": details,
+        "resource_settings": settings,
+        "audit_context": {k: str(v)[:512] for k, v in {
+            "caller_id": ident.get("callerId"), "compartment_name": d.get("compartmentName"),
+            "grouping_id": d.get("eventGroupingId"), "response_time": resp.get("responseTime"),
+        }.items() if isinstance(v, (str, int)) and v},
         **({"risk_state":state} if is_audit and state else {}),
         **({"state_change": state} if is_audit and all(isinstance(state.get(k), dict) for k in ("previous", "current")) else {}),
         "actor": {
@@ -446,6 +461,11 @@ def activity_record(ev: dict, category: str, op: str, paths: dict | None = None,
         "request_id": ev.get("request_id"), "details": captured,
         "source": ev.get("source"),
     }
+    context = {**(ev.get("audit_context") or {}), "method": ev.get("action"),
+               "event_type": ev.get("event_type"), "status": ev.get("status")}
+    rec["audit_context"] = {k: str(v)[:512] for k, v in context.items() if isinstance(v, (str, int)) and v}
+    if ev.get("resource_settings"):
+        rec["resource_settings"] = ev["resource_settings"]
     if op == "createregionsubscription":
         code = str(ev.get("status") or "")
         rec["details"]["response_status"] = code

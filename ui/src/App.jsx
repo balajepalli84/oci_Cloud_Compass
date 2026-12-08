@@ -2,6 +2,7 @@ import writeXlsxFile from 'write-excel-file';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FINDINGS_INITIAL_LIMIT, HISTORY_PAGE_SIZE, SEV, loadAll, streamApi, finishModel, apiAvailable, adminSettings, finopsTabEndpoint, parSource, folderSource, mergeSources, loadFindingChecks, loadFindingEvidence, loadSuppressedFindings, loadOverviewSnapshot, canLoadFindingByKey, loadFindingByKey, supportsFindingSearch } from "./data.js";
 import FinOps from "./FinOps.jsx";
+import ActivityEvidence from "./ActivityEvidence.jsx";
 import ActivityTimeline from "./ActivityTimeline.jsx";
 import ChangeValue from "./ChangeValue.jsx";
 import TimelineBrowser, { TimelinePicker } from "./TimelineBrowser.jsx";
@@ -673,6 +674,7 @@ const ChangeDrawer = ({ c, onClose, openResource, onSuppress }) => (
     <div className="mute">{c.resource.resource_type} · {c.resource.region} · {compLabel(c.resource.compartment_path)}</div>
     <div className="resource-ocid-line"><ResourceOcid id={c.resource.id} name={c.resource.name} region={c.resource.region} /></div>
     <div className="tl"><ChangeItem c={c} /></div>
+    <ActivityEvidence change={c} />
     <div className="row">
       <button className="btn ghost" onClick={() => openResource(c.resource.id)}>Full history of this resource →</button>
       {onSuppress && <ActionButton className="btn ghost" working="Saving…" onClick={() => onSuppress(c)}>{c.suppressed ? "Restore change" : "Suppress change"}</ActionButton>}
@@ -716,6 +718,7 @@ const ActivityDrawer = ({ a, original, onClose, openResource, changes = [], link
     <h2>{a.label}</h2>
     {a.resource?.id && <div className="resource-ocid-line"><ResourceOcid id={a.resource.id} name={a.resource.name} region={a.resource.region || a.region} /></div>}
     <div className="tl"><ActivityItem a={a} /></div>
+    <ActivityEvidence event={a} change={c} />
     {onSaveIgnores && <ActivityFieldSettings activity={original} current={categoryIgnores} onSave={onSaveIgnores} />}
     {(c || !hasIdentityEvidence(a)) && <h3>{c ? "Linked configuration change" : "What changed"}</h3>}
     {c ? <div style={{ marginBottom: 10 }}><div className="mute">{fmt(c.changed_at)}</div><ChangeValues change={c} ignored={ignored} />
