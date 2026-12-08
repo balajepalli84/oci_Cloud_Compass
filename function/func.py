@@ -16,6 +16,8 @@ def handler(ctx, data: io.BytesIO = None):
             from guard.runtime import handle_api
             try:
                 hdrs = dict(ctx.Headers())
+                # Prefer the original gateway headers to the merged Fn transport headers.
+                hdrs.update({k.lower(): v for k, v in (ctx.HTTPHeaders() or {}).items()})
             except Exception:  # noqa: BLE001
                 hdrs = {}
             from guard.http_identity import authenticate

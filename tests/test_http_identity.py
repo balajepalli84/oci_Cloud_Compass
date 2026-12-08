@@ -38,17 +38,29 @@ def test_domain_member_write_scope(signed, monkeypatch):
     monkeypatch.setenv("COMPASS_ADMIN_GROUP", "test-administrators")
     h = {"x-compass-id-token":signed(), "content-type":"application/json", "x-compass-role":"administrator"}
     path = "/admin/api/admin/"
-    for route in ("rules", "risk-review", "scan", "resolve", "bulk-finding-status"):
+    for route in ("rules", "risk-review", "scan"):
         assert http_identity.authenticate("POST", path + route, h)[0] == 403
-    for route in ("suppress", "unsuppress", "bulk-suppress"):
+    for route in ("suppress", "unsuppress", "bulk-suppress", "resolve", "reopen", "bulk-finding-status", "resource-trackers", "finding-ownership"):
         assert http_identity.authenticate("POST", path + route, h)[0] == 200
         assert http_identity.authenticate("PUT", path + route, h)[0] == 403
         assert http_identity.authenticate("POST", path + route, {})[0] == 401
     assert http_identity.authenticate("POST", path + "access-findings", h)[0] == 200
-    assert http_identity.authenticate("GET", path + "rules", h)[1]["x-compass-role"] == "viewer"
+    assert http_identity.authenticate("GET", path + "rules", h)[0] == 403
+    assert http_identity.authenticate("POST", path + "privileged-activity", h | {"content-type":["application/json","application/json"]})[0] == 200
+    assert http_identity.authenticate("POST", path + "resolve", h | {"content-type":"application/octet-stream", "x-compass-request":"json"})[0] == 200
     h["x-compass-id-token"] = signed(groups=["test-administrators"])
     assert http_identity.authenticate("POST", path + "risk-review", h)[0] == 200
     assert http_identity.authenticate("POST", path + "risk-review", h | {"content-type":"text/plain"})[0] == 415
+
+def test_administrator_verified_by_directory(signed, monkeypatch):
+    monkeypatch.setenv("COMPASS_ADMIN_GROUP_ID", "configured-group")
+    monkeypatch.setattr(http_identity, "_domain_members", lambda domain, group, minute: {"member-id"} if group == "configured-group" else set())
+    headers = {"x-compass-id-token": signed(user_id="member-id"), "content-type": "application/json"}
+    assert http_identity.authenticate("GET", "/admin/api/admin/whoami", headers)[1]["x-compass-role"] == "administrator"
+    assert http_identity.authenticate("POST", "/admin/api/admin/risk-review", headers)[0] == 200
+    headers["x-compass-id-token"] = signed(user_id="other-id")
+    assert http_identity.authenticate("POST", "/admin/api/admin/risk-review", headers)[0] == 403
+
 
 def test_member_bulk_suppression_persists_comment_date_and_history():
     import json

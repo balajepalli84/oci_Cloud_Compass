@@ -227,6 +227,7 @@ button.timeline-tool:not(:disabled):hover,.timeline-tool[aria-expanded=true]{bac
 .ocid-copy{display:inline-grid;place-items:center;align-self:center;flex:none;width:21px;height:21px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:#3c5871;cursor:pointer;vertical-align:middle}
 .ocid-copy:hover,.ocid-copy:focus-visible{color:#1f4395;background:#edf3ff;border-color:#c9d8f3}
 .ocid-copy-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dt .ocid-value .resource-ocid-link>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dt .ocid-value>.resource-ocid-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .activity-feed-target{display:grid;gap:3px;justify-items:start;min-width:0}
 .activity-feed-target>span:first-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

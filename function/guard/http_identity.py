@@ -1,5 +1,7 @@
 """Authenticate Compass HTTP requests at the Function boundary."""
 import os
+import time
+import logging
 from functools import lru_cache
 from urllib.parse import urlsplit
 
@@ -19,6 +21,48 @@ def _provider(domain):
     if urlsplit(uri).scheme != "https" or urlsplit(uri).hostname != urlsplit(domain).hostname:
         raise ValueError("Unexpected signing key endpoint")
     return metadata["issuer"], jwt.PyJWKClient(uri, timeout=5)
+
+
+MEMBER_POST = {
+    "suppress", "unsuppress", "resolve", "reopen", "clear", "bulk-suppress", "bulk-finding-status",
+    "resource-trackers", "finding-ownership", "change-suppressions",
+    "access-findings", "access-credentials", "privileged-activity",
+}
+MEMBER_GET = {
+    "whoami", "access-overview", "access-context", "access-identities", "access-events", "access-reviews",
+    "privileged-profiles", "privileged-alerts", "risk-prices", "risk-compute", "resource-trackers",
+    "change-suppressions", "activity-ignores", "suppressions", "cost-spike", "portal-alerts",
+    "finops-dashboard", "audit-detections", "registry-activity", "service-cost-anomalies", "credential-privilege",
+}
+
+
+@lru_cache(maxsize=2)
+def _domain_members(domain, group_id, minute):
+    import oci
+    signer = oci.auth.signers.get_resource_principals_signer()
+    client = oci.identity_domains.IdentityDomainsClient({}, signer=signer, service_endpoint=domain,
+                                                        timeout=(2, 5))
+    group = client.get_group(group_id, attributes="members").data
+    return {value for m in group.members or [] if str(m.type).lower() == "user"
+            for value in (m.value, getattr(m, "ocid", None)) if value}
+
+
+def _administrator(claims, directory_check):
+    group_id = os.environ.get("COMPASS_ADMIN_GROUP_ID")
+    identifiers = {v for v in (os.environ.get("COMPASS_ADMIN_GROUP"), group_id,
+                               os.environ.get("COMPASS_ADMIN_GROUP_OCID")) if v}
+    groups = claims.get("groups") or []
+    for group in groups if isinstance(groups, list) else [groups]:
+        values = (group.get(k) for k in ("value", "display", "id", "name", "ocid")) if isinstance(group, dict) else (group,)
+        if any(isinstance(value, str) and value in identifiers for value in values):
+            return True
+    if directory_check and group_id:
+        try:
+            members = _domain_members(os.environ["COMPASS_OIDC_DOMAIN"], group_id, int(time.monotonic() // 60))
+            return any(claims.get(k) in members for k in ("sub", "user_id", "user_ocid"))
+        except Exception:
+            logging.getLogger(__name__).warning("Could not verify administrator group membership")
+    return False
 
 
 def authenticate(method, url, headers):
@@ -42,28 +86,27 @@ def authenticate(method, url, headers):
         return 401, {}
     except (KeyError, ValueError, requests.RequestException):
         return 503, {}
-    groups = claims.get("groups")
-    identifiers = {v for v in (os.environ.get("COMPASS_ADMIN_GROUP"),
-                                os.environ.get("COMPASS_ADMIN_GROUP_ID")) if v}
-    def is_admin_group(group):
-        if isinstance(group, str):
-            return group in identifiers
-        return isinstance(group, dict) and any(isinstance(group.get(k), str) and
-                                               group[k] in identifiers for k in ("value", "display"))
-    administrator = isinstance(groups, list) and any(is_admin_group(group) for group in groups)
     method = method.upper()
+    path = urlsplit(url).path.rstrip("/")
+    route = next((path[len(prefix):] for prefix in ("/admin/api/admin/", "/api/admin/") if path.startswith(prefix)), None)
+    member = (method == "GET" and ((route is None and "/api/admin/" not in path) or route in MEMBER_GET)
+              or method == "POST" and route in MEMBER_POST
+              or method == "PUT" and route == "activity-ignores")
+    administrator = _administrator(claims, route == "whoami" or not member)
     if method != "GET":
         content = headers.get("fn-http-h-content-type") or headers.get("content-type") or ""
-        if not isinstance(content, str) or content.partition(";")[0].strip().lower() != "application/json":
+        values = content if isinstance(content, (list, tuple)) else [content]
+        marker = headers.get("fn-http-h-x-compass-request") or headers.get("x-compass-request")
+        # A custom browser header requires a CORS preflight. Only use it when the
+        # gateway omitted the HTTP media type or supplied the binary transport default.
+        if marker == "json" and all(isinstance(v, str) and v.split(";", 1)[0].strip().lower() in ("", "application/octet-stream", "application/json") for v in values):
+            values = ["application/json"]
+        if not values or not all(isinstance(value, str) and value.partition(";")[0].strip().lower() == "application/json" for value in values):
             return 415, {}
-        read_queries = {"access-findings", "access-credentials", "privileged-activity",
-                        "status-rule", "status-explain", "rule-preview", "audit-event-preview"}
-        path = urlsplit(url).path.rstrip("/")
-        query = method == "POST" and path in {"/admin/api/admin/" + route for route in read_queries}
-        suppression = method == "POST" and path in {
-            "/admin/api/admin/suppress", "/admin/api/admin/unsuppress", "/admin/api/admin/bulk-suppress"}
-        if not (administrator or query or suppression):
-            return 403, {}
+        headers.pop("fn-http-h-content-type", None)
+        headers["content-type"] = "application/json"
+    if not (member or administrator):
+        return 403, {}
     for name in ("x-admin-user", "x-admin-email", "x-compass-role", "x-compass-id-token"):
         headers.pop(name, None)
         headers.pop("fn-http-h-" + name, None)

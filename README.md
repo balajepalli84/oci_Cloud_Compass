@@ -43,7 +43,7 @@ GitHub builds and verifies the UI and Functions before promoting a release. Terr
 
 A successful tracked mutation triggers a recheck of existing open resource findings when v3 writes are enabled. Compass reads current configuration and retains the observation time with its evidence. The latest observation determines current status even if an older shard finishes later. A redelivery of the same identified Audit events reuses the saved observation for that resource. Daily scans discover new findings. Anomaly Activity separately records qualifying Audit actions.
 
-Signed-in users can suppress one finding or all matching open findings, edit the comment and optional UTC reopening date, or remove a suppression. Compass saves the actor and timestamp in the history. Admin configuration still requires the administrators group.
+Signed-in users can suppress, resolve or reopen findings, update matching findings in bulk, and edit resource trackers and comments. Suppressions support an optional UTC reopening date. Compass saves the actor and timestamp in the history. Admin configuration still requires the administrators group.
 
 For a suppression error, check the HTTP status. **405** means the API Gateway route did not accept the request method. Check the signed-in Admin deployment's POST route for suppression. **403** means the caller lacks permission. Keep write authorization enforced when updating gateway routes.
 
@@ -72,7 +72,7 @@ For development, edit the Python under `function/` and the UI under `ui/src/`. G
 
 Terraform seeds rules.json on first install. Edit existing installation rules in Admin. Daily scans also load the built-in stale registry rule on upgrade. AD-033 uses GetContainerRepository to check the last image push. An empty repository with no push timestamp qualifies 90 days after creation. Results appear by UTC scan date in Anomaly Activity → Container Registry.
 
-All users who authenticate in the configured login domain can view Compass. The stack creates **<name prefix>-administrators** in that domain. Add approved administrators to this group in Identity Domains and have them sign in again. Administrative changes, including privileged access reviews, require group membership in the signed ID token. Authorization follows the lifetime of that token.
+All users who authenticate in the configured login domain can view Compass. The stack creates **<name prefix>-administrators** in that domain. Add approved administrators to this group in Identity Domains and have them sign in again. The Admin section and privileged access grant or rejection decisions require membership in this group. Compass checks the verified group claim. When the claim omits the group, Compass can verify direct membership by reading the configured group from the sign-in domain with the Function identity. A failed lookup leaves administrative access disabled.
 
 Enable **Start scheduled scans and Audit ingestion** to create the recurring scan. The default is 8 PM America/Chicago each day. The orchestrator dispatches every eligible compartment and resource type in the configured rule scope using direct collectors. Existing schedules retain operator timing changes made through Resource Scheduler.
 

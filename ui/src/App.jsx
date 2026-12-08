@@ -826,7 +826,7 @@ const RESOURCE_COLS = [
   { key: "name", label: "Resource", w: 18, get: (r) => r.name || r.id,
     render: (r) => r.name && r.name !== r.id ? <OcidText value={r.name} /> : "Unnamed resource" },
   { key: "type", label: "Type", w: 12, get: (r) => r.resource_type },
-  { key: "ocid", label: "OCID", w: 11, get: (r) => r.id, render: (r) => <ResourceOcid id={r.id} name={r.name} region={r.region} short /> },
+  { key: "ocid", label: "OCID", w: 11, get: (r) => r.id, render: (r) => <ResourceOcid id={r.id} region={r.region} short showName={false} /> },
   { key: "comp", label: "Compartment", w: 16, get: (r) => compLabel(r.compartment_path) },
   { key: "region", label: "Region", w: 9, get: (r) => r.region },
   { key: "worst", label: "Severity", w: 9, get: (r) => (r.worst >= 0 ? sevName(r.worst) : "none"), sort: (r) => r.worst, render: (r) => (r.worst >= 0 ? <Badge v={sevName(r.worst)} /> : <span className="mute">none</span>) },
@@ -1139,6 +1139,7 @@ export default function App() {
   const [change, setChange] = useState(null), [act, setAct] = useState(null), [q, setQ] = useState(initialFindings.q || ""), [sel, setSel] = useState(initialFindings.sel || {}), [refreshing, setRefreshing] = useState(false);
   const [lastSrc, setLastSrc] = useState(null), [live, setLive] = useState(false), [days, setDays] = useState(initialFindings.days ?? 7), [checking, setChecking] = useState(true);
   const [email, setEmail] = useState("");
+  const [administrator,setAdministrator] = useState(false);
   const [accessStatus,setAccessStatus]=useState("All");
   const [accessRefresh,setAccessRefresh]=useState(0);
   const [category, setCategory] = useState(initialFindings.category || "");
@@ -1174,7 +1175,7 @@ export default function App() {
     [ignoreFields, categoryIgnores, ignoreTransitions]);
   const ignoredFieldSet = useMemo(() => new Set(savedIgnoreFields), [savedIgnoreFields]);
   const ignoreRevision = useRef(0);
-  const inAdmin = tab === "admin";
+  const inAdmin = administrator && tab === "admin";
   const inFinOps = tab === "finops";
   const inTimeline = tab === "timeline";
   const rangedTimeline = live && supportsIndexedHistory();
@@ -1380,7 +1381,7 @@ export default function App() {
         setTab("finops");
       }
       if (ok && adminSettings()?.enabled) {
-        adminApi("GET", "whoami").then((account) => setEmail(account.email || account.user || "")).catch(() => {});
+        adminApi("GET", "whoami").then((account) => {setEmail(account.email || account.user || "");setAdministrator(account.role === "administrator");}).catch(() => {});
       }
       if (ok && !openFinOps) {
         const initialSearch = supportsFindingSearch() ? requestedFindingSearch : undefined;
@@ -1487,7 +1488,8 @@ export default function App() {
   const openResourceById = (id) => { const r = m.resources.find((x) => x.id === id); if (r) { closeAll(); setResource(r); } };
   const tabs = [["overview", "Overview"], ["findings", "Findings"], ["resources", "Resources"], ["activity", "Activity"], ["timeline", "Timeline"]];
   if (live && finopsTabEndpoint()) tabs.push(["finops", "FinOps"]);
-  if (live && adminSettings()?.enabled) tabs.push(["privileged","Privileged Access"],["anomalies","Anomaly Activity"],["admin", "Admin"]);
+  if (live && adminSettings()?.enabled) tabs.push(["privileged","Privileged Access"],["anomalies","Anomaly Activity"]);
+  if (administrator) tabs.push(["admin","Admin"]);
   const selectTab = (next) => {
     closeAll();
     const anchor = ["finops", "findings"].includes(next) ? `#${next}` : "";

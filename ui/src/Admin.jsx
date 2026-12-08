@@ -16,7 +16,7 @@ export async function adminApi(method, route, body) {
     const base = new URL(window.location.href);
     if (base.pathname.endsWith("/admin")) base.pathname += "/";
     r = await fetch(new URL(`api/admin/${route}`, base).toString(), { method, redirect: "manual", credentials: "same-origin",
-      headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+      headers: body ? { "Content-Type": "application/json", "X-Compass-Request": "json" } : {}, body: body ? JSON.stringify(body) : undefined });
   } catch { const e = new Error("Your session has expired."); e.status = 401; throw e; }
   if (r.type === "opaqueredirect" || r.status === 401 || r.status === 302) { const e = new Error("Your session has expired."); e.status = 401; throw e; }
   const j = await r.json().catch(() => ({}));

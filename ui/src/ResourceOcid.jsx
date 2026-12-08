@@ -114,14 +114,14 @@ export function OcidText({ value }) {
   return parts.map((part, index) => index % 2 ? <ResourceOcid key={index} id={part} /> : part);
 }
 
-export default function ResourceOcid({ id, name, region, linked = true, short = false }) {
+export default function ResourceOcid({ id, name, region, linked = true, short = false, showName = true }) {
   const ref = useRef(null);
-  const displayName = useOcidName(id, name, ref);
+  const displayName = useOcidName(showName ? id : "", name, ref);
   if (!id) return null;
   const url = searchUrl(id, region);
   const value = short ? shortOcid(id) : id;
   return <span className="ocid-value" ref={ref}>{url && linked ? <a className="resource-ocid-link" href={url} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}
-    target="_blank" rel="noopener noreferrer" title="Search for this OCID in OCI Console"
+    target="_blank" rel="noopener noreferrer" title={id}
     aria-label={`Search OCI Console for ${id}`}>
     <span>{value}</span>
     <svg className="resource-ocid-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
@@ -129,5 +129,5 @@ export default function ResourceOcid({ id, name, region, linked = true, short = 
       <path d="M10 13.5 14 9.5m-6 6.5-1 1a3 3 0 0 1-4.25-4.25l4-4a3 3 0 0 1 4.25 0m2 6.5a3 3 0 0 0 4.25 0l4-4A3 3 0 0 0 17 7l-1 1" />
     </svg>
   </a> : <span className="mono resource-ocid-text" title={id}>{value}</span>}{url && <OcidCopy id={id} />}
-    {displayName && <span className="resource-ocid-name" title={displayName}>{displayName}</span>}</span>;
+    {showName && displayName && <span className="resource-ocid-name" title={displayName}>{displayName}</span>}</span>;
 }
