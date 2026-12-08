@@ -298,7 +298,7 @@ def versioned_name(name: str, raw: bytes, now: datetime | None = None) -> str:
     return f"{name}__{t}_{sha256_of(raw)[:12]}.py"
 
 
-def static_check(name: str, code: str) -> list[str]:
+def static_check(name: str, code: str, *, entry_verified=False) -> list[str]:
     """What can be checked without running the code: size, syntax, imports, and that it defines @scan_check(name)."""
     errs: list[str] = []
     raw = code.encode("utf-8", "replace")
@@ -321,6 +321,8 @@ def static_check(name: str, code: str) -> list[str]:
             errs.append(f"import {m} is not allowed in custom checks")
         elif m not in ALLOWED_IMPORTS:
             errs.append(f"import {m}: only the OCI SDK (oci) and the Python standard library are available")
+    if entry_verified:
+        return errs
     found = False
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

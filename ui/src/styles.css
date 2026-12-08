@@ -730,3 +730,5 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #62
 .anomaly-details dd { margin: 0; overflow-wrap: anywhere; }
 .anomaly-grants li { margin-bottom: 8px; }
 @media (max-width: 540px) { .anomaly-details { grid-template-columns: 1fr; } .anomaly-details dd { margin-bottom: 5px; } }
+
+.err[role="alert"] li { white-space: pre-wrap; overflow-wrap: anywhere; }

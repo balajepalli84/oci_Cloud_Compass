@@ -375,7 +375,8 @@ def _custom_upload(svc, user, payload, headers, doc, etag, old, checks, store, p
         return _j(422, {"ok": False, "errors": ["name must be 2-41 characters: a-z, 0-9 and _, starting with a letter"]})
     if not isinstance(code, str):
         return _j(422, {"ok": False, "errors": ["no code was sent"]})
-    errs = custom.static_check(name, code)
+    from .custom_upload import prepare
+    code, errs, scope = prepare(name, code)
     root = getattr(getattr(svc, "ctx", None), "tenancy_id", "") or ""
     has_policy_key = "policy" in payload
     policy = payload.get("policy") or {}
@@ -402,7 +403,7 @@ def _custom_upload(svc, user, payload, headers, doc, etag, old, checks, store, p
     new_settings = payload.get("settings")
     if new_settings is not None and not isinstance(new_settings, dict):
         return _j(422, {"ok": False, "errors": ["settings must be a JSON object"]})
-    entry = {"name": name, "file": file, "sha256": sha, "scope": custom.declared_scope(code, name),
+    entry = {"name": name, "file": file, "sha256": sha, "scope": scope,
              "sharded": bool(payload.get("sharded", True)), "description": str(payload.get("description") or "")[:300],
              "approved_by": user, "approved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "uploaded": True}
     settings = new_settings if new_settings is not None else (previous or {}).get("settings")

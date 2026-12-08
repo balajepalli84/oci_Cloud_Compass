@@ -104,7 +104,7 @@ ${example.read}            if ${example.passes}:
 def scan(ctx):
     """FRAMEWORK ENTRY POINT — keep this function and its decorator.
 
-    Match the quoted name to the Function name in the wizard. A regional
+    Compass sets the decorator name from the wizard on upload. A regional
     check normally runs in every subscribed region. Use the rule's
     region scope to narrow it. ctx.region tells you which region is
     running this call. Tenancy scope runs once in the home region.
