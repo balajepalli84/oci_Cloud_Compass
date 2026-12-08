@@ -1,0 +1,193 @@
+"""Independent, stateless detectors for successful OCI Audit mutations."""
+import hashlib
+import json
+import re
+
+from .alert_hub import publish
+from .changes import parse_ts
+from .ocid_names import OCID, label
+
+REASONS = {
+    "AD-001": "A successful membership change added a user to a group identified as privileged in the Compass inventory.",
+    "AD-002": "A successful credential operation affected a user identified as privileged in the Compass inventory. The credential may allow access with that user's permissions.",
+    "AD-004": "The policy gained a statement granting management of all resources across the tenancy.",
+    "AD-006": "The policy gained an admit or endorse statement that can grant access across tenancy boundaries.",
+    "AD-016": "A successful Audit event showed removal or disabling of logging, which can reduce visibility into later activity.",
+    "AD-018": "A successful Audit event showed deletion or disabling of a supported Cloud Guard protection.",
+    "AD-021": "The bucket was created with public reads enabled or changed from private to publicly readable.",
+    "AD-024": "A successful Audit operation scheduled deletion of a key, secret, or vault.",
+    "AD-027": "Audit showed a change that exposed a monitored administrative TCP port to an internet-wide source range.",
+}
+
+
+def resource_parts(resource_id):
+    parts = (resource_id or "").split("/")
+    ids = [part for part in parts if OCID.fullmatch(part)]
+    return dict(tenancy_id=next((i for i in ids if i.startswith("ocid1.tenancy.")), None),
+                resource_ocid=next((i for i in reversed(ids) if not i.startswith("ocid1.tenancy.")), None),
+                credential_fingerprint=next((p for p in parts if re.fullmatch(r"(?:[0-9a-f]{2}:){15}[0-9a-f]{2}", p, re.I)), None))
+
+
+def describe(incident):
+    """Read-time compatibility for immutable incidents recorded before richer evidence."""
+    item = {**resource_parts(incident.get("resource_id")), **incident}
+    item["reason"] = REASONS.get(item["rule"])
+    rid = item.get("resource_ocid") or ""
+    if item["rule"] == "AD-002" and not item.get("subject") and rid.startswith("ocid1.user."):
+        item["subject"] = {"kind": "User", "id": rid}
+    return item
+
+
+def exposed_ports(rules):
+    """Compare reachability per port, including rules for all TCP ports."""
+    ports = set()
+    for rule in rules:
+        if not isinstance(rule, dict) or rule.get("source") not in {"0.0.0.0/0", "::/0"}:
+            continue
+        if rule.get("direction", "INGRESS") != "INGRESS" or str(rule.get("protocol")) not in {"6", "all"}:
+            continue
+        options = rule.get("tcpOptions") or {}
+        span = options.get("destinationPortRange") or {}
+        low, high = span.get("min", 0), span.get("max", 65535)
+        if isinstance(low, int) and isinstance(high, int):
+            ports.update((rule["source"], p) for p in (22, 3389, 1521, 5432) if low <= p <= high)
+    return ports
+
+
+def ingress_opened(op, before, after):
+    field = "ingressSecurityRules" if "SecurityList" in op else "securityRules"
+    new, old = after.get(field), before.get(field)
+    if not isinstance(new, list) or (op.startswith("Update") and not isinstance(old, list)):
+        return False
+    return bool(exposed_ports(new) - exposed_ports(old or []))
+
+
+def public_bucket(op, before, after):
+    public = {"ObjectRead", "ObjectReadWithoutList"}
+    return after.get("publicAccessType") in public and (
+        op == "CreateBucket" or before.get("publicAccessType") == "NoPublicAccess")
+
+
+def new_statements(before, after):
+    old, new = before.get("statements", []), after.get("statements")
+    if isinstance(old, list) and isinstance(new, list):
+        normalize = lambda s: " ".join(s.lower().split())
+        return {normalize(s) for s in new if isinstance(s, str)} - {normalize(s) for s in old if isinstance(s, str)}
+    return set()
+
+
+def policy_grant(op, before, after):
+    return (op == "CreatePolicy" or "statements" in before) and any(
+        re.search(r"^allow .+ to manage all-resources in tenancy(?:\s|$)", s)
+        for s in new_statements(before, after))
+
+
+def cross_tenancy(op, before, after):
+    return (op == "CreatePolicy" or "statements" in before) and any(
+        s.startswith(("admit ", "endorse ")) for s in new_statements(before, after))
+
+
+def logging_removed(op, before, after):
+    return op != "UpdateLog" or (before.get("isEnabled") is True and after.get("isEnabled") is False)
+
+
+def guard_weakened(op, before, after):
+    if op.startswith("Delete"):
+        return True
+    return any(before.get(k) == enabled and after.get(k) == disabled
+               for k, enabled, disabled in (("isEnabled", True, False),
+                                            ("status", "ENABLED", "DISABLED"),
+                                            ("lifecycleState", "ACTIVE", "INACTIVE")))
+
+
+RULES = (
+    ("AD-001", "User added to a privileged group", "HIGH", "T1098", {"AddUserToGroup"}, None),
+    ("AD-002", "Credential created for a privileged user", "HIGH", "T1098.001", {"UploadApiKey", "CreateAuthToken", "CreateCustomerSecretKey", "CreateOrResetUIPassword"}, None),
+    ("AD-004", "Tenancy-wide administrator policy granted", "CRITICAL", "T1098", {"CreatePolicy", "UpdatePolicy"}, policy_grant),
+    ("AD-006", "Cross-tenancy trust added", "HIGH", "T1098", {"CreatePolicy", "UpdatePolicy"}, cross_tenancy),
+    ("AD-016", "Logging removed or disabled", "HIGH", "T1562.008", {"DeleteLog", "DeleteLogGroup", "UpdateLog"}, logging_removed),
+    ("AD-018", "Cloud Guard protection disabled or removed", "HIGH", "T1562.001",
+     {"DeleteTarget", "DeleteDetectorRecipe", "DeleteResponderRecipe", "UpdateTarget",
+      "UpdateDetectorRecipeDetectorRule", "UpdateResponderRecipeResponderRule",
+      "UpdateTargetResponderRecipeResponderRule", "UpdateConfiguration"}, guard_weakened),
+    ("AD-021", "Bucket made public", "HIGH", "T1530", {"CreateBucket", "UpdateBucket"}, public_bucket),
+    ("AD-024", "Key, secret or vault deletion scheduled", "HIGH", "T1485", {"ScheduleKeyDeletion", "ScheduleSecretDeletion", "ScheduleVaultDeletion"}, None),
+    ("AD-027", "Administrative port opened to the internet", "HIGH", "T1133", {"CreateSecurityList", "UpdateSecurityList", "AddNetworkSecurityGroupSecurityRules", "UpdateNetworkSecurityGroupSecurityRules"}, ingress_opened),
+)
+
+
+def record(store, event, identities):
+    if event.get("source") != "audit-log" or not re.fullmatch(r"2\d\d", str(event.get("status"))):
+        return 0
+    eid, stamp, op = (event.get(k) for k in ("event_id", "event_time", "event_name"))
+    if not eid or not parse_ts(stamp):
+        return 0
+    state = event.get("risk_state") or {}
+    before, after = (state.get(k) or {} for k in ("previous", "current"))
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return 0
+    count = 0
+    for rule, title, severity, technique, operations, condition in RULES:
+        if op not in operations or (rule == "AD-018" and "cloudguard" not in (event.get("event_type") or "").lower()):
+            continue
+        if condition and not condition(op, before, after):
+            continue
+        subject = None
+        parts = resource_parts(event.get("resource_id"))
+        if rule in {"AD-001", "AD-002"}:
+            group = rule == "AD-001"
+            field, kind = ("groupId", "Group") if group else ("userId", "User")
+            details = event.get("details") or {}
+            candidates = [after.get(field), details.get(field), parts["resource_ocid"], event.get("resource_id")]
+            matched = next((rid for rid in candidates if isinstance(rid, str) and (kind, rid) in identities()), None)
+            if not matched:
+                continue
+            profile = identities()[(kind, matched)]
+            subject = {"kind": kind, "id": profile.get("id") or matched, "name": profile.get("name"),
+                       "domain": profile.get("domain"), "domain_id": profile.get("domain_id"),
+                       "grants": [{k: grant[k] for k in ("access", "policy_id", "policy_name", "group_ocid") if grant.get(k)}
+                                  for grant in profile.get("grants", [])[:20]]}
+        key = hashlib.sha256(f"{rule}|{eid}".encode()).hexdigest()
+        incident = dict(rule=rule, title=title, severity=severity, technique=technique,
+                        **{k: event.get(k) for k in ("event_id", "event_time", "event_name",
+                           "resource_id", "resource_name", "compartment_id", "region", "actor",
+                           "event_type", "status", "request_id", "action")}, **parts)
+        incident["resource_name"] = label(event.get("resource_id"), event.get("resource_name"))
+        if subject:
+            incident["subject"] = subject
+        if rule == "AD-001":
+            member = after.get("userId") or (event.get("details") or {}).get("userId")
+            if isinstance(member, str) and member.startswith("ocid1.user.") and OCID.fullmatch(member):
+                incident["member_id"] = member
+        if rule in {"AD-004", "AD-006"}:
+            incident["evidence"] = sorted(s for s in new_statements(before, after)
+                                          if (policy_grant if rule == "AD-004" else cross_tenancy)(
+                                              "CreatePolicy", {}, {"statements":[s]}))
+        elif rule == "AD-027":
+            field = "ingressSecurityRules" if "SecurityList" in op else "securityRules"
+            incident["evidence"] = [f"{source} → TCP {port}" for source, port in sorted(
+                exposed_ports(after[field]) - exposed_ports(before.get(field) or []))]
+        elif rule == "AD-021":
+            incident["evidence"] = [f"Public access: {before.get('publicAccessType', 'New bucket')} → {after['publicAccessType']}"]
+        elif rule in {"AD-016", "AD-018", "AD-024"}:
+            incident["evidence"] = [
+                f"{field}: {before[field]} → {after[field]}" for field in ("isEnabled", "status", "lifecycleState")
+                if field in before and field in after and before[field] != after[field]
+                and all(isinstance(values[field], (bool, str)) for values in (before, after))
+            ]
+        created = store.put_new(f"audit-detections/{stamp[:10]}/{rule}/{key}.json", json.dumps(incident))
+        publish(store, "audit-detections", key, title, f"{severity} · {rule} · {op}", stamp)
+        count += int(created)
+    return count
+
+
+def record_batch(store, events):
+    from functools import lru_cache
+    from .privileged_access import profiles
+
+    @lru_cache(maxsize=1)
+    def identities():
+        return {(p["kind"], rid): p for p in profiles(store).values()
+                for rid in (p["id"], *p.get("aliases", []))}
+
+    return sum(record(store, event, identities) for event in events)

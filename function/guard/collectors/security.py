@@ -1,0 +1,174 @@
+from __future__ import annotations
+
+import oci
+
+from .base import age_days, Collector, IGNORED_STATES, g, iso, list_all, register
+
+
+@register
+class Vault(Collector):
+    resource_type = "vault"
+    description = "KMS vaults."
+    search_type = "vault"
+    attributes = {"vault_type": "DEFAULT | VIRTUAL_PRIVATE | EXTERNAL", "management_endpoint": "endpoint",
+                  "is_private": "virtual private vault"}
+
+    def list_in_compartment(self, comp):
+        kv = self.client(oci.key_management.KmsVaultClient)
+        return [self.make(v.id, v.display_name, v.compartment_id, v.lifecycle_state, v.time_created, v,
+                          vault_type=v.vault_type, management_endpoint=v.management_endpoint,
+                          is_private=v.vault_type == "VIRTUAL_PRIVATE")
+                for v in list_all(kv.list_vaults, comp.id)]
+
+
+@register
+class KmsKey(Collector):
+    resource_type = "kms_key"
+    description = "KMS master encryption keys: protection mode, algorithm, rotation."
+    search_type = "key"
+    attributes = {
+        "protection_mode": "HSM | SOFTWARE | EXTERNAL", "algorithm": "AES | RSA | ECDSA", "length": "key length",
+        "vault_id": "vault OCID", "current_key_version": "version OCID",
+        "is_auto_rotation_enabled": "automatic rotation configured (null if the SDK/service does not report it)",
+        "auto_rotation_period_in_days": "rotation interval",
+        "is_primary": "the key's primary copy (false for a replica in another region)",
+        "current_key_version_age_days": "days since the current key version was created",
+    }
+
+    def _vaults(self):
+        def load():
+            search = self.client(oci.resource_search.ResourceSearchClient)
+            kv = self.client(oci.key_management.KmsVaultClient)
+            compartments = {i.compartment_id for i in list_all(
+                search.search_resources,
+                oci.resource_search.models.StructuredSearchDetails(type="Structured", query="query vault resources"),
+                limit=1000)}
+            # Search can retain stale vault IDs. The vault service returns its live metadata.
+            return [vault for cid in sorted(compartments) for vault in list_all(kv.list_vaults, cid)]
+        return self.cached("vaults", load)
+
+    supports_get_one = True
+
+    def _build(self, d, version_created=None) -> dict:
+        rot = g(d, "auto_key_rotation_details")
+        return self.make(
+            d.id, d.display_name, d.compartment_id, d.lifecycle_state, d.time_created, d,
+            protection_mode=d.protection_mode, algorithm=g(d.key_shape, "algorithm"),
+            length=g(d.key_shape, "length"), vault_id=d.vault_id,
+            current_key_version=d.current_key_version,
+            is_auto_rotation_enabled=g(d, "is_auto_rotation_enabled"),
+            auto_rotation_period_in_days=g(rot, "rotation_interval_in_days"),
+            is_primary=g(d, "is_primary", default=True),
+            current_key_version_age_days=age_days(version_created))
+
+    def _detail(self, mgmt, key_id):
+        d = mgmt.get_key(key_id).data
+        created = None
+        if d.current_key_version:
+            created = g(mgmt.get_key_version(key_id, d.current_key_version).data, "time_created")
+        return self._build(d, created)
+
+    def _mgmt(self, endpoint: str):
+        return self.client(oci.key_management.KmsManagementClient, service_endpoint=endpoint)
+
+    def list_in_compartment(self, comp):
+        resources = []
+        for vault in self._vaults():
+            if vault.lifecycle_state in IGNORED_STATES or not vault.management_endpoint:
+                continue
+            mgmt = self._mgmt(vault.management_endpoint)
+            resources.extend(self._detail(mgmt, key.id) for key in list_all(mgmt.list_keys, comp.id)
+                             if key.lifecycle_state not in IGNORED_STATES)
+        return resources
+
+    def collect_compartment(self, comp):
+        resources, errors = [], []
+        for vault in self._vaults():
+            if vault.lifecycle_state in IGNORED_STATES or not vault.management_endpoint:
+                continue
+            mgmt = self._mgmt(vault.management_endpoint)
+            keys, error = self.resource_result(comp.id, vault.id, lambda: list_all(mgmt.list_keys, comp.id))
+            if error:
+                errors.append({**error, "incomplete_compartment": True, "vault_name": vault.display_name})
+                continue
+            for key in keys:
+                if key.lifecycle_state in IGNORED_STATES:
+                    continue
+                resource, error = self.resource_result(comp.id, key.id, lambda: self._detail(mgmt, key.id))
+                (errors if error else resources).append(error or resource)
+        return resources, errors
+
+    def get_one(self, rid: str):
+        """Keys live behind their vault's management endpoint. The key OCID embeds the vault's
+        endpoint prefix, which narrows the search to one vault; otherwise every vault is tried."""
+        parts = rid.split(".")
+        prefix = parts[4].lower() if len(parts) > 5 else ""
+        vaults = [v for v in self._vaults() if v.management_endpoint]
+        likely = [v for v in vaults if prefix and prefix in v.management_endpoint.lower()]
+        for v in likely or vaults:
+            try:
+                mgmt = self._mgmt(v.management_endpoint)
+                d = mgmt.get_key(rid).data
+            except oci.exceptions.ServiceError as e:
+                if e.status == 404:
+                    continue
+                raise
+            return None if d.lifecycle_state in IGNORED_STATES else self._detail(mgmt, rid)
+        return None
+
+
+@register
+class VaultSecret(Collector):
+    resource_type = "vault_secret"
+    description = "Vault secrets (metadata only; secret contents are never read)."
+    search_type = "vaultsecret"
+    attributes = {"vault_id": "vault OCID", "key_id": "master key OCID",
+                  "time_of_expiry": "current version expiry in ISO format, may be null", "rotation_status": "rotation state",
+                  "next_rotation_time": "ISO, may be null", "is_auto_generation_enabled": "auto generation"}
+
+    def list_in_compartment(self, comp):
+        vc = self.client(oci.vault.VaultsClient)
+        return [self.make(s.id, s.secret_name, s.compartment_id, s.lifecycle_state, s.time_created, s,
+                          vault_id=s.vault_id, key_id=s.key_id, time_of_expiry=iso(g(s, "time_of_current_version_expiry")),
+                          rotation_status=g(s, "rotation_status"),
+                          next_rotation_time=iso(g(s, "next_rotation_time")),
+                          is_auto_generation_enabled=g(s, "is_auto_generation_enabled"))
+                for s in list_all(vc.list_secrets, comp.id)]
+
+
+@register
+class CloudGuard(Collector):
+    resource_type = "cloud_guard"
+    description = "Cloud Guard tenancy configuration (one record per tenancy)."
+    tenancy_level = True
+    global_service = True
+    attributes = {"status": "ENABLED | DISABLED", "reporting_region": "Cloud Guard reporting region",
+                  "self_manage_resources": "self-manage resources",
+                  "root_target_id": "target covering the root compartment, if any",
+                  "root_detectors": "detectors on the root target, e.g. IAAS_CONFIGURATION_DETECTOR",
+                  "root_has_responder_recipe": "the root target has a responder recipe"}
+
+    supports_get_one = True
+
+    def list_in_compartment(self, comp):
+        cg = self.ctx.client(oci.cloud_guard.CloudGuardClient, self.ctx.home_region)
+        c = cg.get_configuration(self.ctx.tenancy_id).data
+        target = self._root_target(cg) if c.status == "ENABLED" else None
+        return [self.make(self.ctx.tenancy_id, "Cloud Guard", self.ctx.tenancy_id, "ACTIVE", None, None,
+                          status=c.status, reporting_region=c.reporting_region,
+                          self_manage_resources=bool(c.self_manage_resources),
+                          root_target_id=g(target, "id"),
+                          root_detectors=sorted({r.detector for r in g(target, "target_detector_recipes", default=[])
+                                                 if r.detector}),
+                          root_has_responder_recipe=bool(g(target, "target_responder_recipes")))]
+
+    def _root_target(self, cg):
+        tenancy = self.ctx.tenancy_id
+        for summary in list_all(cg.list_targets, tenancy, lifecycle_state="ACTIVE"):
+            if summary.target_resource_id == tenancy:
+                return cg.get_target(summary.id).data
+        return None
+
+    def get_one(self, rid: str):
+        """One record per tenancy; the event carries the tenancy OCID."""
+        return (self.list_in_compartment(None) or [None])[0] if rid == self.ctx.tenancy_id else None

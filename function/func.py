@@ -1,0 +1,57 @@
+import io
+import json
+import logging
+import os
+
+from fdk import response
+
+from guard.runtime import handle
+
+log = logging.getLogger("guard")
+
+
+def handler(ctx, data: io.BytesIO = None):
+    try:
+        if os.environ.get("FN_ROLE") in ("api", "admin"):   # HTTP request from API Gateway: viewer or admin API
+            from guard.runtime import handle_api
+            try:
+                hdrs = dict(ctx.Headers())
+            except Exception:  # noqa: BLE001
+                hdrs = {}
+            from guard.http_identity import authenticate
+            method, url = ctx.Method(), ctx.RequestURL()
+            status, hdrs = authenticate(method, url, hdrs)
+            if status != 200:
+                return response.Response(ctx, response_data="", status_code=status,
+                                         headers={"Cache-Control": "no-store"})
+            body = data.getvalue() if data else b""
+            status, ctype, body = handle_api(method, url, hdrs, body)
+            return response.Response(ctx, response_data=body, status_code=status,
+                                     headers={"Content-Type": ctype, "Cache-Control": "no-store",
+                                              "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
+                                              "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+                                              "Strict-Transport-Security": "max-age=31536000"})
+        raw = data.getvalue() if data else b""
+        try:
+            payload = json.loads(raw) if raw.strip() else {}
+        except ValueError:
+            payload = {}
+        # Connector Hub delivers a JSON list of log entries; the other roles take an object.
+        if os.environ.get("FN_ROLE") == "deployment_bootstrap":
+            from guard.deployment_bootstrap import handle as bootstrap_deployment
+            result = bootstrap_deployment(payload if isinstance(payload, dict) else {})
+        else:
+            result = handle(payload if isinstance(payload, (dict, list)) else {})
+        return response.Response(ctx, response_data=json.dumps(result, default=str),
+                                 headers={"Content-Type": "application/json"})
+    except Exception:
+        log.exception("invocation failed")
+        raise  # a non-2xx lets Functions retry detached invocations
+    finally:
+        # Linux reports the process high-water mark in KiB, including previous warm calls.
+        try:
+            import resource
+            log.info("function_memory role=%s process_peak_mib=%.1f", os.environ.get("FN_ROLE"),
+                     resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
+        except (ImportError, OSError):
+            pass
