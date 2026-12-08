@@ -65,7 +65,7 @@ These inputs support existing deployments, migration, or operator tuning. Consol
 | `custom_retention_days` | `14` | Write-once retention in days for uploaded custom-check files. |
 | `custom_lock_time` | Blank | Optional RFC 3339 timestamp for irreversibly locking the custom-code retention rule. When setting it, use a time 14–20 days in the future. Leave blank for disposable test stacks. |
 | `enable_admin_audit_alerts` | `true` | Configures the Audit preview and connector-update capability in Admin where the connector exists and the gateway route permits the operation. |
-| `admin_audit_regions` | `[]` | Optional set of region names for Audit preview and alert delivery. Empty lets the Admin function discover ready subscribed regions. |
+| `admin_audit_regions` | `[]` | Optional list of permitted regions for regional connector deployment, Audit preview and alert delivery. Empty covers all READY subscriptions. Home ingestion stays enabled when activated. |
 | `enable_event_rules` | `false` | Enables OCI Events rules for supported operations in the legacy Object Storage configuration. With the default NoSQL backend, the Audit connector remains the built-in event source. |
 | `max_event_types_per_rule` | `50` | Maximum number of event types grouped into each optional OCI Events rule. |
 | `extra_event_types` | `[]` | Additional fully qualified OCI Events event types for optional Events rules. |

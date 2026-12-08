@@ -198,7 +198,8 @@ locals {
     schedule = local.functions_enabled && var.activate_ingestion ? { cron = var.schedule_cron, time_zone = var.schedule_time_zone, id = oci_resource_scheduler_schedule.scan[0].id } : null
     connector = local.audit_connector_enabled ? {
       id            = oci_sch_service_connector.audit_events[0].id
-      source        = "Audit log (_Audit_Include_Subcompartment), home region"
+      regional_ids  = local.relay_connectors
+      source        = "Tenancy Audit in the registered regions"
       filter        = local.audit_filter
       event_names   = local.audit_event_names
       batch_seconds = var.event_batch_seconds

@@ -8,10 +8,12 @@ variableGroups:
       - compartment_ocid
       - admin_domain_url
       - activate_ingestion
+  - title: Regional Audit coverage (optional)
+    variables:
+      - admin_audit_regions
   - title: Managed defaults and advanced overrides
     visible: false
     variables:
-      - admin_audit_regions
       - admin_client_id
       - admin_client_secret_id
       - admin_client_secret_version
@@ -126,6 +128,12 @@ variables:
     title: Identity Domain URL
     description: Copy the HTTPS Domain URL from Identity & Security → Domains → your sign-in domain.
     required: true
+  admin_audit_regions:
+    type: array
+    items:
+      type: string
+    title: Restrict regional Audit coverage
+    description: Leave empty for all ready subscriptions. For a region-restricted tenancy enter permitted OCI region names. The home connector is always included when ingestion is active.
   activate_ingestion:
     type: boolean
     title: Start scheduled scans and Audit ingestion

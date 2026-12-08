@@ -298,7 +298,7 @@ variable "enable_admin_audit_alerts" {
 variable "admin_audit_regions" {
   type        = set(string)
   default     = []
-  description = "Optional region allowlist for Admin Audit previews and new alert delivery. Empty discovers all ready subscribed regions."
+  description = "Optional region allowlist for regional connector deployment, Admin Audit previews and new alert delivery. Empty discovers all ready subscribed regions."
 }
 
 variable "admin_domain_url" {

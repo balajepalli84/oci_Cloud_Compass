@@ -42,7 +42,7 @@ def _regions(svc, home_region):
 
 def _connectors(svc, config, home_region):
     registry = svc.config_store.get_json(REGIONAL_CONNECTORS) or {}
-    return {**registry, home_region: config["id"]}
+    return {**registry, **(config.get("regional_ids") or {}), home_region: config["id"]}
 
 
 def coverage(svc):

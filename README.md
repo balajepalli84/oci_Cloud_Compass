@@ -29,13 +29,21 @@ For a ZIP-backed stack update, replace the configuration on the existing stack w
 2. Fill in the [Console inputs](#console-inputs). The bundled application deploys automatically. Leave **Start scheduled scans and Audit ingestion** off for the first Apply.
 3. Run **Plan**, review the resources, then **Apply** using the reviewed plan. Under **Show advanced options**, set **Maximum number of parallel operations** to **1** for the infrastructure and application deployment. If an Apply partially succeeds, re-plan the same stack so Terraform can reuse resources it already created. [Resource Manager Apply jobs](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-job-apply.htm)
 4. Open **Outputs** on the completed Apply job and follow `admin_url`. Check that sign-in works and that the starter rules appear. `code_bucket` identifies the private release bucket, and `nosql_deployment` describes the stack's scan and ingestion resources.
-5. Enable **Start scheduled scans and Audit ingestion** and apply again. Verify the first completed scan. For a home-region deployment with **Include Audit ingestion** enabled, also verify the connector reaches **ACTIVE** and a matching Audit event appears in Activity.
+5. Enable **Start scheduled scans and Audit ingestion** and apply again. Verify the first completed scan. The home-region stack also discovers READY subscriptions and provisions regional Audit delivery. For a home-region deployment with **Include Audit ingestion** enabled, also verify the connector reaches **ACTIVE** and a matching Audit event appears in Activity.
 
 The release uses a checksum-based object name. Terraform can replace the Git-managed object on upgrades. Deployers who intentionally reference a separately managed archive can use the advanced `code_object` input.
 
 ## Console inputs
 
 **Identity Domain URL** is the only value you need to type for a standard install. Copy the HTTPS **Domain URL** from **Identity & Security → Domains → your domain**. Confirm the preselected **Compass compartment** and leave **Start scheduled scans and Audit ingestion** off until you verify sign-in.
+
+### Regional Audit coverage
+
+Deploy the stack in the tenancy home region. Enabling ingestion creates one connector there and one in each other READY subscribed region. Each remote connector watches tenancy Audit including subcompartments, applies the same operation filter as the home connector, and sends batches to a private regional relay Function. The relay invokes the home event handler synchronously and preserves the source region. Findings, Activity and Anomaly Activity are processed centrally.
+
+Leave **Restrict regional Audit coverage** empty for all subscriptions. If IAM denies deployments outside specific regions, enter the permitted region names before Apply. For an existing installation with separately managed relays, exclude those regions until ownership is migrated to avoid duplicate delivery. Review the plan for each regional connector, Functions application, private subnet, NAT gateway, and versioned release bucket. These use regional quotas and can incur charges. Review removals before narrowing coverage. After subscribing to another region, run Plan and Apply again.
+
+**Verify delivery.** Inspect the stack output `audit_connectors_by_region`. For each expected source region, check that its connector is ACTIVE, then match a recent successful watched Audit operation (for example, UpdateBucket) to its event ID and source region in Compass Activity. If the row is missing, check the connector's delivery metrics, regional relay invocation errors and home event Function logs.
 
 Resource Manager supplies the tenancy and deployment region. Terraform reads the tenancy’s region subscriptions to locate its home region for IAM and uses the resource prefix `compass`. Existing stacks keep their configured overrides. See the [advanced input reference](docs/terraform-inputs.md) for custom deployments.
 

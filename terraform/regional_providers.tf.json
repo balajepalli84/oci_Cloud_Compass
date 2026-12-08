@@ -1,0 +1,3671 @@
+{
+  "provider": {
+    "oci": [
+      {
+        "alias": "af_casablanca_1",
+        "region": "af-casablanca-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "af_johannesburg_1",
+        "region": "af-johannesburg-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_batam_1",
+        "region": "ap-batam-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_chiyoda_1",
+        "region": "ap-chiyoda-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_chuncheon_1",
+        "region": "ap-chuncheon-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_chuncheon_2",
+        "region": "ap-chuncheon-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_dcc_canberra_1",
+        "region": "ap-dcc-canberra-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_dcc_gazipur_1",
+        "region": "ap-dcc-gazipur-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_delhi_1",
+        "region": "ap-delhi-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_hyderabad_1",
+        "region": "ap-hyderabad-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_ibaraki_1",
+        "region": "ap-ibaraki-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_kulai_2",
+        "region": "ap-kulai-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_melbourne_1",
+        "region": "ap-melbourne-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_mumbai_1",
+        "region": "ap-mumbai-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_osaka_1",
+        "region": "ap-osaka-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_seoul_1",
+        "region": "ap-seoul-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_seoul_2",
+        "region": "ap-seoul-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_singapore_1",
+        "region": "ap-singapore-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_singapore_2",
+        "region": "ap-singapore-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_suwon_1",
+        "region": "ap-suwon-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_sydney_1",
+        "region": "ap-sydney-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ap_tokyo_1",
+        "region": "ap-tokyo-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ca_montreal_1",
+        "region": "ca-montreal-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "ca_toronto_1",
+        "region": "ca-toronto-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_amsterdam_1",
+        "region": "eu-amsterdam-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_budapest_1",
+        "region": "eu-budapest-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_crissier_1",
+        "region": "eu-crissier-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_dcc_dublin_1",
+        "region": "eu-dcc-dublin-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_dcc_dublin_2",
+        "region": "eu-dcc-dublin-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_dcc_milan_1",
+        "region": "eu-dcc-milan-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_dcc_milan_2",
+        "region": "eu-dcc-milan-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_dcc_rating_1",
+        "region": "eu-dcc-rating-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_dcc_rating_2",
+        "region": "eu-dcc-rating-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_dcc_zurich_1",
+        "region": "eu-dcc-zurich-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_frankfurt_1",
+        "region": "eu-frankfurt-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_frankfurt_2",
+        "region": "eu-frankfurt-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_jovanovac_1",
+        "region": "eu-jovanovac-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_madrid_1",
+        "region": "eu-madrid-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_madrid_2",
+        "region": "eu-madrid-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_madrid_3",
+        "region": "eu-madrid-3",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_marseille_1",
+        "region": "eu-marseille-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_milan_1",
+        "region": "eu-milan-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_paris_1",
+        "region": "eu-paris-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_stockholm_1",
+        "region": "eu-stockholm-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_turin_1",
+        "region": "eu-turin-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "eu_zurich_1",
+        "region": "eu-zurich-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "il_jerusalem_1",
+        "region": "il-jerusalem-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_abudhabi_1",
+        "region": "me-abudhabi-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_abudhabi_2",
+        "region": "me-abudhabi-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_abudhabi_3",
+        "region": "me-abudhabi-3",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_abudhabi_4",
+        "region": "me-abudhabi-4",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_alain_1",
+        "region": "me-alain-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_alrayyan_1",
+        "region": "me-alrayyan-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_dcc_doha_1",
+        "region": "me-dcc-doha-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_dcc_muscat_1",
+        "region": "me-dcc-muscat-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_dubai_1",
+        "region": "me-dubai-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_ibri_1",
+        "region": "me-ibri-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_jeddah_1",
+        "region": "me-jeddah-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "me_riyadh_1",
+        "region": "me-riyadh-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "mx_monterrey_1",
+        "region": "mx-monterrey-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "mx_queretaro_1",
+        "region": "mx-queretaro-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "sa_bogota_1",
+        "region": "sa-bogota-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "sa_riodejaneiro_1",
+        "region": "sa-riodejaneiro-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "sa_santiago_1",
+        "region": "sa-santiago-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "sa_saopaulo_1",
+        "region": "sa-saopaulo-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "sa_valparaiso_1",
+        "region": "sa-valparaiso-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "sa_vinhedo_1",
+        "region": "sa-vinhedo-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "uk_cardiff_1",
+        "region": "uk-cardiff-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "uk_gov_cardiff_1",
+        "region": "uk-gov-cardiff-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "uk_gov_london_1",
+        "region": "uk-gov-london-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "uk_london_1",
+        "region": "uk-london-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_ashburn_1",
+        "region": "us-ashburn-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_ashburn_2",
+        "region": "us-ashburn-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_chicago_1",
+        "region": "us-chicago-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_gov_ashburn_1",
+        "region": "us-gov-ashburn-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_gov_chicago_1",
+        "region": "us-gov-chicago-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_gov_phoenix_1",
+        "region": "us-gov-phoenix-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_langley_1",
+        "region": "us-langley-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_luke_1",
+        "region": "us-luke-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_newark_1",
+        "region": "us-newark-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_phoenix_1",
+        "region": "us-phoenix-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_saltlake_2",
+        "region": "us-saltlake-2",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_sanjose_1",
+        "region": "us-sanjose-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_somerset_1",
+        "region": "us-somerset-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      },
+      {
+        "alias": "us_thames_1",
+        "region": "us-thames-1",
+        "config_file_profile": "${var.oci_config_profile}"
+      }
+    ]
+  },
+  "module": {
+    "foundation_af_casablanca_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.af_casablanca_1"
+      },
+      "count": "${contains(local.audit_regions, \"af-casablanca-1\") ? 1 : 0}",
+      "region": "af-casablanca-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_af_casablanca_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.af_casablanca_1"
+      },
+      "count": "${contains(local.audit_regions, \"af-casablanca-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_af_casablanca_1[0].application_id}",
+      "bucket": "${module.foundation_af_casablanca_1[0].bucket}",
+      "archive_name": "${module.foundation_af_casablanca_1[0].archive_name}",
+      "version_id": "${module.foundation_af_casablanca_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_af_casablanca_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.af_casablanca_1"
+      },
+      "count": "${contains(local.audit_regions, \"af-casablanca-1\") ? 1 : 0}",
+      "region": "af-casablanca-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_af_casablanca_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_af_johannesburg_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.af_johannesburg_1"
+      },
+      "count": "${contains(local.audit_regions, \"af-johannesburg-1\") ? 1 : 0}",
+      "region": "af-johannesburg-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_af_johannesburg_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.af_johannesburg_1"
+      },
+      "count": "${contains(local.audit_regions, \"af-johannesburg-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_af_johannesburg_1[0].application_id}",
+      "bucket": "${module.foundation_af_johannesburg_1[0].bucket}",
+      "archive_name": "${module.foundation_af_johannesburg_1[0].archive_name}",
+      "version_id": "${module.foundation_af_johannesburg_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_af_johannesburg_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.af_johannesburg_1"
+      },
+      "count": "${contains(local.audit_regions, \"af-johannesburg-1\") ? 1 : 0}",
+      "region": "af-johannesburg-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_af_johannesburg_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_batam_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_batam_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-batam-1\") ? 1 : 0}",
+      "region": "ap-batam-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_batam_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_batam_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-batam-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_batam_1[0].application_id}",
+      "bucket": "${module.foundation_ap_batam_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_batam_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_batam_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_batam_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_batam_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-batam-1\") ? 1 : 0}",
+      "region": "ap-batam-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_batam_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_chiyoda_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_chiyoda_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-chiyoda-1\") ? 1 : 0}",
+      "region": "ap-chiyoda-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_chiyoda_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_chiyoda_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-chiyoda-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_chiyoda_1[0].application_id}",
+      "bucket": "${module.foundation_ap_chiyoda_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_chiyoda_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_chiyoda_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_chiyoda_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_chiyoda_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-chiyoda-1\") ? 1 : 0}",
+      "region": "ap-chiyoda-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_chiyoda_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_chuncheon_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_chuncheon_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-chuncheon-1\") ? 1 : 0}",
+      "region": "ap-chuncheon-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_chuncheon_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_chuncheon_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-chuncheon-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_chuncheon_1[0].application_id}",
+      "bucket": "${module.foundation_ap_chuncheon_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_chuncheon_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_chuncheon_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_chuncheon_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_chuncheon_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-chuncheon-1\") ? 1 : 0}",
+      "region": "ap-chuncheon-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_chuncheon_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_chuncheon_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_chuncheon_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-chuncheon-2\") ? 1 : 0}",
+      "region": "ap-chuncheon-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_chuncheon_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_chuncheon_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-chuncheon-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_chuncheon_2[0].application_id}",
+      "bucket": "${module.foundation_ap_chuncheon_2[0].bucket}",
+      "archive_name": "${module.foundation_ap_chuncheon_2[0].archive_name}",
+      "version_id": "${module.foundation_ap_chuncheon_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_chuncheon_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_chuncheon_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-chuncheon-2\") ? 1 : 0}",
+      "region": "ap-chuncheon-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_chuncheon_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_dcc_canberra_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_dcc_canberra_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-dcc-canberra-1\") ? 1 : 0}",
+      "region": "ap-dcc-canberra-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_dcc_canberra_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_dcc_canberra_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-dcc-canberra-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_dcc_canberra_1[0].application_id}",
+      "bucket": "${module.foundation_ap_dcc_canberra_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_dcc_canberra_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_dcc_canberra_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_dcc_canberra_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_dcc_canberra_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-dcc-canberra-1\") ? 1 : 0}",
+      "region": "ap-dcc-canberra-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_dcc_canberra_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_dcc_gazipur_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_dcc_gazipur_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-dcc-gazipur-1\") ? 1 : 0}",
+      "region": "ap-dcc-gazipur-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_dcc_gazipur_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_dcc_gazipur_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-dcc-gazipur-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_dcc_gazipur_1[0].application_id}",
+      "bucket": "${module.foundation_ap_dcc_gazipur_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_dcc_gazipur_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_dcc_gazipur_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_dcc_gazipur_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_dcc_gazipur_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-dcc-gazipur-1\") ? 1 : 0}",
+      "region": "ap-dcc-gazipur-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_dcc_gazipur_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_delhi_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_delhi_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-delhi-1\") ? 1 : 0}",
+      "region": "ap-delhi-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_delhi_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_delhi_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-delhi-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_delhi_1[0].application_id}",
+      "bucket": "${module.foundation_ap_delhi_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_delhi_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_delhi_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_delhi_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_delhi_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-delhi-1\") ? 1 : 0}",
+      "region": "ap-delhi-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_delhi_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_hyderabad_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_hyderabad_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-hyderabad-1\") ? 1 : 0}",
+      "region": "ap-hyderabad-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_hyderabad_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_hyderabad_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-hyderabad-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_hyderabad_1[0].application_id}",
+      "bucket": "${module.foundation_ap_hyderabad_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_hyderabad_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_hyderabad_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_hyderabad_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_hyderabad_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-hyderabad-1\") ? 1 : 0}",
+      "region": "ap-hyderabad-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_hyderabad_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_ibaraki_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_ibaraki_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-ibaraki-1\") ? 1 : 0}",
+      "region": "ap-ibaraki-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_ibaraki_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_ibaraki_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-ibaraki-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_ibaraki_1[0].application_id}",
+      "bucket": "${module.foundation_ap_ibaraki_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_ibaraki_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_ibaraki_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_ibaraki_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_ibaraki_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-ibaraki-1\") ? 1 : 0}",
+      "region": "ap-ibaraki-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_ibaraki_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_kulai_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_kulai_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-kulai-2\") ? 1 : 0}",
+      "region": "ap-kulai-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_kulai_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_kulai_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-kulai-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_kulai_2[0].application_id}",
+      "bucket": "${module.foundation_ap_kulai_2[0].bucket}",
+      "archive_name": "${module.foundation_ap_kulai_2[0].archive_name}",
+      "version_id": "${module.foundation_ap_kulai_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_kulai_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_kulai_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-kulai-2\") ? 1 : 0}",
+      "region": "ap-kulai-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_kulai_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_melbourne_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_melbourne_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-melbourne-1\") ? 1 : 0}",
+      "region": "ap-melbourne-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_melbourne_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_melbourne_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-melbourne-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_melbourne_1[0].application_id}",
+      "bucket": "${module.foundation_ap_melbourne_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_melbourne_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_melbourne_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_melbourne_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_melbourne_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-melbourne-1\") ? 1 : 0}",
+      "region": "ap-melbourne-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_melbourne_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_mumbai_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_mumbai_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-mumbai-1\") ? 1 : 0}",
+      "region": "ap-mumbai-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_mumbai_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_mumbai_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-mumbai-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_mumbai_1[0].application_id}",
+      "bucket": "${module.foundation_ap_mumbai_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_mumbai_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_mumbai_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_mumbai_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_mumbai_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-mumbai-1\") ? 1 : 0}",
+      "region": "ap-mumbai-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_mumbai_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_osaka_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_osaka_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-osaka-1\") ? 1 : 0}",
+      "region": "ap-osaka-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_osaka_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_osaka_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-osaka-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_osaka_1[0].application_id}",
+      "bucket": "${module.foundation_ap_osaka_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_osaka_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_osaka_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_osaka_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_osaka_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-osaka-1\") ? 1 : 0}",
+      "region": "ap-osaka-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_osaka_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_seoul_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_seoul_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-seoul-1\") ? 1 : 0}",
+      "region": "ap-seoul-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_seoul_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_seoul_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-seoul-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_seoul_1[0].application_id}",
+      "bucket": "${module.foundation_ap_seoul_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_seoul_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_seoul_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_seoul_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_seoul_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-seoul-1\") ? 1 : 0}",
+      "region": "ap-seoul-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_seoul_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_seoul_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_seoul_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-seoul-2\") ? 1 : 0}",
+      "region": "ap-seoul-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_seoul_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_seoul_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-seoul-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_seoul_2[0].application_id}",
+      "bucket": "${module.foundation_ap_seoul_2[0].bucket}",
+      "archive_name": "${module.foundation_ap_seoul_2[0].archive_name}",
+      "version_id": "${module.foundation_ap_seoul_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_seoul_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_seoul_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-seoul-2\") ? 1 : 0}",
+      "region": "ap-seoul-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_seoul_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_singapore_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_singapore_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-singapore-1\") ? 1 : 0}",
+      "region": "ap-singapore-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_singapore_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_singapore_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-singapore-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_singapore_1[0].application_id}",
+      "bucket": "${module.foundation_ap_singapore_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_singapore_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_singapore_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_singapore_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_singapore_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-singapore-1\") ? 1 : 0}",
+      "region": "ap-singapore-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_singapore_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_singapore_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_singapore_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-singapore-2\") ? 1 : 0}",
+      "region": "ap-singapore-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_singapore_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_singapore_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-singapore-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_singapore_2[0].application_id}",
+      "bucket": "${module.foundation_ap_singapore_2[0].bucket}",
+      "archive_name": "${module.foundation_ap_singapore_2[0].archive_name}",
+      "version_id": "${module.foundation_ap_singapore_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_singapore_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_singapore_2"
+      },
+      "count": "${contains(local.audit_regions, \"ap-singapore-2\") ? 1 : 0}",
+      "region": "ap-singapore-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_singapore_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_suwon_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_suwon_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-suwon-1\") ? 1 : 0}",
+      "region": "ap-suwon-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_suwon_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_suwon_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-suwon-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_suwon_1[0].application_id}",
+      "bucket": "${module.foundation_ap_suwon_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_suwon_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_suwon_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_suwon_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_suwon_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-suwon-1\") ? 1 : 0}",
+      "region": "ap-suwon-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_suwon_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_sydney_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_sydney_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-sydney-1\") ? 1 : 0}",
+      "region": "ap-sydney-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_sydney_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_sydney_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-sydney-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_sydney_1[0].application_id}",
+      "bucket": "${module.foundation_ap_sydney_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_sydney_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_sydney_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_sydney_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_sydney_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-sydney-1\") ? 1 : 0}",
+      "region": "ap-sydney-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_sydney_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ap_tokyo_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ap_tokyo_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-tokyo-1\") ? 1 : 0}",
+      "region": "ap-tokyo-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ap_tokyo_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ap_tokyo_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-tokyo-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ap_tokyo_1[0].application_id}",
+      "bucket": "${module.foundation_ap_tokyo_1[0].bucket}",
+      "archive_name": "${module.foundation_ap_tokyo_1[0].archive_name}",
+      "version_id": "${module.foundation_ap_tokyo_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ap_tokyo_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ap_tokyo_1"
+      },
+      "count": "${contains(local.audit_regions, \"ap-tokyo-1\") ? 1 : 0}",
+      "region": "ap-tokyo-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ap_tokyo_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ca_montreal_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ca_montreal_1"
+      },
+      "count": "${contains(local.audit_regions, \"ca-montreal-1\") ? 1 : 0}",
+      "region": "ca-montreal-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ca_montreal_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ca_montreal_1"
+      },
+      "count": "${contains(local.audit_regions, \"ca-montreal-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ca_montreal_1[0].application_id}",
+      "bucket": "${module.foundation_ca_montreal_1[0].bucket}",
+      "archive_name": "${module.foundation_ca_montreal_1[0].archive_name}",
+      "version_id": "${module.foundation_ca_montreal_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ca_montreal_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ca_montreal_1"
+      },
+      "count": "${contains(local.audit_regions, \"ca-montreal-1\") ? 1 : 0}",
+      "region": "ca-montreal-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ca_montreal_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_ca_toronto_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.ca_toronto_1"
+      },
+      "count": "${contains(local.audit_regions, \"ca-toronto-1\") ? 1 : 0}",
+      "region": "ca-toronto-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_ca_toronto_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.ca_toronto_1"
+      },
+      "count": "${contains(local.audit_regions, \"ca-toronto-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_ca_toronto_1[0].application_id}",
+      "bucket": "${module.foundation_ca_toronto_1[0].bucket}",
+      "archive_name": "${module.foundation_ca_toronto_1[0].archive_name}",
+      "version_id": "${module.foundation_ca_toronto_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_ca_toronto_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.ca_toronto_1"
+      },
+      "count": "${contains(local.audit_regions, \"ca-toronto-1\") ? 1 : 0}",
+      "region": "ca-toronto-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_ca_toronto_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_amsterdam_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_amsterdam_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-amsterdam-1\") ? 1 : 0}",
+      "region": "eu-amsterdam-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_amsterdam_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_amsterdam_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-amsterdam-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_amsterdam_1[0].application_id}",
+      "bucket": "${module.foundation_eu_amsterdam_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_amsterdam_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_amsterdam_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_amsterdam_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_amsterdam_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-amsterdam-1\") ? 1 : 0}",
+      "region": "eu-amsterdam-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_amsterdam_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_budapest_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_budapest_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-budapest-1\") ? 1 : 0}",
+      "region": "eu-budapest-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_budapest_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_budapest_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-budapest-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_budapest_1[0].application_id}",
+      "bucket": "${module.foundation_eu_budapest_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_budapest_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_budapest_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_budapest_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_budapest_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-budapest-1\") ? 1 : 0}",
+      "region": "eu-budapest-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_budapest_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_crissier_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_crissier_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-crissier-1\") ? 1 : 0}",
+      "region": "eu-crissier-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_crissier_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_crissier_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-crissier-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_crissier_1[0].application_id}",
+      "bucket": "${module.foundation_eu_crissier_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_crissier_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_crissier_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_crissier_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_crissier_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-crissier-1\") ? 1 : 0}",
+      "region": "eu-crissier-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_crissier_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_dcc_dublin_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_dcc_dublin_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-dublin-1\") ? 1 : 0}",
+      "region": "eu-dcc-dublin-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_dcc_dublin_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_dcc_dublin_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-dublin-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_dcc_dublin_1[0].application_id}",
+      "bucket": "${module.foundation_eu_dcc_dublin_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_dcc_dublin_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_dcc_dublin_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_dcc_dublin_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_dcc_dublin_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-dublin-1\") ? 1 : 0}",
+      "region": "eu-dcc-dublin-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_dcc_dublin_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_dcc_dublin_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_dcc_dublin_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-dublin-2\") ? 1 : 0}",
+      "region": "eu-dcc-dublin-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_dcc_dublin_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_dcc_dublin_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-dublin-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_dcc_dublin_2[0].application_id}",
+      "bucket": "${module.foundation_eu_dcc_dublin_2[0].bucket}",
+      "archive_name": "${module.foundation_eu_dcc_dublin_2[0].archive_name}",
+      "version_id": "${module.foundation_eu_dcc_dublin_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_dcc_dublin_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_dcc_dublin_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-dublin-2\") ? 1 : 0}",
+      "region": "eu-dcc-dublin-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_dcc_dublin_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_dcc_milan_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_dcc_milan_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-milan-1\") ? 1 : 0}",
+      "region": "eu-dcc-milan-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_dcc_milan_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_dcc_milan_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-milan-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_dcc_milan_1[0].application_id}",
+      "bucket": "${module.foundation_eu_dcc_milan_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_dcc_milan_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_dcc_milan_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_dcc_milan_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_dcc_milan_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-milan-1\") ? 1 : 0}",
+      "region": "eu-dcc-milan-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_dcc_milan_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_dcc_milan_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_dcc_milan_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-milan-2\") ? 1 : 0}",
+      "region": "eu-dcc-milan-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_dcc_milan_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_dcc_milan_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-milan-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_dcc_milan_2[0].application_id}",
+      "bucket": "${module.foundation_eu_dcc_milan_2[0].bucket}",
+      "archive_name": "${module.foundation_eu_dcc_milan_2[0].archive_name}",
+      "version_id": "${module.foundation_eu_dcc_milan_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_dcc_milan_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_dcc_milan_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-milan-2\") ? 1 : 0}",
+      "region": "eu-dcc-milan-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_dcc_milan_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_dcc_rating_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_dcc_rating_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-rating-1\") ? 1 : 0}",
+      "region": "eu-dcc-rating-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_dcc_rating_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_dcc_rating_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-rating-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_dcc_rating_1[0].application_id}",
+      "bucket": "${module.foundation_eu_dcc_rating_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_dcc_rating_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_dcc_rating_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_dcc_rating_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_dcc_rating_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-rating-1\") ? 1 : 0}",
+      "region": "eu-dcc-rating-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_dcc_rating_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_dcc_rating_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_dcc_rating_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-rating-2\") ? 1 : 0}",
+      "region": "eu-dcc-rating-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_dcc_rating_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_dcc_rating_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-rating-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_dcc_rating_2[0].application_id}",
+      "bucket": "${module.foundation_eu_dcc_rating_2[0].bucket}",
+      "archive_name": "${module.foundation_eu_dcc_rating_2[0].archive_name}",
+      "version_id": "${module.foundation_eu_dcc_rating_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_dcc_rating_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_dcc_rating_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-rating-2\") ? 1 : 0}",
+      "region": "eu-dcc-rating-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_dcc_rating_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_dcc_zurich_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_dcc_zurich_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-zurich-1\") ? 1 : 0}",
+      "region": "eu-dcc-zurich-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_dcc_zurich_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_dcc_zurich_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-zurich-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_dcc_zurich_1[0].application_id}",
+      "bucket": "${module.foundation_eu_dcc_zurich_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_dcc_zurich_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_dcc_zurich_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_dcc_zurich_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_dcc_zurich_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-dcc-zurich-1\") ? 1 : 0}",
+      "region": "eu-dcc-zurich-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_dcc_zurich_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_frankfurt_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_frankfurt_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-frankfurt-1\") ? 1 : 0}",
+      "region": "eu-frankfurt-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_frankfurt_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_frankfurt_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-frankfurt-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_frankfurt_1[0].application_id}",
+      "bucket": "${module.foundation_eu_frankfurt_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_frankfurt_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_frankfurt_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_frankfurt_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_frankfurt_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-frankfurt-1\") ? 1 : 0}",
+      "region": "eu-frankfurt-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_frankfurt_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_frankfurt_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_frankfurt_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-frankfurt-2\") ? 1 : 0}",
+      "region": "eu-frankfurt-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_frankfurt_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_frankfurt_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-frankfurt-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_frankfurt_2[0].application_id}",
+      "bucket": "${module.foundation_eu_frankfurt_2[0].bucket}",
+      "archive_name": "${module.foundation_eu_frankfurt_2[0].archive_name}",
+      "version_id": "${module.foundation_eu_frankfurt_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_frankfurt_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_frankfurt_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-frankfurt-2\") ? 1 : 0}",
+      "region": "eu-frankfurt-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_frankfurt_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_jovanovac_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_jovanovac_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-jovanovac-1\") ? 1 : 0}",
+      "region": "eu-jovanovac-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_jovanovac_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_jovanovac_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-jovanovac-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_jovanovac_1[0].application_id}",
+      "bucket": "${module.foundation_eu_jovanovac_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_jovanovac_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_jovanovac_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_jovanovac_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_jovanovac_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-jovanovac-1\") ? 1 : 0}",
+      "region": "eu-jovanovac-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_jovanovac_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_madrid_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_madrid_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-madrid-1\") ? 1 : 0}",
+      "region": "eu-madrid-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_madrid_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_madrid_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-madrid-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_madrid_1[0].application_id}",
+      "bucket": "${module.foundation_eu_madrid_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_madrid_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_madrid_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_madrid_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_madrid_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-madrid-1\") ? 1 : 0}",
+      "region": "eu-madrid-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_madrid_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_madrid_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_madrid_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-madrid-2\") ? 1 : 0}",
+      "region": "eu-madrid-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_madrid_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_madrid_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-madrid-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_madrid_2[0].application_id}",
+      "bucket": "${module.foundation_eu_madrid_2[0].bucket}",
+      "archive_name": "${module.foundation_eu_madrid_2[0].archive_name}",
+      "version_id": "${module.foundation_eu_madrid_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_madrid_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_madrid_2"
+      },
+      "count": "${contains(local.audit_regions, \"eu-madrid-2\") ? 1 : 0}",
+      "region": "eu-madrid-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_madrid_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_madrid_3": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_madrid_3"
+      },
+      "count": "${contains(local.audit_regions, \"eu-madrid-3\") ? 1 : 0}",
+      "region": "eu-madrid-3",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_madrid_3": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_madrid_3"
+      },
+      "count": "${contains(local.audit_regions, \"eu-madrid-3\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_madrid_3[0].application_id}",
+      "bucket": "${module.foundation_eu_madrid_3[0].bucket}",
+      "archive_name": "${module.foundation_eu_madrid_3[0].archive_name}",
+      "version_id": "${module.foundation_eu_madrid_3[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_madrid_3": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_madrid_3"
+      },
+      "count": "${contains(local.audit_regions, \"eu-madrid-3\") ? 1 : 0}",
+      "region": "eu-madrid-3",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_madrid_3[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_marseille_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_marseille_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-marseille-1\") ? 1 : 0}",
+      "region": "eu-marseille-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_marseille_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_marseille_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-marseille-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_marseille_1[0].application_id}",
+      "bucket": "${module.foundation_eu_marseille_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_marseille_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_marseille_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_marseille_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_marseille_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-marseille-1\") ? 1 : 0}",
+      "region": "eu-marseille-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_marseille_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_milan_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_milan_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-milan-1\") ? 1 : 0}",
+      "region": "eu-milan-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_milan_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_milan_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-milan-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_milan_1[0].application_id}",
+      "bucket": "${module.foundation_eu_milan_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_milan_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_milan_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_milan_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_milan_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-milan-1\") ? 1 : 0}",
+      "region": "eu-milan-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_milan_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_paris_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_paris_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-paris-1\") ? 1 : 0}",
+      "region": "eu-paris-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_paris_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_paris_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-paris-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_paris_1[0].application_id}",
+      "bucket": "${module.foundation_eu_paris_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_paris_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_paris_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_paris_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_paris_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-paris-1\") ? 1 : 0}",
+      "region": "eu-paris-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_paris_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_stockholm_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_stockholm_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-stockholm-1\") ? 1 : 0}",
+      "region": "eu-stockholm-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_stockholm_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_stockholm_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-stockholm-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_stockholm_1[0].application_id}",
+      "bucket": "${module.foundation_eu_stockholm_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_stockholm_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_stockholm_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_stockholm_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_stockholm_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-stockholm-1\") ? 1 : 0}",
+      "region": "eu-stockholm-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_stockholm_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_turin_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_turin_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-turin-1\") ? 1 : 0}",
+      "region": "eu-turin-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_turin_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_turin_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-turin-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_turin_1[0].application_id}",
+      "bucket": "${module.foundation_eu_turin_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_turin_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_turin_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_turin_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_turin_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-turin-1\") ? 1 : 0}",
+      "region": "eu-turin-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_turin_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_eu_zurich_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.eu_zurich_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-zurich-1\") ? 1 : 0}",
+      "region": "eu-zurich-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_eu_zurich_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.eu_zurich_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-zurich-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_eu_zurich_1[0].application_id}",
+      "bucket": "${module.foundation_eu_zurich_1[0].bucket}",
+      "archive_name": "${module.foundation_eu_zurich_1[0].archive_name}",
+      "version_id": "${module.foundation_eu_zurich_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_eu_zurich_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.eu_zurich_1"
+      },
+      "count": "${contains(local.audit_regions, \"eu-zurich-1\") ? 1 : 0}",
+      "region": "eu-zurich-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_eu_zurich_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_il_jerusalem_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.il_jerusalem_1"
+      },
+      "count": "${contains(local.audit_regions, \"il-jerusalem-1\") ? 1 : 0}",
+      "region": "il-jerusalem-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_il_jerusalem_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.il_jerusalem_1"
+      },
+      "count": "${contains(local.audit_regions, \"il-jerusalem-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_il_jerusalem_1[0].application_id}",
+      "bucket": "${module.foundation_il_jerusalem_1[0].bucket}",
+      "archive_name": "${module.foundation_il_jerusalem_1[0].archive_name}",
+      "version_id": "${module.foundation_il_jerusalem_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_il_jerusalem_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.il_jerusalem_1"
+      },
+      "count": "${contains(local.audit_regions, \"il-jerusalem-1\") ? 1 : 0}",
+      "region": "il-jerusalem-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_il_jerusalem_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_abudhabi_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_abudhabi_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-1\") ? 1 : 0}",
+      "region": "me-abudhabi-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_abudhabi_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_abudhabi_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_abudhabi_1[0].application_id}",
+      "bucket": "${module.foundation_me_abudhabi_1[0].bucket}",
+      "archive_name": "${module.foundation_me_abudhabi_1[0].archive_name}",
+      "version_id": "${module.foundation_me_abudhabi_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_abudhabi_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_abudhabi_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-1\") ? 1 : 0}",
+      "region": "me-abudhabi-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_abudhabi_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_abudhabi_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_abudhabi_2"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-2\") ? 1 : 0}",
+      "region": "me-abudhabi-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_abudhabi_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_abudhabi_2"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_abudhabi_2[0].application_id}",
+      "bucket": "${module.foundation_me_abudhabi_2[0].bucket}",
+      "archive_name": "${module.foundation_me_abudhabi_2[0].archive_name}",
+      "version_id": "${module.foundation_me_abudhabi_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_abudhabi_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_abudhabi_2"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-2\") ? 1 : 0}",
+      "region": "me-abudhabi-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_abudhabi_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_abudhabi_3": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_abudhabi_3"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-3\") ? 1 : 0}",
+      "region": "me-abudhabi-3",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_abudhabi_3": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_abudhabi_3"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-3\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_abudhabi_3[0].application_id}",
+      "bucket": "${module.foundation_me_abudhabi_3[0].bucket}",
+      "archive_name": "${module.foundation_me_abudhabi_3[0].archive_name}",
+      "version_id": "${module.foundation_me_abudhabi_3[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_abudhabi_3": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_abudhabi_3"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-3\") ? 1 : 0}",
+      "region": "me-abudhabi-3",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_abudhabi_3[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_abudhabi_4": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_abudhabi_4"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-4\") ? 1 : 0}",
+      "region": "me-abudhabi-4",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_abudhabi_4": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_abudhabi_4"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-4\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_abudhabi_4[0].application_id}",
+      "bucket": "${module.foundation_me_abudhabi_4[0].bucket}",
+      "archive_name": "${module.foundation_me_abudhabi_4[0].archive_name}",
+      "version_id": "${module.foundation_me_abudhabi_4[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_abudhabi_4": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_abudhabi_4"
+      },
+      "count": "${contains(local.audit_regions, \"me-abudhabi-4\") ? 1 : 0}",
+      "region": "me-abudhabi-4",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_abudhabi_4[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_alain_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_alain_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-alain-1\") ? 1 : 0}",
+      "region": "me-alain-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_alain_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_alain_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-alain-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_alain_1[0].application_id}",
+      "bucket": "${module.foundation_me_alain_1[0].bucket}",
+      "archive_name": "${module.foundation_me_alain_1[0].archive_name}",
+      "version_id": "${module.foundation_me_alain_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_alain_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_alain_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-alain-1\") ? 1 : 0}",
+      "region": "me-alain-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_alain_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_alrayyan_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_alrayyan_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-alrayyan-1\") ? 1 : 0}",
+      "region": "me-alrayyan-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_alrayyan_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_alrayyan_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-alrayyan-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_alrayyan_1[0].application_id}",
+      "bucket": "${module.foundation_me_alrayyan_1[0].bucket}",
+      "archive_name": "${module.foundation_me_alrayyan_1[0].archive_name}",
+      "version_id": "${module.foundation_me_alrayyan_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_alrayyan_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_alrayyan_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-alrayyan-1\") ? 1 : 0}",
+      "region": "me-alrayyan-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_alrayyan_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_dcc_doha_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_dcc_doha_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-dcc-doha-1\") ? 1 : 0}",
+      "region": "me-dcc-doha-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_dcc_doha_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_dcc_doha_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-dcc-doha-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_dcc_doha_1[0].application_id}",
+      "bucket": "${module.foundation_me_dcc_doha_1[0].bucket}",
+      "archive_name": "${module.foundation_me_dcc_doha_1[0].archive_name}",
+      "version_id": "${module.foundation_me_dcc_doha_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_dcc_doha_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_dcc_doha_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-dcc-doha-1\") ? 1 : 0}",
+      "region": "me-dcc-doha-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_dcc_doha_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_dcc_muscat_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_dcc_muscat_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-dcc-muscat-1\") ? 1 : 0}",
+      "region": "me-dcc-muscat-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_dcc_muscat_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_dcc_muscat_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-dcc-muscat-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_dcc_muscat_1[0].application_id}",
+      "bucket": "${module.foundation_me_dcc_muscat_1[0].bucket}",
+      "archive_name": "${module.foundation_me_dcc_muscat_1[0].archive_name}",
+      "version_id": "${module.foundation_me_dcc_muscat_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_dcc_muscat_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_dcc_muscat_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-dcc-muscat-1\") ? 1 : 0}",
+      "region": "me-dcc-muscat-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_dcc_muscat_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_dubai_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_dubai_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-dubai-1\") ? 1 : 0}",
+      "region": "me-dubai-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_dubai_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_dubai_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-dubai-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_dubai_1[0].application_id}",
+      "bucket": "${module.foundation_me_dubai_1[0].bucket}",
+      "archive_name": "${module.foundation_me_dubai_1[0].archive_name}",
+      "version_id": "${module.foundation_me_dubai_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_dubai_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_dubai_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-dubai-1\") ? 1 : 0}",
+      "region": "me-dubai-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_dubai_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_ibri_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_ibri_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-ibri-1\") ? 1 : 0}",
+      "region": "me-ibri-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_ibri_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_ibri_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-ibri-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_ibri_1[0].application_id}",
+      "bucket": "${module.foundation_me_ibri_1[0].bucket}",
+      "archive_name": "${module.foundation_me_ibri_1[0].archive_name}",
+      "version_id": "${module.foundation_me_ibri_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_ibri_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_ibri_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-ibri-1\") ? 1 : 0}",
+      "region": "me-ibri-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_ibri_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_jeddah_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_jeddah_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-jeddah-1\") ? 1 : 0}",
+      "region": "me-jeddah-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_jeddah_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_jeddah_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-jeddah-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_jeddah_1[0].application_id}",
+      "bucket": "${module.foundation_me_jeddah_1[0].bucket}",
+      "archive_name": "${module.foundation_me_jeddah_1[0].archive_name}",
+      "version_id": "${module.foundation_me_jeddah_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_jeddah_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_jeddah_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-jeddah-1\") ? 1 : 0}",
+      "region": "me-jeddah-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_jeddah_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_me_riyadh_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.me_riyadh_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-riyadh-1\") ? 1 : 0}",
+      "region": "me-riyadh-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_me_riyadh_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.me_riyadh_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-riyadh-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_me_riyadh_1[0].application_id}",
+      "bucket": "${module.foundation_me_riyadh_1[0].bucket}",
+      "archive_name": "${module.foundation_me_riyadh_1[0].archive_name}",
+      "version_id": "${module.foundation_me_riyadh_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_me_riyadh_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.me_riyadh_1"
+      },
+      "count": "${contains(local.audit_regions, \"me-riyadh-1\") ? 1 : 0}",
+      "region": "me-riyadh-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_me_riyadh_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_mx_monterrey_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.mx_monterrey_1"
+      },
+      "count": "${contains(local.audit_regions, \"mx-monterrey-1\") ? 1 : 0}",
+      "region": "mx-monterrey-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_mx_monterrey_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.mx_monterrey_1"
+      },
+      "count": "${contains(local.audit_regions, \"mx-monterrey-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_mx_monterrey_1[0].application_id}",
+      "bucket": "${module.foundation_mx_monterrey_1[0].bucket}",
+      "archive_name": "${module.foundation_mx_monterrey_1[0].archive_name}",
+      "version_id": "${module.foundation_mx_monterrey_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_mx_monterrey_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.mx_monterrey_1"
+      },
+      "count": "${contains(local.audit_regions, \"mx-monterrey-1\") ? 1 : 0}",
+      "region": "mx-monterrey-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_mx_monterrey_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_mx_queretaro_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.mx_queretaro_1"
+      },
+      "count": "${contains(local.audit_regions, \"mx-queretaro-1\") ? 1 : 0}",
+      "region": "mx-queretaro-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_mx_queretaro_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.mx_queretaro_1"
+      },
+      "count": "${contains(local.audit_regions, \"mx-queretaro-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_mx_queretaro_1[0].application_id}",
+      "bucket": "${module.foundation_mx_queretaro_1[0].bucket}",
+      "archive_name": "${module.foundation_mx_queretaro_1[0].archive_name}",
+      "version_id": "${module.foundation_mx_queretaro_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_mx_queretaro_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.mx_queretaro_1"
+      },
+      "count": "${contains(local.audit_regions, \"mx-queretaro-1\") ? 1 : 0}",
+      "region": "mx-queretaro-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_mx_queretaro_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_sa_bogota_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.sa_bogota_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-bogota-1\") ? 1 : 0}",
+      "region": "sa-bogota-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_sa_bogota_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.sa_bogota_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-bogota-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_sa_bogota_1[0].application_id}",
+      "bucket": "${module.foundation_sa_bogota_1[0].bucket}",
+      "archive_name": "${module.foundation_sa_bogota_1[0].archive_name}",
+      "version_id": "${module.foundation_sa_bogota_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_sa_bogota_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.sa_bogota_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-bogota-1\") ? 1 : 0}",
+      "region": "sa-bogota-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_sa_bogota_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_sa_riodejaneiro_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.sa_riodejaneiro_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-riodejaneiro-1\") ? 1 : 0}",
+      "region": "sa-riodejaneiro-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_sa_riodejaneiro_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.sa_riodejaneiro_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-riodejaneiro-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_sa_riodejaneiro_1[0].application_id}",
+      "bucket": "${module.foundation_sa_riodejaneiro_1[0].bucket}",
+      "archive_name": "${module.foundation_sa_riodejaneiro_1[0].archive_name}",
+      "version_id": "${module.foundation_sa_riodejaneiro_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_sa_riodejaneiro_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.sa_riodejaneiro_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-riodejaneiro-1\") ? 1 : 0}",
+      "region": "sa-riodejaneiro-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_sa_riodejaneiro_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_sa_santiago_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.sa_santiago_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-santiago-1\") ? 1 : 0}",
+      "region": "sa-santiago-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_sa_santiago_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.sa_santiago_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-santiago-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_sa_santiago_1[0].application_id}",
+      "bucket": "${module.foundation_sa_santiago_1[0].bucket}",
+      "archive_name": "${module.foundation_sa_santiago_1[0].archive_name}",
+      "version_id": "${module.foundation_sa_santiago_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_sa_santiago_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.sa_santiago_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-santiago-1\") ? 1 : 0}",
+      "region": "sa-santiago-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_sa_santiago_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_sa_saopaulo_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.sa_saopaulo_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-saopaulo-1\") ? 1 : 0}",
+      "region": "sa-saopaulo-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_sa_saopaulo_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.sa_saopaulo_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-saopaulo-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_sa_saopaulo_1[0].application_id}",
+      "bucket": "${module.foundation_sa_saopaulo_1[0].bucket}",
+      "archive_name": "${module.foundation_sa_saopaulo_1[0].archive_name}",
+      "version_id": "${module.foundation_sa_saopaulo_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_sa_saopaulo_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.sa_saopaulo_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-saopaulo-1\") ? 1 : 0}",
+      "region": "sa-saopaulo-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_sa_saopaulo_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_sa_valparaiso_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.sa_valparaiso_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-valparaiso-1\") ? 1 : 0}",
+      "region": "sa-valparaiso-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_sa_valparaiso_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.sa_valparaiso_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-valparaiso-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_sa_valparaiso_1[0].application_id}",
+      "bucket": "${module.foundation_sa_valparaiso_1[0].bucket}",
+      "archive_name": "${module.foundation_sa_valparaiso_1[0].archive_name}",
+      "version_id": "${module.foundation_sa_valparaiso_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_sa_valparaiso_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.sa_valparaiso_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-valparaiso-1\") ? 1 : 0}",
+      "region": "sa-valparaiso-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_sa_valparaiso_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_sa_vinhedo_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.sa_vinhedo_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-vinhedo-1\") ? 1 : 0}",
+      "region": "sa-vinhedo-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_sa_vinhedo_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.sa_vinhedo_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-vinhedo-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_sa_vinhedo_1[0].application_id}",
+      "bucket": "${module.foundation_sa_vinhedo_1[0].bucket}",
+      "archive_name": "${module.foundation_sa_vinhedo_1[0].archive_name}",
+      "version_id": "${module.foundation_sa_vinhedo_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_sa_vinhedo_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.sa_vinhedo_1"
+      },
+      "count": "${contains(local.audit_regions, \"sa-vinhedo-1\") ? 1 : 0}",
+      "region": "sa-vinhedo-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_sa_vinhedo_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_uk_cardiff_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.uk_cardiff_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-cardiff-1\") ? 1 : 0}",
+      "region": "uk-cardiff-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_uk_cardiff_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.uk_cardiff_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-cardiff-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_uk_cardiff_1[0].application_id}",
+      "bucket": "${module.foundation_uk_cardiff_1[0].bucket}",
+      "archive_name": "${module.foundation_uk_cardiff_1[0].archive_name}",
+      "version_id": "${module.foundation_uk_cardiff_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_uk_cardiff_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.uk_cardiff_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-cardiff-1\") ? 1 : 0}",
+      "region": "uk-cardiff-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_uk_cardiff_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_uk_gov_cardiff_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.uk_gov_cardiff_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-gov-cardiff-1\") ? 1 : 0}",
+      "region": "uk-gov-cardiff-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_uk_gov_cardiff_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.uk_gov_cardiff_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-gov-cardiff-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_uk_gov_cardiff_1[0].application_id}",
+      "bucket": "${module.foundation_uk_gov_cardiff_1[0].bucket}",
+      "archive_name": "${module.foundation_uk_gov_cardiff_1[0].archive_name}",
+      "version_id": "${module.foundation_uk_gov_cardiff_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_uk_gov_cardiff_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.uk_gov_cardiff_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-gov-cardiff-1\") ? 1 : 0}",
+      "region": "uk-gov-cardiff-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_uk_gov_cardiff_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_uk_gov_london_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.uk_gov_london_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-gov-london-1\") ? 1 : 0}",
+      "region": "uk-gov-london-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_uk_gov_london_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.uk_gov_london_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-gov-london-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_uk_gov_london_1[0].application_id}",
+      "bucket": "${module.foundation_uk_gov_london_1[0].bucket}",
+      "archive_name": "${module.foundation_uk_gov_london_1[0].archive_name}",
+      "version_id": "${module.foundation_uk_gov_london_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_uk_gov_london_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.uk_gov_london_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-gov-london-1\") ? 1 : 0}",
+      "region": "uk-gov-london-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_uk_gov_london_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_uk_london_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.uk_london_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-london-1\") ? 1 : 0}",
+      "region": "uk-london-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_uk_london_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.uk_london_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-london-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_uk_london_1[0].application_id}",
+      "bucket": "${module.foundation_uk_london_1[0].bucket}",
+      "archive_name": "${module.foundation_uk_london_1[0].archive_name}",
+      "version_id": "${module.foundation_uk_london_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_uk_london_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.uk_london_1"
+      },
+      "count": "${contains(local.audit_regions, \"uk-london-1\") ? 1 : 0}",
+      "region": "uk-london-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_uk_london_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_ashburn_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_ashburn_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-ashburn-1\") ? 1 : 0}",
+      "region": "us-ashburn-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_ashburn_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_ashburn_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-ashburn-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_ashburn_1[0].application_id}",
+      "bucket": "${module.foundation_us_ashburn_1[0].bucket}",
+      "archive_name": "${module.foundation_us_ashburn_1[0].archive_name}",
+      "version_id": "${module.foundation_us_ashburn_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_ashburn_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_ashburn_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-ashburn-1\") ? 1 : 0}",
+      "region": "us-ashburn-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_ashburn_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_ashburn_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_ashburn_2"
+      },
+      "count": "${contains(local.audit_regions, \"us-ashburn-2\") ? 1 : 0}",
+      "region": "us-ashburn-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_ashburn_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_ashburn_2"
+      },
+      "count": "${contains(local.audit_regions, \"us-ashburn-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_ashburn_2[0].application_id}",
+      "bucket": "${module.foundation_us_ashburn_2[0].bucket}",
+      "archive_name": "${module.foundation_us_ashburn_2[0].archive_name}",
+      "version_id": "${module.foundation_us_ashburn_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_ashburn_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_ashburn_2"
+      },
+      "count": "${contains(local.audit_regions, \"us-ashburn-2\") ? 1 : 0}",
+      "region": "us-ashburn-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_ashburn_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_chicago_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_chicago_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-chicago-1\") ? 1 : 0}",
+      "region": "us-chicago-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_chicago_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_chicago_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-chicago-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_chicago_1[0].application_id}",
+      "bucket": "${module.foundation_us_chicago_1[0].bucket}",
+      "archive_name": "${module.foundation_us_chicago_1[0].archive_name}",
+      "version_id": "${module.foundation_us_chicago_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_chicago_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_chicago_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-chicago-1\") ? 1 : 0}",
+      "region": "us-chicago-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_chicago_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_gov_ashburn_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_gov_ashburn_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-gov-ashburn-1\") ? 1 : 0}",
+      "region": "us-gov-ashburn-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_gov_ashburn_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_gov_ashburn_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-gov-ashburn-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_gov_ashburn_1[0].application_id}",
+      "bucket": "${module.foundation_us_gov_ashburn_1[0].bucket}",
+      "archive_name": "${module.foundation_us_gov_ashburn_1[0].archive_name}",
+      "version_id": "${module.foundation_us_gov_ashburn_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_gov_ashburn_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_gov_ashburn_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-gov-ashburn-1\") ? 1 : 0}",
+      "region": "us-gov-ashburn-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_gov_ashburn_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_gov_chicago_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_gov_chicago_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-gov-chicago-1\") ? 1 : 0}",
+      "region": "us-gov-chicago-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_gov_chicago_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_gov_chicago_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-gov-chicago-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_gov_chicago_1[0].application_id}",
+      "bucket": "${module.foundation_us_gov_chicago_1[0].bucket}",
+      "archive_name": "${module.foundation_us_gov_chicago_1[0].archive_name}",
+      "version_id": "${module.foundation_us_gov_chicago_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_gov_chicago_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_gov_chicago_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-gov-chicago-1\") ? 1 : 0}",
+      "region": "us-gov-chicago-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_gov_chicago_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_gov_phoenix_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_gov_phoenix_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-gov-phoenix-1\") ? 1 : 0}",
+      "region": "us-gov-phoenix-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_gov_phoenix_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_gov_phoenix_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-gov-phoenix-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_gov_phoenix_1[0].application_id}",
+      "bucket": "${module.foundation_us_gov_phoenix_1[0].bucket}",
+      "archive_name": "${module.foundation_us_gov_phoenix_1[0].archive_name}",
+      "version_id": "${module.foundation_us_gov_phoenix_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_gov_phoenix_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_gov_phoenix_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-gov-phoenix-1\") ? 1 : 0}",
+      "region": "us-gov-phoenix-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_gov_phoenix_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_langley_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_langley_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-langley-1\") ? 1 : 0}",
+      "region": "us-langley-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_langley_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_langley_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-langley-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_langley_1[0].application_id}",
+      "bucket": "${module.foundation_us_langley_1[0].bucket}",
+      "archive_name": "${module.foundation_us_langley_1[0].archive_name}",
+      "version_id": "${module.foundation_us_langley_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_langley_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_langley_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-langley-1\") ? 1 : 0}",
+      "region": "us-langley-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_langley_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_luke_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_luke_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-luke-1\") ? 1 : 0}",
+      "region": "us-luke-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_luke_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_luke_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-luke-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_luke_1[0].application_id}",
+      "bucket": "${module.foundation_us_luke_1[0].bucket}",
+      "archive_name": "${module.foundation_us_luke_1[0].archive_name}",
+      "version_id": "${module.foundation_us_luke_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_luke_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_luke_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-luke-1\") ? 1 : 0}",
+      "region": "us-luke-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_luke_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_newark_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_newark_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-newark-1\") ? 1 : 0}",
+      "region": "us-newark-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_newark_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_newark_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-newark-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_newark_1[0].application_id}",
+      "bucket": "${module.foundation_us_newark_1[0].bucket}",
+      "archive_name": "${module.foundation_us_newark_1[0].archive_name}",
+      "version_id": "${module.foundation_us_newark_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_newark_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_newark_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-newark-1\") ? 1 : 0}",
+      "region": "us-newark-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_newark_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_phoenix_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_phoenix_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-phoenix-1\") ? 1 : 0}",
+      "region": "us-phoenix-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_phoenix_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_phoenix_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-phoenix-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_phoenix_1[0].application_id}",
+      "bucket": "${module.foundation_us_phoenix_1[0].bucket}",
+      "archive_name": "${module.foundation_us_phoenix_1[0].archive_name}",
+      "version_id": "${module.foundation_us_phoenix_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_phoenix_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_phoenix_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-phoenix-1\") ? 1 : 0}",
+      "region": "us-phoenix-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_phoenix_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_saltlake_2": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_saltlake_2"
+      },
+      "count": "${contains(local.audit_regions, \"us-saltlake-2\") ? 1 : 0}",
+      "region": "us-saltlake-2",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_saltlake_2": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_saltlake_2"
+      },
+      "count": "${contains(local.audit_regions, \"us-saltlake-2\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_saltlake_2[0].application_id}",
+      "bucket": "${module.foundation_us_saltlake_2[0].bucket}",
+      "archive_name": "${module.foundation_us_saltlake_2[0].archive_name}",
+      "version_id": "${module.foundation_us_saltlake_2[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_saltlake_2": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_saltlake_2"
+      },
+      "count": "${contains(local.audit_regions, \"us-saltlake-2\") ? 1 : 0}",
+      "region": "us-saltlake-2",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_saltlake_2[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_sanjose_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_sanjose_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-sanjose-1\") ? 1 : 0}",
+      "region": "us-sanjose-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_sanjose_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_sanjose_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-sanjose-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_sanjose_1[0].application_id}",
+      "bucket": "${module.foundation_us_sanjose_1[0].bucket}",
+      "archive_name": "${module.foundation_us_sanjose_1[0].archive_name}",
+      "version_id": "${module.foundation_us_sanjose_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_sanjose_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_sanjose_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-sanjose-1\") ? 1 : 0}",
+      "region": "us-sanjose-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_sanjose_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_somerset_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_somerset_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-somerset-1\") ? 1 : 0}",
+      "region": "us-somerset-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_somerset_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_somerset_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-somerset-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_somerset_1[0].application_id}",
+      "bucket": "${module.foundation_us_somerset_1[0].bucket}",
+      "archive_name": "${module.foundation_us_somerset_1[0].archive_name}",
+      "version_id": "${module.foundation_us_somerset_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_somerset_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_somerset_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-somerset-1\") ? 1 : 0}",
+      "region": "us-somerset-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_somerset_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    },
+    "foundation_us_thames_1": {
+      "source": "./modules/audit_foundation",
+      "providers": {
+        "oci": "oci.us_thames_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-thames-1\") ? 1 : 0}",
+      "region": "us-thames-1",
+      "settings": "${local.relay_settings}"
+    },
+    "relay_us_thames_1": {
+      "source": "./modules/audit_relay",
+      "providers": {
+        "oci": "oci.us_thames_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-thames-1\") ? 1 : 0}",
+      "settings": "${local.relay_settings}",
+      "app_id": "${module.foundation_us_thames_1[0].application_id}",
+      "bucket": "${module.foundation_us_thames_1[0].bucket}",
+      "archive_name": "${module.foundation_us_thames_1[0].archive_name}",
+      "version_id": "${module.foundation_us_thames_1[0].version_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_code"
+      ]
+    },
+    "connector_us_thames_1": {
+      "source": "./modules/audit_connector",
+      "providers": {
+        "oci": "oci.us_thames_1"
+      },
+      "count": "${contains(local.audit_regions, \"us-thames-1\") ? 1 : 0}",
+      "region": "us-thames-1",
+      "settings": "${local.relay_settings}",
+      "relay_id": "${module.relay_us_thames_1[0].relay_id}",
+      "depends_on": [
+        "oci_identity_policy.relay_delivery"
+      ]
+    }
+  },
+  "locals": {
+    "relay_catalog": [
+      "af-casablanca-1",
+      "af-johannesburg-1",
+      "ap-batam-1",
+      "ap-chiyoda-1",
+      "ap-chuncheon-1",
+      "ap-chuncheon-2",
+      "ap-dcc-canberra-1",
+      "ap-dcc-gazipur-1",
+      "ap-delhi-1",
+      "ap-hyderabad-1",
+      "ap-ibaraki-1",
+      "ap-kulai-2",
+      "ap-melbourne-1",
+      "ap-mumbai-1",
+      "ap-osaka-1",
+      "ap-seoul-1",
+      "ap-seoul-2",
+      "ap-singapore-1",
+      "ap-singapore-2",
+      "ap-suwon-1",
+      "ap-sydney-1",
+      "ap-tokyo-1",
+      "ca-montreal-1",
+      "ca-toronto-1",
+      "eu-amsterdam-1",
+      "eu-budapest-1",
+      "eu-crissier-1",
+      "eu-dcc-dublin-1",
+      "eu-dcc-dublin-2",
+      "eu-dcc-milan-1",
+      "eu-dcc-milan-2",
+      "eu-dcc-rating-1",
+      "eu-dcc-rating-2",
+      "eu-dcc-zurich-1",
+      "eu-frankfurt-1",
+      "eu-frankfurt-2",
+      "eu-jovanovac-1",
+      "eu-madrid-1",
+      "eu-madrid-2",
+      "eu-madrid-3",
+      "eu-marseille-1",
+      "eu-milan-1",
+      "eu-paris-1",
+      "eu-stockholm-1",
+      "eu-turin-1",
+      "eu-zurich-1",
+      "il-jerusalem-1",
+      "me-abudhabi-1",
+      "me-abudhabi-2",
+      "me-abudhabi-3",
+      "me-abudhabi-4",
+      "me-alain-1",
+      "me-alrayyan-1",
+      "me-dcc-doha-1",
+      "me-dcc-muscat-1",
+      "me-dubai-1",
+      "me-ibri-1",
+      "me-jeddah-1",
+      "me-riyadh-1",
+      "mx-monterrey-1",
+      "mx-queretaro-1",
+      "sa-bogota-1",
+      "sa-riodejaneiro-1",
+      "sa-santiago-1",
+      "sa-saopaulo-1",
+      "sa-valparaiso-1",
+      "sa-vinhedo-1",
+      "uk-cardiff-1",
+      "uk-gov-cardiff-1",
+      "uk-gov-london-1",
+      "uk-london-1",
+      "us-ashburn-1",
+      "us-ashburn-2",
+      "us-chicago-1",
+      "us-gov-ashburn-1",
+      "us-gov-chicago-1",
+      "us-gov-phoenix-1",
+      "us-langley-1",
+      "us-luke-1",
+      "us-newark-1",
+      "us-phoenix-1",
+      "us-saltlake-2",
+      "us-sanjose-1",
+      "us-somerset-1",
+      "us-thames-1"
+    ],
+    "relay_applications": "${merge({for relay in module.foundation_af_casablanca_1 : \"af-casablanca-1\" => relay.application_id}, {for relay in module.foundation_af_johannesburg_1 : \"af-johannesburg-1\" => relay.application_id}, {for relay in module.foundation_ap_batam_1 : \"ap-batam-1\" => relay.application_id}, {for relay in module.foundation_ap_chiyoda_1 : \"ap-chiyoda-1\" => relay.application_id}, {for relay in module.foundation_ap_chuncheon_1 : \"ap-chuncheon-1\" => relay.application_id}, {for relay in module.foundation_ap_chuncheon_2 : \"ap-chuncheon-2\" => relay.application_id}, {for relay in module.foundation_ap_dcc_canberra_1 : \"ap-dcc-canberra-1\" => relay.application_id}, {for relay in module.foundation_ap_dcc_gazipur_1 : \"ap-dcc-gazipur-1\" => relay.application_id}, {for relay in module.foundation_ap_delhi_1 : \"ap-delhi-1\" => relay.application_id}, {for relay in module.foundation_ap_hyderabad_1 : \"ap-hyderabad-1\" => relay.application_id}, {for relay in module.foundation_ap_ibaraki_1 : \"ap-ibaraki-1\" => relay.application_id}, {for relay in module.foundation_ap_kulai_2 : \"ap-kulai-2\" => relay.application_id}, {for relay in module.foundation_ap_melbourne_1 : \"ap-melbourne-1\" => relay.application_id}, {for relay in module.foundation_ap_mumbai_1 : \"ap-mumbai-1\" => relay.application_id}, {for relay in module.foundation_ap_osaka_1 : \"ap-osaka-1\" => relay.application_id}, {for relay in module.foundation_ap_seoul_1 : \"ap-seoul-1\" => relay.application_id}, {for relay in module.foundation_ap_seoul_2 : \"ap-seoul-2\" => relay.application_id}, {for relay in module.foundation_ap_singapore_1 : \"ap-singapore-1\" => relay.application_id}, {for relay in module.foundation_ap_singapore_2 : \"ap-singapore-2\" => relay.application_id}, {for relay in module.foundation_ap_suwon_1 : \"ap-suwon-1\" => relay.application_id}, {for relay in module.foundation_ap_sydney_1 : \"ap-sydney-1\" => relay.application_id}, {for relay in module.foundation_ap_tokyo_1 : \"ap-tokyo-1\" => relay.application_id}, {for relay in module.foundation_ca_montreal_1 : \"ca-montreal-1\" => relay.application_id}, {for relay in module.foundation_ca_toronto_1 : \"ca-toronto-1\" => relay.application_id}, {for relay in module.foundation_eu_amsterdam_1 : \"eu-amsterdam-1\" => relay.application_id}, {for relay in module.foundation_eu_budapest_1 : \"eu-budapest-1\" => relay.application_id}, {for relay in module.foundation_eu_crissier_1 : \"eu-crissier-1\" => relay.application_id}, {for relay in module.foundation_eu_dcc_dublin_1 : \"eu-dcc-dublin-1\" => relay.application_id}, {for relay in module.foundation_eu_dcc_dublin_2 : \"eu-dcc-dublin-2\" => relay.application_id}, {for relay in module.foundation_eu_dcc_milan_1 : \"eu-dcc-milan-1\" => relay.application_id}, {for relay in module.foundation_eu_dcc_milan_2 : \"eu-dcc-milan-2\" => relay.application_id}, {for relay in module.foundation_eu_dcc_rating_1 : \"eu-dcc-rating-1\" => relay.application_id}, {for relay in module.foundation_eu_dcc_rating_2 : \"eu-dcc-rating-2\" => relay.application_id}, {for relay in module.foundation_eu_dcc_zurich_1 : \"eu-dcc-zurich-1\" => relay.application_id}, {for relay in module.foundation_eu_frankfurt_1 : \"eu-frankfurt-1\" => relay.application_id}, {for relay in module.foundation_eu_frankfurt_2 : \"eu-frankfurt-2\" => relay.application_id}, {for relay in module.foundation_eu_jovanovac_1 : \"eu-jovanovac-1\" => relay.application_id}, {for relay in module.foundation_eu_madrid_1 : \"eu-madrid-1\" => relay.application_id}, {for relay in module.foundation_eu_madrid_2 : \"eu-madrid-2\" => relay.application_id}, {for relay in module.foundation_eu_madrid_3 : \"eu-madrid-3\" => relay.application_id}, {for relay in module.foundation_eu_marseille_1 : \"eu-marseille-1\" => relay.application_id}, {for relay in module.foundation_eu_milan_1 : \"eu-milan-1\" => relay.application_id}, {for relay in module.foundation_eu_paris_1 : \"eu-paris-1\" => relay.application_id}, {for relay in module.foundation_eu_stockholm_1 : \"eu-stockholm-1\" => relay.application_id}, {for relay in module.foundation_eu_turin_1 : \"eu-turin-1\" => relay.application_id}, {for relay in module.foundation_eu_zurich_1 : \"eu-zurich-1\" => relay.application_id}, {for relay in module.foundation_il_jerusalem_1 : \"il-jerusalem-1\" => relay.application_id}, {for relay in module.foundation_me_abudhabi_1 : \"me-abudhabi-1\" => relay.application_id}, {for relay in module.foundation_me_abudhabi_2 : \"me-abudhabi-2\" => relay.application_id}, {for relay in module.foundation_me_abudhabi_3 : \"me-abudhabi-3\" => relay.application_id}, {for relay in module.foundation_me_abudhabi_4 : \"me-abudhabi-4\" => relay.application_id}, {for relay in module.foundation_me_alain_1 : \"me-alain-1\" => relay.application_id}, {for relay in module.foundation_me_alrayyan_1 : \"me-alrayyan-1\" => relay.application_id}, {for relay in module.foundation_me_dcc_doha_1 : \"me-dcc-doha-1\" => relay.application_id}, {for relay in module.foundation_me_dcc_muscat_1 : \"me-dcc-muscat-1\" => relay.application_id}, {for relay in module.foundation_me_dubai_1 : \"me-dubai-1\" => relay.application_id}, {for relay in module.foundation_me_ibri_1 : \"me-ibri-1\" => relay.application_id}, {for relay in module.foundation_me_jeddah_1 : \"me-jeddah-1\" => relay.application_id}, {for relay in module.foundation_me_riyadh_1 : \"me-riyadh-1\" => relay.application_id}, {for relay in module.foundation_mx_monterrey_1 : \"mx-monterrey-1\" => relay.application_id}, {for relay in module.foundation_mx_queretaro_1 : \"mx-queretaro-1\" => relay.application_id}, {for relay in module.foundation_sa_bogota_1 : \"sa-bogota-1\" => relay.application_id}, {for relay in module.foundation_sa_riodejaneiro_1 : \"sa-riodejaneiro-1\" => relay.application_id}, {for relay in module.foundation_sa_santiago_1 : \"sa-santiago-1\" => relay.application_id}, {for relay in module.foundation_sa_saopaulo_1 : \"sa-saopaulo-1\" => relay.application_id}, {for relay in module.foundation_sa_valparaiso_1 : \"sa-valparaiso-1\" => relay.application_id}, {for relay in module.foundation_sa_vinhedo_1 : \"sa-vinhedo-1\" => relay.application_id}, {for relay in module.foundation_uk_cardiff_1 : \"uk-cardiff-1\" => relay.application_id}, {for relay in module.foundation_uk_gov_cardiff_1 : \"uk-gov-cardiff-1\" => relay.application_id}, {for relay in module.foundation_uk_gov_london_1 : \"uk-gov-london-1\" => relay.application_id}, {for relay in module.foundation_uk_london_1 : \"uk-london-1\" => relay.application_id}, {for relay in module.foundation_us_ashburn_1 : \"us-ashburn-1\" => relay.application_id}, {for relay in module.foundation_us_ashburn_2 : \"us-ashburn-2\" => relay.application_id}, {for relay in module.foundation_us_chicago_1 : \"us-chicago-1\" => relay.application_id}, {for relay in module.foundation_us_gov_ashburn_1 : \"us-gov-ashburn-1\" => relay.application_id}, {for relay in module.foundation_us_gov_chicago_1 : \"us-gov-chicago-1\" => relay.application_id}, {for relay in module.foundation_us_gov_phoenix_1 : \"us-gov-phoenix-1\" => relay.application_id}, {for relay in module.foundation_us_langley_1 : \"us-langley-1\" => relay.application_id}, {for relay in module.foundation_us_luke_1 : \"us-luke-1\" => relay.application_id}, {for relay in module.foundation_us_newark_1 : \"us-newark-1\" => relay.application_id}, {for relay in module.foundation_us_phoenix_1 : \"us-phoenix-1\" => relay.application_id}, {for relay in module.foundation_us_saltlake_2 : \"us-saltlake-2\" => relay.application_id}, {for relay in module.foundation_us_sanjose_1 : \"us-sanjose-1\" => relay.application_id}, {for relay in module.foundation_us_somerset_1 : \"us-somerset-1\" => relay.application_id}, {for relay in module.foundation_us_thames_1 : \"us-thames-1\" => relay.application_id})}",
+    "relay_buckets": "${merge({for relay in module.foundation_af_casablanca_1 : \"af-casablanca-1\" => relay.bucket}, {for relay in module.foundation_af_johannesburg_1 : \"af-johannesburg-1\" => relay.bucket}, {for relay in module.foundation_ap_batam_1 : \"ap-batam-1\" => relay.bucket}, {for relay in module.foundation_ap_chiyoda_1 : \"ap-chiyoda-1\" => relay.bucket}, {for relay in module.foundation_ap_chuncheon_1 : \"ap-chuncheon-1\" => relay.bucket}, {for relay in module.foundation_ap_chuncheon_2 : \"ap-chuncheon-2\" => relay.bucket}, {for relay in module.foundation_ap_dcc_canberra_1 : \"ap-dcc-canberra-1\" => relay.bucket}, {for relay in module.foundation_ap_dcc_gazipur_1 : \"ap-dcc-gazipur-1\" => relay.bucket}, {for relay in module.foundation_ap_delhi_1 : \"ap-delhi-1\" => relay.bucket}, {for relay in module.foundation_ap_hyderabad_1 : \"ap-hyderabad-1\" => relay.bucket}, {for relay in module.foundation_ap_ibaraki_1 : \"ap-ibaraki-1\" => relay.bucket}, {for relay in module.foundation_ap_kulai_2 : \"ap-kulai-2\" => relay.bucket}, {for relay in module.foundation_ap_melbourne_1 : \"ap-melbourne-1\" => relay.bucket}, {for relay in module.foundation_ap_mumbai_1 : \"ap-mumbai-1\" => relay.bucket}, {for relay in module.foundation_ap_osaka_1 : \"ap-osaka-1\" => relay.bucket}, {for relay in module.foundation_ap_seoul_1 : \"ap-seoul-1\" => relay.bucket}, {for relay in module.foundation_ap_seoul_2 : \"ap-seoul-2\" => relay.bucket}, {for relay in module.foundation_ap_singapore_1 : \"ap-singapore-1\" => relay.bucket}, {for relay in module.foundation_ap_singapore_2 : \"ap-singapore-2\" => relay.bucket}, {for relay in module.foundation_ap_suwon_1 : \"ap-suwon-1\" => relay.bucket}, {for relay in module.foundation_ap_sydney_1 : \"ap-sydney-1\" => relay.bucket}, {for relay in module.foundation_ap_tokyo_1 : \"ap-tokyo-1\" => relay.bucket}, {for relay in module.foundation_ca_montreal_1 : \"ca-montreal-1\" => relay.bucket}, {for relay in module.foundation_ca_toronto_1 : \"ca-toronto-1\" => relay.bucket}, {for relay in module.foundation_eu_amsterdam_1 : \"eu-amsterdam-1\" => relay.bucket}, {for relay in module.foundation_eu_budapest_1 : \"eu-budapest-1\" => relay.bucket}, {for relay in module.foundation_eu_crissier_1 : \"eu-crissier-1\" => relay.bucket}, {for relay in module.foundation_eu_dcc_dublin_1 : \"eu-dcc-dublin-1\" => relay.bucket}, {for relay in module.foundation_eu_dcc_dublin_2 : \"eu-dcc-dublin-2\" => relay.bucket}, {for relay in module.foundation_eu_dcc_milan_1 : \"eu-dcc-milan-1\" => relay.bucket}, {for relay in module.foundation_eu_dcc_milan_2 : \"eu-dcc-milan-2\" => relay.bucket}, {for relay in module.foundation_eu_dcc_rating_1 : \"eu-dcc-rating-1\" => relay.bucket}, {for relay in module.foundation_eu_dcc_rating_2 : \"eu-dcc-rating-2\" => relay.bucket}, {for relay in module.foundation_eu_dcc_zurich_1 : \"eu-dcc-zurich-1\" => relay.bucket}, {for relay in module.foundation_eu_frankfurt_1 : \"eu-frankfurt-1\" => relay.bucket}, {for relay in module.foundation_eu_frankfurt_2 : \"eu-frankfurt-2\" => relay.bucket}, {for relay in module.foundation_eu_jovanovac_1 : \"eu-jovanovac-1\" => relay.bucket}, {for relay in module.foundation_eu_madrid_1 : \"eu-madrid-1\" => relay.bucket}, {for relay in module.foundation_eu_madrid_2 : \"eu-madrid-2\" => relay.bucket}, {for relay in module.foundation_eu_madrid_3 : \"eu-madrid-3\" => relay.bucket}, {for relay in module.foundation_eu_marseille_1 : \"eu-marseille-1\" => relay.bucket}, {for relay in module.foundation_eu_milan_1 : \"eu-milan-1\" => relay.bucket}, {for relay in module.foundation_eu_paris_1 : \"eu-paris-1\" => relay.bucket}, {for relay in module.foundation_eu_stockholm_1 : \"eu-stockholm-1\" => relay.bucket}, {for relay in module.foundation_eu_turin_1 : \"eu-turin-1\" => relay.bucket}, {for relay in module.foundation_eu_zurich_1 : \"eu-zurich-1\" => relay.bucket}, {for relay in module.foundation_il_jerusalem_1 : \"il-jerusalem-1\" => relay.bucket}, {for relay in module.foundation_me_abudhabi_1 : \"me-abudhabi-1\" => relay.bucket}, {for relay in module.foundation_me_abudhabi_2 : \"me-abudhabi-2\" => relay.bucket}, {for relay in module.foundation_me_abudhabi_3 : \"me-abudhabi-3\" => relay.bucket}, {for relay in module.foundation_me_abudhabi_4 : \"me-abudhabi-4\" => relay.bucket}, {for relay in module.foundation_me_alain_1 : \"me-alain-1\" => relay.bucket}, {for relay in module.foundation_me_alrayyan_1 : \"me-alrayyan-1\" => relay.bucket}, {for relay in module.foundation_me_dcc_doha_1 : \"me-dcc-doha-1\" => relay.bucket}, {for relay in module.foundation_me_dcc_muscat_1 : \"me-dcc-muscat-1\" => relay.bucket}, {for relay in module.foundation_me_dubai_1 : \"me-dubai-1\" => relay.bucket}, {for relay in module.foundation_me_ibri_1 : \"me-ibri-1\" => relay.bucket}, {for relay in module.foundation_me_jeddah_1 : \"me-jeddah-1\" => relay.bucket}, {for relay in module.foundation_me_riyadh_1 : \"me-riyadh-1\" => relay.bucket}, {for relay in module.foundation_mx_monterrey_1 : \"mx-monterrey-1\" => relay.bucket}, {for relay in module.foundation_mx_queretaro_1 : \"mx-queretaro-1\" => relay.bucket}, {for relay in module.foundation_sa_bogota_1 : \"sa-bogota-1\" => relay.bucket}, {for relay in module.foundation_sa_riodejaneiro_1 : \"sa-riodejaneiro-1\" => relay.bucket}, {for relay in module.foundation_sa_santiago_1 : \"sa-santiago-1\" => relay.bucket}, {for relay in module.foundation_sa_saopaulo_1 : \"sa-saopaulo-1\" => relay.bucket}, {for relay in module.foundation_sa_valparaiso_1 : \"sa-valparaiso-1\" => relay.bucket}, {for relay in module.foundation_sa_vinhedo_1 : \"sa-vinhedo-1\" => relay.bucket}, {for relay in module.foundation_uk_cardiff_1 : \"uk-cardiff-1\" => relay.bucket}, {for relay in module.foundation_uk_gov_cardiff_1 : \"uk-gov-cardiff-1\" => relay.bucket}, {for relay in module.foundation_uk_gov_london_1 : \"uk-gov-london-1\" => relay.bucket}, {for relay in module.foundation_uk_london_1 : \"uk-london-1\" => relay.bucket}, {for relay in module.foundation_us_ashburn_1 : \"us-ashburn-1\" => relay.bucket}, {for relay in module.foundation_us_ashburn_2 : \"us-ashburn-2\" => relay.bucket}, {for relay in module.foundation_us_chicago_1 : \"us-chicago-1\" => relay.bucket}, {for relay in module.foundation_us_gov_ashburn_1 : \"us-gov-ashburn-1\" => relay.bucket}, {for relay in module.foundation_us_gov_chicago_1 : \"us-gov-chicago-1\" => relay.bucket}, {for relay in module.foundation_us_gov_phoenix_1 : \"us-gov-phoenix-1\" => relay.bucket}, {for relay in module.foundation_us_langley_1 : \"us-langley-1\" => relay.bucket}, {for relay in module.foundation_us_luke_1 : \"us-luke-1\" => relay.bucket}, {for relay in module.foundation_us_newark_1 : \"us-newark-1\" => relay.bucket}, {for relay in module.foundation_us_phoenix_1 : \"us-phoenix-1\" => relay.bucket}, {for relay in module.foundation_us_saltlake_2 : \"us-saltlake-2\" => relay.bucket}, {for relay in module.foundation_us_sanjose_1 : \"us-sanjose-1\" => relay.bucket}, {for relay in module.foundation_us_somerset_1 : \"us-somerset-1\" => relay.bucket}, {for relay in module.foundation_us_thames_1 : \"us-thames-1\" => relay.bucket})}",
+    "relay_functions": "${merge({for relay in module.relay_af_casablanca_1 : \"af-casablanca-1\" => relay.relay_id}, {for relay in module.relay_af_johannesburg_1 : \"af-johannesburg-1\" => relay.relay_id}, {for relay in module.relay_ap_batam_1 : \"ap-batam-1\" => relay.relay_id}, {for relay in module.relay_ap_chiyoda_1 : \"ap-chiyoda-1\" => relay.relay_id}, {for relay in module.relay_ap_chuncheon_1 : \"ap-chuncheon-1\" => relay.relay_id}, {for relay in module.relay_ap_chuncheon_2 : \"ap-chuncheon-2\" => relay.relay_id}, {for relay in module.relay_ap_dcc_canberra_1 : \"ap-dcc-canberra-1\" => relay.relay_id}, {for relay in module.relay_ap_dcc_gazipur_1 : \"ap-dcc-gazipur-1\" => relay.relay_id}, {for relay in module.relay_ap_delhi_1 : \"ap-delhi-1\" => relay.relay_id}, {for relay in module.relay_ap_hyderabad_1 : \"ap-hyderabad-1\" => relay.relay_id}, {for relay in module.relay_ap_ibaraki_1 : \"ap-ibaraki-1\" => relay.relay_id}, {for relay in module.relay_ap_kulai_2 : \"ap-kulai-2\" => relay.relay_id}, {for relay in module.relay_ap_melbourne_1 : \"ap-melbourne-1\" => relay.relay_id}, {for relay in module.relay_ap_mumbai_1 : \"ap-mumbai-1\" => relay.relay_id}, {for relay in module.relay_ap_osaka_1 : \"ap-osaka-1\" => relay.relay_id}, {for relay in module.relay_ap_seoul_1 : \"ap-seoul-1\" => relay.relay_id}, {for relay in module.relay_ap_seoul_2 : \"ap-seoul-2\" => relay.relay_id}, {for relay in module.relay_ap_singapore_1 : \"ap-singapore-1\" => relay.relay_id}, {for relay in module.relay_ap_singapore_2 : \"ap-singapore-2\" => relay.relay_id}, {for relay in module.relay_ap_suwon_1 : \"ap-suwon-1\" => relay.relay_id}, {for relay in module.relay_ap_sydney_1 : \"ap-sydney-1\" => relay.relay_id}, {for relay in module.relay_ap_tokyo_1 : \"ap-tokyo-1\" => relay.relay_id}, {for relay in module.relay_ca_montreal_1 : \"ca-montreal-1\" => relay.relay_id}, {for relay in module.relay_ca_toronto_1 : \"ca-toronto-1\" => relay.relay_id}, {for relay in module.relay_eu_amsterdam_1 : \"eu-amsterdam-1\" => relay.relay_id}, {for relay in module.relay_eu_budapest_1 : \"eu-budapest-1\" => relay.relay_id}, {for relay in module.relay_eu_crissier_1 : \"eu-crissier-1\" => relay.relay_id}, {for relay in module.relay_eu_dcc_dublin_1 : \"eu-dcc-dublin-1\" => relay.relay_id}, {for relay in module.relay_eu_dcc_dublin_2 : \"eu-dcc-dublin-2\" => relay.relay_id}, {for relay in module.relay_eu_dcc_milan_1 : \"eu-dcc-milan-1\" => relay.relay_id}, {for relay in module.relay_eu_dcc_milan_2 : \"eu-dcc-milan-2\" => relay.relay_id}, {for relay in module.relay_eu_dcc_rating_1 : \"eu-dcc-rating-1\" => relay.relay_id}, {for relay in module.relay_eu_dcc_rating_2 : \"eu-dcc-rating-2\" => relay.relay_id}, {for relay in module.relay_eu_dcc_zurich_1 : \"eu-dcc-zurich-1\" => relay.relay_id}, {for relay in module.relay_eu_frankfurt_1 : \"eu-frankfurt-1\" => relay.relay_id}, {for relay in module.relay_eu_frankfurt_2 : \"eu-frankfurt-2\" => relay.relay_id}, {for relay in module.relay_eu_jovanovac_1 : \"eu-jovanovac-1\" => relay.relay_id}, {for relay in module.relay_eu_madrid_1 : \"eu-madrid-1\" => relay.relay_id}, {for relay in module.relay_eu_madrid_2 : \"eu-madrid-2\" => relay.relay_id}, {for relay in module.relay_eu_madrid_3 : \"eu-madrid-3\" => relay.relay_id}, {for relay in module.relay_eu_marseille_1 : \"eu-marseille-1\" => relay.relay_id}, {for relay in module.relay_eu_milan_1 : \"eu-milan-1\" => relay.relay_id}, {for relay in module.relay_eu_paris_1 : \"eu-paris-1\" => relay.relay_id}, {for relay in module.relay_eu_stockholm_1 : \"eu-stockholm-1\" => relay.relay_id}, {for relay in module.relay_eu_turin_1 : \"eu-turin-1\" => relay.relay_id}, {for relay in module.relay_eu_zurich_1 : \"eu-zurich-1\" => relay.relay_id}, {for relay in module.relay_il_jerusalem_1 : \"il-jerusalem-1\" => relay.relay_id}, {for relay in module.relay_me_abudhabi_1 : \"me-abudhabi-1\" => relay.relay_id}, {for relay in module.relay_me_abudhabi_2 : \"me-abudhabi-2\" => relay.relay_id}, {for relay in module.relay_me_abudhabi_3 : \"me-abudhabi-3\" => relay.relay_id}, {for relay in module.relay_me_abudhabi_4 : \"me-abudhabi-4\" => relay.relay_id}, {for relay in module.relay_me_alain_1 : \"me-alain-1\" => relay.relay_id}, {for relay in module.relay_me_alrayyan_1 : \"me-alrayyan-1\" => relay.relay_id}, {for relay in module.relay_me_dcc_doha_1 : \"me-dcc-doha-1\" => relay.relay_id}, {for relay in module.relay_me_dcc_muscat_1 : \"me-dcc-muscat-1\" => relay.relay_id}, {for relay in module.relay_me_dubai_1 : \"me-dubai-1\" => relay.relay_id}, {for relay in module.relay_me_ibri_1 : \"me-ibri-1\" => relay.relay_id}, {for relay in module.relay_me_jeddah_1 : \"me-jeddah-1\" => relay.relay_id}, {for relay in module.relay_me_riyadh_1 : \"me-riyadh-1\" => relay.relay_id}, {for relay in module.relay_mx_monterrey_1 : \"mx-monterrey-1\" => relay.relay_id}, {for relay in module.relay_mx_queretaro_1 : \"mx-queretaro-1\" => relay.relay_id}, {for relay in module.relay_sa_bogota_1 : \"sa-bogota-1\" => relay.relay_id}, {for relay in module.relay_sa_riodejaneiro_1 : \"sa-riodejaneiro-1\" => relay.relay_id}, {for relay in module.relay_sa_santiago_1 : \"sa-santiago-1\" => relay.relay_id}, {for relay in module.relay_sa_saopaulo_1 : \"sa-saopaulo-1\" => relay.relay_id}, {for relay in module.relay_sa_valparaiso_1 : \"sa-valparaiso-1\" => relay.relay_id}, {for relay in module.relay_sa_vinhedo_1 : \"sa-vinhedo-1\" => relay.relay_id}, {for relay in module.relay_uk_cardiff_1 : \"uk-cardiff-1\" => relay.relay_id}, {for relay in module.relay_uk_gov_cardiff_1 : \"uk-gov-cardiff-1\" => relay.relay_id}, {for relay in module.relay_uk_gov_london_1 : \"uk-gov-london-1\" => relay.relay_id}, {for relay in module.relay_uk_london_1 : \"uk-london-1\" => relay.relay_id}, {for relay in module.relay_us_ashburn_1 : \"us-ashburn-1\" => relay.relay_id}, {for relay in module.relay_us_ashburn_2 : \"us-ashburn-2\" => relay.relay_id}, {for relay in module.relay_us_chicago_1 : \"us-chicago-1\" => relay.relay_id}, {for relay in module.relay_us_gov_ashburn_1 : \"us-gov-ashburn-1\" => relay.relay_id}, {for relay in module.relay_us_gov_chicago_1 : \"us-gov-chicago-1\" => relay.relay_id}, {for relay in module.relay_us_gov_phoenix_1 : \"us-gov-phoenix-1\" => relay.relay_id}, {for relay in module.relay_us_langley_1 : \"us-langley-1\" => relay.relay_id}, {for relay in module.relay_us_luke_1 : \"us-luke-1\" => relay.relay_id}, {for relay in module.relay_us_newark_1 : \"us-newark-1\" => relay.relay_id}, {for relay in module.relay_us_phoenix_1 : \"us-phoenix-1\" => relay.relay_id}, {for relay in module.relay_us_saltlake_2 : \"us-saltlake-2\" => relay.relay_id}, {for relay in module.relay_us_sanjose_1 : \"us-sanjose-1\" => relay.relay_id}, {for relay in module.relay_us_somerset_1 : \"us-somerset-1\" => relay.relay_id}, {for relay in module.relay_us_thames_1 : \"us-thames-1\" => relay.relay_id})}",
+    "relay_connectors": "${merge({for relay in module.connector_af_casablanca_1 : \"af-casablanca-1\" => relay.connector_id}, {for relay in module.connector_af_johannesburg_1 : \"af-johannesburg-1\" => relay.connector_id}, {for relay in module.connector_ap_batam_1 : \"ap-batam-1\" => relay.connector_id}, {for relay in module.connector_ap_chiyoda_1 : \"ap-chiyoda-1\" => relay.connector_id}, {for relay in module.connector_ap_chuncheon_1 : \"ap-chuncheon-1\" => relay.connector_id}, {for relay in module.connector_ap_chuncheon_2 : \"ap-chuncheon-2\" => relay.connector_id}, {for relay in module.connector_ap_dcc_canberra_1 : \"ap-dcc-canberra-1\" => relay.connector_id}, {for relay in module.connector_ap_dcc_gazipur_1 : \"ap-dcc-gazipur-1\" => relay.connector_id}, {for relay in module.connector_ap_delhi_1 : \"ap-delhi-1\" => relay.connector_id}, {for relay in module.connector_ap_hyderabad_1 : \"ap-hyderabad-1\" => relay.connector_id}, {for relay in module.connector_ap_ibaraki_1 : \"ap-ibaraki-1\" => relay.connector_id}, {for relay in module.connector_ap_kulai_2 : \"ap-kulai-2\" => relay.connector_id}, {for relay in module.connector_ap_melbourne_1 : \"ap-melbourne-1\" => relay.connector_id}, {for relay in module.connector_ap_mumbai_1 : \"ap-mumbai-1\" => relay.connector_id}, {for relay in module.connector_ap_osaka_1 : \"ap-osaka-1\" => relay.connector_id}, {for relay in module.connector_ap_seoul_1 : \"ap-seoul-1\" => relay.connector_id}, {for relay in module.connector_ap_seoul_2 : \"ap-seoul-2\" => relay.connector_id}, {for relay in module.connector_ap_singapore_1 : \"ap-singapore-1\" => relay.connector_id}, {for relay in module.connector_ap_singapore_2 : \"ap-singapore-2\" => relay.connector_id}, {for relay in module.connector_ap_suwon_1 : \"ap-suwon-1\" => relay.connector_id}, {for relay in module.connector_ap_sydney_1 : \"ap-sydney-1\" => relay.connector_id}, {for relay in module.connector_ap_tokyo_1 : \"ap-tokyo-1\" => relay.connector_id}, {for relay in module.connector_ca_montreal_1 : \"ca-montreal-1\" => relay.connector_id}, {for relay in module.connector_ca_toronto_1 : \"ca-toronto-1\" => relay.connector_id}, {for relay in module.connector_eu_amsterdam_1 : \"eu-amsterdam-1\" => relay.connector_id}, {for relay in module.connector_eu_budapest_1 : \"eu-budapest-1\" => relay.connector_id}, {for relay in module.connector_eu_crissier_1 : \"eu-crissier-1\" => relay.connector_id}, {for relay in module.connector_eu_dcc_dublin_1 : \"eu-dcc-dublin-1\" => relay.connector_id}, {for relay in module.connector_eu_dcc_dublin_2 : \"eu-dcc-dublin-2\" => relay.connector_id}, {for relay in module.connector_eu_dcc_milan_1 : \"eu-dcc-milan-1\" => relay.connector_id}, {for relay in module.connector_eu_dcc_milan_2 : \"eu-dcc-milan-2\" => relay.connector_id}, {for relay in module.connector_eu_dcc_rating_1 : \"eu-dcc-rating-1\" => relay.connector_id}, {for relay in module.connector_eu_dcc_rating_2 : \"eu-dcc-rating-2\" => relay.connector_id}, {for relay in module.connector_eu_dcc_zurich_1 : \"eu-dcc-zurich-1\" => relay.connector_id}, {for relay in module.connector_eu_frankfurt_1 : \"eu-frankfurt-1\" => relay.connector_id}, {for relay in module.connector_eu_frankfurt_2 : \"eu-frankfurt-2\" => relay.connector_id}, {for relay in module.connector_eu_jovanovac_1 : \"eu-jovanovac-1\" => relay.connector_id}, {for relay in module.connector_eu_madrid_1 : \"eu-madrid-1\" => relay.connector_id}, {for relay in module.connector_eu_madrid_2 : \"eu-madrid-2\" => relay.connector_id}, {for relay in module.connector_eu_madrid_3 : \"eu-madrid-3\" => relay.connector_id}, {for relay in module.connector_eu_marseille_1 : \"eu-marseille-1\" => relay.connector_id}, {for relay in module.connector_eu_milan_1 : \"eu-milan-1\" => relay.connector_id}, {for relay in module.connector_eu_paris_1 : \"eu-paris-1\" => relay.connector_id}, {for relay in module.connector_eu_stockholm_1 : \"eu-stockholm-1\" => relay.connector_id}, {for relay in module.connector_eu_turin_1 : \"eu-turin-1\" => relay.connector_id}, {for relay in module.connector_eu_zurich_1 : \"eu-zurich-1\" => relay.connector_id}, {for relay in module.connector_il_jerusalem_1 : \"il-jerusalem-1\" => relay.connector_id}, {for relay in module.connector_me_abudhabi_1 : \"me-abudhabi-1\" => relay.connector_id}, {for relay in module.connector_me_abudhabi_2 : \"me-abudhabi-2\" => relay.connector_id}, {for relay in module.connector_me_abudhabi_3 : \"me-abudhabi-3\" => relay.connector_id}, {for relay in module.connector_me_abudhabi_4 : \"me-abudhabi-4\" => relay.connector_id}, {for relay in module.connector_me_alain_1 : \"me-alain-1\" => relay.connector_id}, {for relay in module.connector_me_alrayyan_1 : \"me-alrayyan-1\" => relay.connector_id}, {for relay in module.connector_me_dcc_doha_1 : \"me-dcc-doha-1\" => relay.connector_id}, {for relay in module.connector_me_dcc_muscat_1 : \"me-dcc-muscat-1\" => relay.connector_id}, {for relay in module.connector_me_dubai_1 : \"me-dubai-1\" => relay.connector_id}, {for relay in module.connector_me_ibri_1 : \"me-ibri-1\" => relay.connector_id}, {for relay in module.connector_me_jeddah_1 : \"me-jeddah-1\" => relay.connector_id}, {for relay in module.connector_me_riyadh_1 : \"me-riyadh-1\" => relay.connector_id}, {for relay in module.connector_mx_monterrey_1 : \"mx-monterrey-1\" => relay.connector_id}, {for relay in module.connector_mx_queretaro_1 : \"mx-queretaro-1\" => relay.connector_id}, {for relay in module.connector_sa_bogota_1 : \"sa-bogota-1\" => relay.connector_id}, {for relay in module.connector_sa_riodejaneiro_1 : \"sa-riodejaneiro-1\" => relay.connector_id}, {for relay in module.connector_sa_santiago_1 : \"sa-santiago-1\" => relay.connector_id}, {for relay in module.connector_sa_saopaulo_1 : \"sa-saopaulo-1\" => relay.connector_id}, {for relay in module.connector_sa_valparaiso_1 : \"sa-valparaiso-1\" => relay.connector_id}, {for relay in module.connector_sa_vinhedo_1 : \"sa-vinhedo-1\" => relay.connector_id}, {for relay in module.connector_uk_cardiff_1 : \"uk-cardiff-1\" => relay.connector_id}, {for relay in module.connector_uk_gov_cardiff_1 : \"uk-gov-cardiff-1\" => relay.connector_id}, {for relay in module.connector_uk_gov_london_1 : \"uk-gov-london-1\" => relay.connector_id}, {for relay in module.connector_uk_london_1 : \"uk-london-1\" => relay.connector_id}, {for relay in module.connector_us_ashburn_1 : \"us-ashburn-1\" => relay.connector_id}, {for relay in module.connector_us_ashburn_2 : \"us-ashburn-2\" => relay.connector_id}, {for relay in module.connector_us_chicago_1 : \"us-chicago-1\" => relay.connector_id}, {for relay in module.connector_us_gov_ashburn_1 : \"us-gov-ashburn-1\" => relay.connector_id}, {for relay in module.connector_us_gov_chicago_1 : \"us-gov-chicago-1\" => relay.connector_id}, {for relay in module.connector_us_gov_phoenix_1 : \"us-gov-phoenix-1\" => relay.connector_id}, {for relay in module.connector_us_langley_1 : \"us-langley-1\" => relay.connector_id}, {for relay in module.connector_us_luke_1 : \"us-luke-1\" => relay.connector_id}, {for relay in module.connector_us_newark_1 : \"us-newark-1\" => relay.connector_id}, {for relay in module.connector_us_phoenix_1 : \"us-phoenix-1\" => relay.connector_id}, {for relay in module.connector_us_saltlake_2 : \"us-saltlake-2\" => relay.connector_id}, {for relay in module.connector_us_sanjose_1 : \"us-sanjose-1\" => relay.connector_id}, {for relay in module.connector_us_somerset_1 : \"us-somerset-1\" => relay.connector_id}, {for relay in module.connector_us_thames_1 : \"us-thames-1\" => relay.connector_id})}"
+  }
+}
