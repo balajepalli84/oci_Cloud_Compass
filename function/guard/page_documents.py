@@ -7,7 +7,7 @@ class PageDocuments:
         self.base = base
         self.ctx, self.namespace, self.prefix = ctx, namespace, prefix
         self.routes = [(path,ObjectStore(ctx,namespace,prefix+"-"+bucket)) for path,bucket in
-                       (("portal-alerts/","alerts"),("audit-detections/","alerts"),("registry-activity/","alerts"),("privileged-access/policy-alerts","alerts"),
+                       (("portal-alerts/","alerts"),("audit-detections/","alerts"),("privileged-access/policy-alerts","alerts"),
                         ("risk-reviews/","reviews"),("risk-events/","access-events"),("overview/","overview"))]
 
     def select(self, name):

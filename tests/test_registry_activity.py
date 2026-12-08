@@ -22,3 +22,10 @@ def test_push_age_and_missing_timestamp():
     assert stale_push(repo, now) is None
     repo.image_count = 0
     assert stale_push(repo, now).details["last_push"] is None
+
+
+def test_registry_reader_uses_the_regional_workers_primary_store():
+    from guard.page_documents import PageDocuments
+    base = object()
+    pages = PageDocuments(base, None, "namespace", "compass")
+    assert pages.select("registry-activity/2026-12-08/") is base
