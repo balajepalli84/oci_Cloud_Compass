@@ -32,9 +32,12 @@ jobs:
                   source = Path(file.relative_to(tree))
                   assert source.read_bytes().replace(b"\r\n", b"\n") == file.read_bytes().replace(b"\r\n", b"\n"), source
           PY
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
       - name: Test the packaged Linux runtime
         run: |
-          python3.12 -m venv "$RUNNER_TEMP/compass-test"
+          python -m venv "$RUNNER_TEMP/compass-test"
           "$RUNNER_TEMP/compass-test/bin/python" -m pip install 'pytest>=8,<10'
           export PYTHONPATH="$RUNNER_TEMP/compass/function:$RUNNER_TEMP/compass/python"
           "$RUNNER_TEMP/compass-test/bin/python" -m pytest tests -q
