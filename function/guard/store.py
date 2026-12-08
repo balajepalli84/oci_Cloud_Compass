@@ -93,6 +93,18 @@ class ObjectStore:
                 return None
             raise
 
+    def document_page(self, prefix, start, limit):
+        if start and not start.startswith(prefix):
+            raise ValueError("Invalid object continuation")
+        page = self._c.list_objects(self.namespace, self.bucket, prefix=prefix, start=start,
+                                    fields="name,timeCreated", limit=limit).data
+        def read(obj):
+            row = self.get_json(obj.name)
+            if row is not None:
+                return {**row, "created_at": obj.time_created.isoformat() if obj.time_created else None}
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            return [row for row in pool.map(read, page.objects) if row is not None], page.next_start_with
+
     def list(self, prefix: str) -> list[str]:
         """Object names under a prefix (pages through the whole listing)."""
         names: list[str] = []
@@ -181,6 +193,10 @@ class MemoryStore:
 
     def uri(self, name):
         return f"memory://{self.bucket}/{name}"
+
+    def document_page(self, prefix, start, limit):
+        names, following = self.list_page(prefix, start, limit)
+        return [self.get_json(name) for name in names], following
 
     def list(self, prefix):
         return sorted(k for k in self.data if k.startswith(prefix))

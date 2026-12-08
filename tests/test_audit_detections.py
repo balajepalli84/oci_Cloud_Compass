@@ -79,3 +79,24 @@ def test_key_requires_success_and_identified_key_and_shares_notification():
     assert len(store.list("portal-alerts/")) == len(store.list("risk-events/")) == 1
     row = describe(store.get_json(store.list("audit-detections/")[0]))
     assert row["rule"] == "AD-035" and row["review"] and "Vault:" in row["evidence"][1]
+
+def test_audit_history_includes_all_dates_and_resumes():
+    from types import SimpleNamespace
+    from urllib.parse import urlencode
+    import json
+    from guard import admin
+    store = MemoryStore()
+    for n in range(43):
+        day = "2026-12-07" if n < 40 else "2026-12-08"
+        store.put_json(f"audit-detections/{day}/AD-036/{n}.json", {"rule":"AD-036","event_id":str(n),"event_time":day})
+    svc = SimpleNamespace(store=store)
+    route = "/admin/api/admin/audit-detections"
+    def read(url):
+        code, _, raw = admin.serve(svc, "GET", url, {"x-admin-user":"tester"})
+        assert code == 200
+        return json.loads(raw)
+    first = read(route)
+    last = read(route+"?"+urlencode({"next":first["next"]}))
+    assert len(first["items"]) == 40 and last["next"] is None
+    assert {r["event_id"] for r in first["items"]+last["items"]} == {str(i) for i in range(43)}
+    assert len(read(route+"?day=2026-12-08")["items"]) == 3

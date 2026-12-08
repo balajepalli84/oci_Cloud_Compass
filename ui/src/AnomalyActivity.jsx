@@ -48,7 +48,8 @@ function AuditDetails({item}) {
     <h3>Audit record</h3>
     <dl className="anomaly-details">
       <dt>Operation</dt><dd><strong>{item.event_name}</strong>{item.action && ` · ${item.action}`}{item.status && ` · HTTP ${item.status}`}</dd>
-      <dt>Time</dt><dd>{formatTime(item.event_time)}</dd>
+      <dt>Created</dt><dd>{formatTime(item.created_at)}</dd>
+      <dt>Event time</dt><dd>{formatTime(item.event_time)}</dd>
       <dt>Region</dt><dd>{region || "Unavailable"}</dd>
       <dt>Audit event ID</dt><dd><code>{item.event_id}</code></dd>
       {item.request_id && <><dt>OCI request ID</dt><dd><code>{item.request_id}</code></dd></>}
@@ -70,34 +71,57 @@ const columns=[
   {key:"increase",label:"Increase",get:row=>money(row.increase),sort:row=>Number(row.increase),w:12},
 ];
 
+function useAnomalyHistory(api, route) {
+  const [page, setPage] = useState({items:[], loading:true});
+  const active = React.useRef(null);
+  useEffect(() => {
+    const request = {busy:true};
+    active.current = request;
+    setPage({items:[], loading:true});
+    api("GET", route).then(data => {
+      if (active.current === request) setPage({...data, loading:false});
+    }).catch(error => {
+      if (active.current === request) setPage({items:[], loading:false, error:error.message});
+    }).finally(() => { request.busy = false; });
+    return () => { active.current = null; };
+  }, [api, route]);
+  async function more() {
+    const request = active.current;
+    if (!page.next || !request || request.busy) return;
+    request.busy = true;
+    setPage(p => ({...p, loading:true, error:null}));
+    try {
+      const data = await api("GET", route + "?next=" + encodeURIComponent(page.next));
+      if (active.current === request) setPage(p => ({...data, items:[...p.items, ...data.items], loading:false}));
+    } catch (error) {
+      if (active.current === request) setPage(p => ({...p, error:error.message, loading:false}));
+    } finally { request.busy = false; }
+  }
+  return [page, more];
+}
+
+const createdColumn = {key:"created_at", label:"Created", get:r=>formatTime(r.created_at), sort:r=>r.created_at || ""};
+
 function AuditActivity({api,Table,Drawer,search}) {
-  const [day,setDay]=useState(()=>new Date().toISOString().slice(0,10));
-  const [result,setResult]=useState(null);
+  const [result, more] = useAnomalyHistory(api, "audit-detections");
   const [selected,setSelected]=useState(null);
-  useEffect(()=>{
-    let active=true;
-    setResult(null);
-    if(day) api("GET","audit-detections?day="+encodeURIComponent(day))
-      .then(data=>{if(active)setResult(data);})
-      .catch(err=>{if(active)setResult({error:err.message});});
-    return ()=>{active=false;};
-  },[api,day]);
   const cols=[
-    {key:"event_time",label:"Detected",get:r=>formatTime(r.event_time),sort:r=>r.event_time},
+    createdColumn,
     {key:"rule",label:"Rule",get:r=>r.rule}, {key:"title",label:"Detection",get:r=>r.title},
     {key:"severity",label:"Severity",get:r=>r.severity,sort:r=>severityRank[r.severity] || 0,render:r=><Severity level={r.severity}/>},
     {key:"actor",label:"Principal",get:r=>r.actor?.principal_name || r.actor?.principal_id || "Unavailable"},
   ];
-  return <><label>Audit date (UTC) <input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label>
-    {result?.error ? <p role="alert">{result.error}</p> : <Table rows={result?.items || []} cols={cols} q={search}
-      onRow={setSelected} defaultSort={{key:"event_time",dir:-1}} loading={Boolean(day) && !result} empty="No matching Audit detections."/>}
+  return <>{result.error && <p role="alert">{result.error}</p>}
+    <Table cols={cols} rows={result.items} q={search} onRow={setSelected}
+      more={!!result.next} onMore={more} historyError={!!result.error} loading={result.loading}
+      defaultSort={{key:"title",dir:1}} empty="No matching detections."/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
       <AuditDetails item={selected}/>
     </Drawer>}</>;
 }
 
 export default function AnomalyActivity(props) {
-  const [view,setView]=useState("cost");
+  const [view,setView]=useState("audit");
   return <section><h2>Anomaly Activity</h2><div className="view-toggle" role="group" aria-label="Anomaly type">
     {[["cost","Service cost"],["audit","Audit detections"],["registry","Container Registry"]].map(([id,label])=><button key={id} aria-pressed={view===id}
       onClick={()=>setView(id)}>{label}</button>)}</div>
@@ -105,34 +129,26 @@ export default function AnomalyActivity(props) {
 }
 
 function RegistryActivity({api, Table, Drawer, search}) {
-  const [day,setDay]=useState(()=>new Date().toISOString().slice(0,10));
-  const [result,setResult]=useState(null);
+  const [result, more] = useAnomalyHistory(api, "registry-activity");
   const [selected,setSelected]=useState(null);
-  useEffect(()=>{
-    let active=true;
-    setResult(null);
-    if(day) api("GET","registry-activity?day="+encodeURIComponent(day))
-      .then(data=>{if(active)setResult(data);})
-      .catch(error=>{if(active)setResult({error:error.message});});
-    return ()=>{active=false;};
-  },[api,day]);
   const cols=[
+    createdColumn,
     {key:"resource_name",label:"Repository",get:r=>r.resource_name},
     {key:"region",label:"Region",get:r=>r.region},
     {key:"last_push",label:"Last push",get:r=>r.last_push ? formatTime(r.last_push) : "No recorded push"},
     {key:"days",label:"Days inactive",get:r=>r.days},
   ];
-  return <><label>Scan date (UTC) <input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label>
-    {result?.error ? <p role="alert">{result.error}</p> : <Table cols={cols} rows={result?.items || []} q={search}
-      onRow={setSelected} loading={Boolean(day) && !result} defaultSort={{key:"days",dir:-1}}
-      empty="No stale repositories recorded for this date."/>}
+  return <>{result.error && <p role="alert">{result.error}</p>}
+    <Table cols={cols} rows={result.items} q={search} onRow={setSelected}
+      more={!!result.next} onMore={more} historyError={!!result.error} loading={result.loading}
+      defaultSort={{key:"resource_name",dir:1}} empty="No matching detections."/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
       <h2>{selected.resource_name}</h2><Severity level="LOW"/> · AD-033
       <h3>Why Compass flagged this</h3><p>{selected.title}. The threshold is 90 days.</p>
       <dl className="anomaly-details"><dt>Repository</dt><dd><Reference id={selected.resource_ocid} name={selected.resource_name} region={selected.region}/></dd>
       <dt>Compartment</dt><dd><Reference id={selected.compartment_id} region={selected.region}/></dd>
       <dt>Region</dt><dd>{selected.region}</dd><dt>Images</dt><dd>{selected.image_count}</dd>
-      <dt>Created</dt><dd>{formatTime(selected.created)}</dd><dt>Last push</dt><dd>{selected.last_push ? formatTime(selected.last_push) : "No recorded push"}</dd>
+      <dt>Detection created</dt><dd>{formatTime(selected.created_at)}</dd><dt>Repository created</dt><dd>{formatTime(selected.created)}</dd><dt>Last push</dt><dd>{selected.last_push ? formatTime(selected.last_push) : "No recorded push"}</dd>
       <dt>Observed</dt><dd>{formatTime(selected.event_time)}</dd></dl>
     </Drawer>}</>;
 }
@@ -151,7 +167,7 @@ function CostActivity({api,Table,Drawer,search}) {
     <p className="mute">Services whose daily spend increased by more than $50 USD in a tenancy. The latest seven comparisons use OCI billing dates.</p>
     {error && <p role="alert">Cost anomalies could not be loaded. {error}</p>}
     <Table rows={result?.items || []} cols={columns} q={search} onRow={setSelected}
-      loading={!result && !error} defaultSort={{key:"day",dir:-1}}
+      loading={!result && !error} defaultSort={{key:"increase",dir:-1}}
       empty={result?.latestComparedDay ? "No anomalies match." : "No completed comparisons are available."}/>
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
       <h2>{selected.service}</h2>

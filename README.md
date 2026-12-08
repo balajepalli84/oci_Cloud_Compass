@@ -76,6 +76,8 @@ For a suppression error, check the HTTP status. **405** means the API Gateway ro
 
 ## Anomaly Activity
 
+Audit detections and registry observations span all retained dates. The Created column shows when Compass saved each record in your browser’s time zone. Open a detection for its original event time. Use Next to browse more records.
+
 With Audit ingestion enabled, open **Anomaly Activity** and select an alert to see its trigger, actor, scope, evidence and review steps. A single firewall change produces the highest applicable network alert. Private CIDRs, rule reordering and unsuccessful calls do not trigger these checks.
 
 | Rule | Severity | Trigger |

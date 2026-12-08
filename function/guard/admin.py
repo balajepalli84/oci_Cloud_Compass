@@ -804,7 +804,17 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         if user.startswith("unknown ("):
             return _j(403, {"error":"Sign in to view Audit detections."})
         try:
-            day = date.fromisoformat(dict(parse_qsl(parsed_url.query)).get("day", "")).isoformat()
+            query = dict(parse_qsl(parsed_url.query))
+            if "day" not in query:
+                token = query.get("next")
+                if token and len(token) > 8192:
+                    raise ValueError("Invalid continuation")
+                store = svc.store.select(route + "/") if hasattr(svc.store, "select") else svc.store
+                items, following = store.document_page(route + "/", token, 40)
+                if route == "audit-detections":
+                    items = [describe(item) for item in items]
+                return _j(200, {"items": items, "next": following})
+            day = date.fromisoformat(query["day"]).isoformat()
         except ValueError:
             return _j(400, {"error":"Select a valid UTC date."})
         if route == "registry-activity":

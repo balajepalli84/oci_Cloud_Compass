@@ -417,6 +417,17 @@ class NoSqlStore:
         names = [name for name in self.list(prefix) if start is None or name >= start]
         return names[:limit], names[limit] if len(names) > limit else None
 
+    def document_page(self, prefix, token, limit):
+        table = self._table(prefix)
+        request = QueryDetails(
+            statement=(f"DECLARE $root STRING; $prefix STRING; SELECT t.name, t.content, t.parts, t.blobid, t.stamp "
+                       f"FROM {table} t WHERE t.kind = 'object' AND t.rootkey = $root AND starts_with(t.name, $prefix)"),
+            compartment_id=self.compartment_id, consistency="EVENTUAL",
+            variables={"$root": self._index(self._scope(prefix, 1)), "$prefix": prefix})
+        result = self.client.query(request, limit=limit, **({"page": token} if token else {}))
+        return [{**json.loads(self._content(table, row)), "created_at": row["stamp"]}
+                for row in result.data.items], result.headers.get("opc-next-page")
+
     def inventory(self, prefix):
         return [(row["name"], row["versionid"]) for row in self._list(prefix, "name, versionid")]
 
