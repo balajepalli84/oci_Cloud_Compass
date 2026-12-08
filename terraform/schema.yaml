@@ -128,10 +128,12 @@ variables:
     title: Identity Domain URL
     description: Copy the HTTPS Domain URL from Identity & Security → Domains → your sign-in domain.
     required: true
+  audit_region_name:
+    type: string
+    visible: false
   admin_audit_regions:
-    type: array
-    items:
-      type: string
+    type: list
+    valueType: audit_region_name
     title: Restrict regional Audit coverage
     description: Leave empty for all ready subscriptions. For a region-restricted tenancy enter permitted OCI region names. The home connector is always included when ingestion is active.
   activate_ingestion:
