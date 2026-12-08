@@ -17,6 +17,7 @@
   "DeleteResponderRecipe",
   "DeleteTarget",
   "DisableKey",
+  "LaunchInstance",
   "ScheduleKeyDeletion",
   "ScheduleSecretDeletion",
   "ScheduleVaultDeletion",

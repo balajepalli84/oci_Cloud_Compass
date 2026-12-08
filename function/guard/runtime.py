@@ -48,7 +48,7 @@ def _services(role: str) -> Services:
     svc = Services(
         ctx=ctx,
         store=open_data(env["FINDINGS_BUCKET"], retention={p: findings_days for p in
-                        ("findings/", "summaries/", "runs/", "report-findings/")}),
+                        ("findings/", "summaries/", "runs/", "report-findings/")} | {"compute-launch-windows/": 2}),
         config_store=open_data(env["CONFIG_BUCKET"], versions=True),
         notifier=TopicNotifier(ctx, ctx.default_region),
         default_topic_id=env.get("DEFAULT_TOPIC_ID", ""),

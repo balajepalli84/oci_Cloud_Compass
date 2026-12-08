@@ -61,7 +61,7 @@ jobs:
           proxypid=$!
           timeout 60 bash -c 'until (: >/dev/tcp/127.0.0.1/8080) 2>/dev/null; do sleep 1; done' || { cat "$RUNNER_TEMP/kvproxy.log"; exit 1; }
           export COMPASS_NOSQL_ENDPOINT=http://127.0.0.1:8080
-          "$RUNNER_TEMP/compass-test/bin/python" -m pytest tests/test_audit_detections.py tests/test_registry_activity.py tests/test_http_identity.py tests/test_release_controls.py tests/v3 -q -ra --junitxml="$RUNNER_TEMP/tests.xml"
+          "$RUNNER_TEMP/compass-test/bin/python" -m pytest tests/test_infrastructure_detections.py tests/test_audit_detections.py tests/test_registry_activity.py tests/test_http_identity.py tests/test_release_controls.py tests/v3 -q -ra --junitxml="$RUNNER_TEMP/tests.xml"
           python -c "import os, xml.etree.ElementTree as ET; assert not ET.parse(os.environ['RUNNER_TEMP']+'/tests.xml').findall('.//skipped'), 'Tests were skipped'"
       - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:

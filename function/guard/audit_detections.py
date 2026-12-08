@@ -4,6 +4,7 @@ import json
 import os
 import re
 
+from . import infrastructure_detections as infra
 from .alert_hub import publish
 from .changes import parse_ts
 from .ocid_names import OCID, label
@@ -37,7 +38,9 @@ def resource_parts(resource_id):
 def describe(incident):
     """Read-time compatibility for immutable incidents recorded before richer evidence."""
     item = {**resource_parts(incident.get("resource_id")), **incident}
-    item["reason"] = REASONS.get(item["rule"])
+    item["reason"] = infra.REASONS.get(item["rule"]) or REASONS.get(item["rule"])
+    if item["rule"] in infra.CATALOG:
+        item["review"] = infra.COMPUTE_REVIEW if item["rule"] in {"AD-039", "AD-040"} else infra.NET_REVIEW
     if item["rule"] == "AD-034":
         item["review"] = ["Confirm the actor and timestamp against an approved storage change.",
                           "Review overwrites and deletes after suspension. If the change was unintended, restore versioning and verify recovery coverage for that interval."]
@@ -48,30 +51,6 @@ def describe(incident):
     if item["rule"] == "AD-002" and not item.get("subject") and rid.startswith("ocid1.user."):
         item["subject"] = {"kind": "User", "id": rid}
     return item
-
-
-def exposed_ports(rules):
-    """Compare reachability per port, including rules for all TCP ports."""
-    ports = set()
-    for rule in rules:
-        if not isinstance(rule, dict) or rule.get("source") not in {"0.0.0.0/0", "::/0"}:
-            continue
-        if rule.get("direction", "INGRESS") != "INGRESS" or str(rule.get("protocol")) not in {"6", "all"}:
-            continue
-        options = rule.get("tcpOptions") or {}
-        span = options.get("destinationPortRange") or {}
-        low, high = span.get("min", 0), span.get("max", 65535)
-        if isinstance(low, int) and isinstance(high, int):
-            ports.update((rule["source"], p) for p in (22, 3389, 1521, 5432) if low <= p <= high)
-    return ports
-
-
-def ingress_opened(op, before, after):
-    field = "ingressSecurityRules" if "SecurityList" in op else "securityRules"
-    new, old = after.get(field), before.get(field)
-    if not isinstance(new, list) or (op.startswith("Update") and not isinstance(old, list)):
-        return False
-    return bool(exposed_ports(new) - exposed_ports(old or []))
 
 
 def public_bucket(op, before, after):
@@ -122,7 +101,7 @@ def release_event(event):
                 and (event.get("details") or {}).get("bucketName") == bucket)
 
 
-RULES = (
+RULES = infra.RULES + (
     ("AD-034", "Bucket versioning suspended", "HIGH", "T1490", {"UpdateBucket"},
      lambda op, before, after: before.get("versioning") == "Enabled" and after.get("versioning") == "Suspended"),
     ("AD-035", "Encryption key disabled", "HIGH", None, {"DisableKey"}, None),
@@ -140,7 +119,6 @@ RULES = (
       "UpdateTargetResponderRecipeResponderRule", "UpdateConfiguration"}, guard_weakened),
     ("AD-021", "Bucket made public", "HIGH", "T1530", {"CreateBucket", "UpdateBucket"}, public_bucket),
     ("AD-024", "Key, secret or vault deletion scheduled", "HIGH", "T1485", {"ScheduleKeyDeletion", "ScheduleSecretDeletion", "ScheduleVaultDeletion"}, None),
-    ("AD-027", "Administrative port opened to the internet", "HIGH", "T1133", {"CreateSecurityList", "UpdateSecurityList", "AddNetworkSecurityGroupSecurityRules", "UpdateNetworkSecurityGroupSecurityRules"}, ingress_opened),
 )
 
 
@@ -157,6 +135,8 @@ def record(store, event, identities):
     before, after = (state.get(k) or {} for k in ("previous", "current"))
     if not isinstance(before, dict) or not isinstance(after, dict):
         return 0
+    if op in infra.NETWORK or op in infra.LAUNCH:
+        return infra.record(store, event, op, before, after)
     count = 0
     for rule, title, severity, technique, operations, condition in RULES:
         if op not in operations or (rule == "AD-018" and "cloudguard" not in (event.get("event_type") or "").lower()):
@@ -206,10 +186,6 @@ def record(store, event, identities):
             incident["evidence"] = sorted(s for s in new_statements(before, after)
                                           if (policy_grant if rule == "AD-004" else cross_tenancy)(
                                               "CreatePolicy", {}, {"statements":[s]}))
-        elif rule == "AD-027":
-            field = "ingressSecurityRules" if "SecurityList" in op else "securityRules"
-            incident["evidence"] = [f"{source} → TCP {port}" for source, port in sorted(
-                exposed_ports(after[field]) - exposed_ports(before.get(field) or []))]
         elif rule == "AD-034":
             incident["evidence"] = ["Versioning before: Enabled", "Versioning after: Suspended"]
         elif rule == "AD-035":

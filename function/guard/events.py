@@ -235,6 +235,22 @@ def parse_entry(raw) -> dict | None:
     is_audit = bool(ident or (raw.get("specversion") and _d(raw, "oracle")))
     state = _d(d, "stateChange")
     details = {k: v for k, v in add.items() if isinstance(v, str)}
+    if is_audit and name == "LaunchInstance":
+        params = _d(req, "parameters")
+        for source in (params, add):
+            config = _d(source, "shapeConfig")
+            for key in ("shape", "ocpus", "memoryInGBs", "gpus"):
+                value = config.get(key, source.get(key))
+                if isinstance(value, list) and len(value) == 1:
+                    value = value[0]
+                if type(value) in (int, float, str):
+                    details[key] = value
+    if is_audit and name == "AddNetworkSecurityGroupSecurityRules" and not _d(state, "current").get("securityRules"):
+        rules = _d(req, "parameters").get("securityRules")
+        if isinstance(rules, list):
+            state = {**state, "current": {**_d(state, "current"), "securityRules": [
+                {k: row[k] for k in ("direction", "sourceType", "source", "protocol", "tcpOptions", "udpOptions") if k in row}
+                for row in rules if isinstance(row, dict)]}}
     for key in ("auditEventMapValue", "adminValuesRemoved", "adminValuesAdded"):
         if isinstance(add.get(key), dict):
             details[key] = json.dumps(add[key], separators=(",", ":"))
