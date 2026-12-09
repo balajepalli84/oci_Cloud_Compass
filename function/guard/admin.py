@@ -979,6 +979,34 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         if not isinstance(rows, list) or not 1 <= len(rows) <= 100 or any(
                 not isinstance(r, dict) or not isinstance(r.get("key"), str) or not 0 < len(r["key"]) <= 600 for r in rows):
             return _j(400, {"error": "Invalid findings selection."})
+        filters = payload.get("filters")
+        if not isinstance(filters, list) or not filters or any(
+                not isinstance(f, dict) or not isinstance(f.get("value"), str) or not f["value"].strip()
+                or f.get("label") not in {"Search", "Category", "CIS", "Severity", "Rule", "Resource", "State",
+                                         "Type", "Resource type", "Compartment", "Region", "First seen", "Last seen"}
+                for f in filters):
+            return _j(400, {"error": "Apply a Findings filter and review the matches before confirming."})
+        categories = [f["value"].strip().casefold() for f in filters if f["label"] == "Category"]
+        if categories:
+            config, _ = _read(svc)
+            configured = {r["id"]: r.get("categories") or [] for r in (config or {}).get("rules", [])}
+        for row in rows:
+            rid, sep, rest = row["key"].partition("|")
+            resource = rest.partition("|")[0]
+            if not sep or not resource or rid != row.get("rule_id") or resource != row.get("resource_id"):
+                return _j(400, {"error": "A finding no longer matches the selected resource. Refresh the results."})
+            if categories:
+                labels = configured.get(rid, [])
+                if isinstance(labels, str):
+                    labels = labels.split(",")
+                if any(c not in {label.strip().casefold() for label in labels} for c in categories):
+                    return _j(400, {"error": "A selected finding falls outside the configured category."})
+            for f in filters:
+                if f["label"] in {"Rule", "Search"}:
+                    terms = f["value"].lower().split() if f["label"] == "Search" else [f["value"].strip().lower()]
+                    for term in terms:
+                        if re.fullmatch(r"(?:cis|nist|tag|cus|gov|net|sto|pa|ad|obp)-(?:[a-z]+-)?[0-9]+(?:[.-][a-z0-9]+)*", term) and term != rid.lower():
+                            return _j(400, {"error": "A selected finding falls outside the rule filter."})
         old, etag = read_suppressions(svc)
         new, changed = dict(old), {}
         timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")

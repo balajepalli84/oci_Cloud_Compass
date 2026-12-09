@@ -13,7 +13,7 @@ import { sampleModel } from "./sample.js";
 import ActionButton, { Pending } from "./ActionButton.jsx";
 import { ResourceTracker } from "./Operations.jsx";
 import { AuditReportStatus, useAuditReportJob } from "./AuditReport.jsx";
-import { categoryKey, categoryOptions, findingCategories, hasCategory, labelsFor, parseCategories } from "./categories.js";
+import { categoryKey, categoryOptions, hasCategory, labelsFor, parseCategories } from "./categories.js";
 import { activityCategoryLabel, activityFeed, activityFields, categorizeActivity, currentIgnoredFields, exactPath, firstSeenByScan } from "./activity.js";
 import oracleLogo from "./oracle-symbol.png";
 
@@ -67,7 +67,12 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   const active = cols.map((c, i) => [i, (filters[c.key] || "").toLowerCase().trim()]).filter(([, f]) => f);
   const shown = useMemo(() => {
-    const out = prepared.filter((p) => terms.every((t) => p.hay.includes(t)) && active.every(([i, f]) => p.vals[i].includes(f)));
+    const isRuleId = value => findingsPaging && /^(?:cis|nist|tag|cus|gov|net|sto|pa|ad|obp)-(?:[a-z]+-)?[0-9]+(?:[.-][a-z0-9]+)*$/i.test(value);
+    const out = prepared.filter(p => {
+      const rule = String(p.r.rule_id || "").toLowerCase();
+      return terms.every(t => isRuleId(t) ? rule === t : p.hay.includes(t)) &&
+        active.every(([i, f]) => cols[i].key === "rule" && isRuleId(f) ? rule === f : p.vals[i].includes(f));
+    });
     const c = cols.find((x) => x.key === sort.key);
     if (c) {
       const k = (p) => (c.sort ? c.sort(p.r) : String(c.get(p.r) ?? "").toLowerCase());
@@ -120,20 +125,36 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
   }))];
   const [bulk, setBulk] = useState(null), [reason,setReason] = useState(""), [bulkExpiry,setBulkExpiry] = useState("");
   const signature=JSON.stringify([q,filters,scope,extraFilters.map(f=>[f.label,f.value])]);
+  const eligible = chips.some(f => f.label !== "View" && String(f.value ?? "").trim());
+  const selection = useRef(null);
+  selection.current = {signature, eligible, loading, historyError, keys: bulk && onBulk ? new Set(shown.map(p => p.r.key)) : null};
+  useEffect(() => () => { selection.current = null; }, []);
   useEffect(()=>{
-    if (!bulk || bulk.rows || bulk.running) return;
+    if (!bulk || bulk.running) return;
+    if (!eligible || bulk.signature !== signature) {setBulk(null); return;}
+    if (bulk.rows) return;
     if (historyError || signature!==bulk.signature) {setBulk(null); return;}
     if (loading) return;
     if (more) {onMore(Number.MAX_SAFE_INTEGER); return;}
-    setBulk({...bulk, rows:shown.map(x=>x.r).filter(r=>r.status==="OPEN" || r.status==="NEW")});
+    const matches = new Map();
+    for (const {r} of shown) {
+      if (r.key && r.rule_id && (r.status === "OPEN" || r.status === "NEW")) matches.set(r.key, r);
+    }
+    setBulk({...bulk, rows:Array.from(matches.values())});
   },[bulk,loading,more,shown,signature,historyError,onMore]);
   async function applyBulk() {
+    if (!bulk?.rows?.length || bulk.running) return;
     let pending=bulk.rows;
     setBulk({...bulk,running:true});
     try {
       while(pending.length) {
+        const live = selection.current;
+        if (!live?.eligible || live.signature !== bulk.signature || live.loading || live.historyError ||
+            pending.slice(0,100).some(row => !live.keys.has(row.key))) {
+          throw new Error("The filtered results changed. Cancel and review the current matches.");
+        }
         const rows=pending.slice(0,100).map(({key,rule_id,resource_id,resource_name})=>({key,rule_id,resource_id,resource_name}));
-        const data=await adminApi("POST",bulk.action==="suppress" ? "bulk-suppress" : "bulk-finding-status",{rows,reason,action:bulk.action,...(bulk.action==="suppress" ? {expires_on:bulkExpiry} : {})});
+        const data=await adminApi("POST",bulk.action==="suppress" ? "bulk-suppress" : "bulk-finding-status",{rows,reason,filters:chips.map(({label,value})=>({label,value:String(value)})),action:bulk.action,...(bulk.action==="suppress" ? {expires_on:bulkExpiry} : {})});
         onBulk(data.items); pending=pending.slice(rows.length);
       }
       setBulk(null); setReason("");
@@ -154,7 +175,7 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
             title={`${label}: ${value}`} aria-label={`Clear ${label} filter ${value}`} onClick={clear}>{label}: <b>{value}</b> ×</button>)}
           <button className="btn ghost" onClick={() => { setFilters({}); extraFilters.forEach(f => f.clear()); }}>Clear filters</button>
         </div>}
-      {onBulk && (active.length>0 || terms.length>0 || scoped) && ["suppress","resolve"].map(action=><button className="btn ghost" key={action} disabled={!!bulk || historyError || loading} onClick={()=>{setReason("");setBulkExpiry("");setBulk({action,signature});}}>{action==="suppress"?"Suppress":"Resolve"} matching findings</button>)}
+      {onBulk && eligible && ["suppress","resolve"].map(action=><button className="btn ghost" key={action} disabled={!!bulk || historyError || loading} onClick={()=>{setReason("");setBulkExpiry("");setBulk({action,signature});}}>{action==="suppress"?"Suppress":"Resolve"} matching findings</button>)}
       {findingsPaging && savedView && <CopySearchLink capture={()=>({...savedView.values,columns:filters,sort})}/>}
       {exportName && <button className="btn excel-download" disabled={loading || exporting || historyError}
         onClick={() => { setExportError(""); setExporting(true); }}>
@@ -163,6 +184,10 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
       {bulk && <div className="card" role="group" aria-label="Review matching findings">
         {!bulk.rows ? <Pending>Loading all matching findings…</Pending> : <>
           <strong>{bulk.action==="suppress"?"Suppress":"Resolve"} {bulk.rows.length} matching open findings?</strong>
+          <div>{chips.map(f => f.label + ": " + f.value).join(" · ")}</div>
+          <details><summary>Matching findings by rule</summary><ul>{Object.entries(bulk.rows.reduce((counts,r) => {
+            counts[r.rule_id] = (counts[r.rule_id] || 0) + 1; return counts;
+          }, {})).map(([rule,count]) => <li key={rule}>{rule} · {count}</li>)}</ul></details>
           <label> Comment <input maxLength={500} value={reason} disabled={bulk.running} onChange={e=>setReason(e.target.value)}/></label>
           {bulk.action==="suppress" && <label>Reopen on (optional, UTC) <input type="date" disabled={bulk.running} value={bulkExpiry} onChange={e=>setBulkExpiry(e.target.value)}/></label>}
           <button className="btn" disabled={bulk.running || !bulk.rows.length || reason.trim().length<3 || bulk.signature!==signature} onClick={applyBulk}>{bulk.running?"Saving…":"Confirm"}</button>
@@ -1273,8 +1298,8 @@ export default function App() {
     const rows = [...loadedRows.values()].map((row) => {
       const configured = savedCategories.get(row.rule_id) || row;
       return { ...(row.key in supp ? manual(row, supp[row.key]) : row), tracker: trackers?.[row.resource_id],
-        categories: f?.meta.prepared || suppressedResults ? findingCategories(row, labelsFor(configured)) : labelsFor(configured),
-        categories_provisional: f?.meta.prepared || configured.categories_provisional };
+        categories: labelsFor(configured),
+        categories_provisional: configured.categories_provisional };
     });
     const changes = parts.changes.map((change) => {
       const rules = (change.watch_matches || []).map(({ watch_id }) => savedCategories.get(watch_id) || f?.meta.rules?.[watch_id]).filter(Boolean);
@@ -1300,7 +1325,7 @@ export default function App() {
       const current = row.key in supp ? manual(row, supp[row.key]) : row;
       const rule = configured.get(row.rule_id) || overview.rules[row.rule_id] || {};
       return !(["HRA-1.1","HRA-1.2","PA-1.1","PA-1.2"].includes(row.rule_id)) && current.status === "OPEN" && (!category || hasCategory({
-        categories: findingCategories(row, labelsFor(rule)),
+        categories: labelsFor(rule),
       }, category));
     });
     if (!category) return { findings, changes: m.changes, activity: m.activity };

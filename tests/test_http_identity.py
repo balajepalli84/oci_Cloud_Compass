@@ -69,11 +69,15 @@ def test_member_bulk_suppression_persists_comment_date_and_history():
     svc = SimpleNamespace(config_store=MemoryStore(), audit_store=MemoryStore(), config_object="rules.json")
     headers = {"x-admin-user":"member", "origin":"https://compass.example", "content-type":"application/json"}
     date = (datetime.now(timezone.utc) + timedelta(days=7)).date().isoformat()
-    body = {"rows":[{"key":"rule|one"},{"key":"rule|two"}], "action":"suppress", "reason":"Maintenance window", "expires_on":date}
+    body = {"filters":[{"label":"Rule","value":"rule"}],"rows":[{"key":"rule|one","rule_id":"rule","resource_id":"one"},{"key":"rule|two","rule_id":"rule","resource_id":"two"}], "action":"suppress", "reason":"Maintenance window", "expires_on":date}
     def post(data):
         return admin.serve(svc,"POST","/admin/api/admin/bulk-suppress",headers,json.dumps(data).encode())[0]
     assert post(body | {"action":"resolve"}) == 400
     assert post(body | {"expires_on":"2020-01-01"}) == 400
+    assert post(body | {"filters":[]}) == 400
+    assert post(body | {"filters":[{"label":"Rule","value":"TAG-002"}]}) == 400
+    assert post(body | {"filters":[{"label":"Category","value":"CIS"}]}) == 400
+    assert not admin.read_suppressions(svc)[0]
     assert post(body) == post(body) == 200
     items = admin.read_suppressions(svc)[0]
     for key in ("rule|one","rule|two"):
