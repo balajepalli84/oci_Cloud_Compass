@@ -124,7 +124,10 @@ def run_orchestrator(svc: Services, event: dict | None = None) -> dict:
             full = json.loads(raw)
         except ValueError:
             return {"status": "invalid_config", "errors": ["rules file is not valid JSON"]}
-        mine = [r for r in full.get("rules", []) if r.get("id") == only_rule]
+        if only_rule == "NIST-*":
+            mine = [r for r in full.get("rules", []) if r.get("id", "").startswith("NIST-") and r.get("enabled", True)]
+        else:
+            mine = [r for r in full.get("rules", []) if r.get("id") == only_rule]
         if not mine:
             return {"status": "error", "error": f"rule {only_rule!r} was not found in the saved rules"}
         if mine[0].get("enabled", True) is False:
