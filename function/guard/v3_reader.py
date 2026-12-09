@@ -154,7 +154,7 @@ class V3FindingStore:
         single_rule = category_rules[0] if len(category_rules) == 1 and view in ("OPEN", "DISABLED", "RESOLVED") else None
         if category_rules and not single_rule:
             bound = {f"cat{i}": rid for i, rid in enumerate(sorted(category_rules))}
-            filters.append(("(" + " OR ".join(f"t.rule_id = ${k}" for k in bound) + ")", bound))
+            filters.append(("t.rule_id IN (" + ", ".join(f"${k}" for k in bound) + ")", bound))
         if disabled_rules:
             bound = {f"disabled{i}": rid for i, rid in enumerate(sorted(disabled_rules))}
             comparison = "=" if view == "DISABLED" else "!="
@@ -165,7 +165,7 @@ class V3FindingStore:
                             ("t.last_seen >= $lower AND t.last_seen < $upper",
                              {"lower": _day_ms(lower), "upper": _day_ms(upper) + DAY_MS})])
             rows, cursor = self._repos.findings.list(self._tid, status="OPEN" if view == "DISABLED" else view, filters=filters,
-                                                    confirmed_open=True, rule=single_rule, cursor=page or None, limit=limit)
+                                                    confirmed_open=True, rule=single_rule, category=bool(category_rules), cursor=page or None, limit=limit)
             return [to_current(row) for row in rows], cursor
         return self._window(lower, upper, filters=filters, cursor=page, limit=limit)
 

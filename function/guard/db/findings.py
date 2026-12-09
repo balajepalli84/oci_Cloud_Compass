@@ -12,6 +12,7 @@ from .paging import Plan, page
 PLANS = {
     "status": Plan("fnd_status", ("status",), ("sev_rank", "last_seen", "rkey", "fid"), descending=True),
     "rule": Plan("fnd_rule", ("rule_id", "status"), ("rkey", "fid")),
+    "category": Plan("fnd_rule", ("status",), ("rule_id", "rkey", "fid")),
     "compartment": Plan("fnd_cmp", ("cmp_key", "status"), ("rkey", "fid")),
     "facet": Plan("fnd_facet", ("facets[]", "status"), ("rkey", "fid")),
     "seen": Plan("fnd_seen", (), ("last_seen", "rkey", "fid"), descending=True),
@@ -91,12 +92,14 @@ class Findings:
         return row if row and row["fkey"] == fkey else None
 
     def list(self, tid: str, *, status: str = "OPEN", rule: str | None = None, compartment: str | None = None,
-             facets=(), severity: str | None = None, cursor=None, limit=50, confirmed_open=False, filters=()):
+             facets=(), severity: str | None = None, cursor=None, limit=50, confirmed_open=False, filters=(), category=False):
         """Pick the most selective index for the filters; the rest become predicates on typed columns.
         `compartment` matches one compartment exactly; pass a 'c:' facet for its whole subtree."""
         facets = list(facets)
         if rule:
             plan, equal = PLANS["rule"], {"rule_id": rule, "status": status}
+        elif category:
+            plan, equal = PLANS["category"], {"status": status}
         elif compartment:
             plan, equal = PLANS["compartment"], {"cmp_key": keys.short(compartment), "status": status}
         elif facets:
