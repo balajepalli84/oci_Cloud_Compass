@@ -28,11 +28,11 @@
     "nist": ["AC-3", "AC-21"], "cis": ["5.1.1"], "mitre": ["T1530", "T1537"], "mitigations": ["M1022", "M1018"],
     "severity": "MEDIUM",
     "description": "A pre-authenticated request (PAR) is a bearer URL: anyone holding it can read or write objects without signing in. PARs that last for months or grant write access behave like a public bucket that nobody sees.",
-    "rule": "Finding for each active PAR that expires more than max_days (default 30) from now, or grants write access, or covers every object in the bucket (AnyObject*). Write access raises the finding to HIGH.",
+    "rule": "An active PAR triggers this check if its expiry is missing or more than the configured limit away (default 30 days), it grants write access, or it covers the whole bucket. A nonempty object prefix limits scope. A short-lived, read-only PAR restricted to one object or prefix passes. Write access raises severity to HIGH.",
     "remediation": "Delete PARs that are no longer needed (Bucket > Pre-Authenticated Requests). Reissue the ones still needed for a single object, read-only, with a short expiry.",
     "preventive_control": "Restrict PAR creation with a policy condition (request.permission != 'PAR_MANAGE') for everyone except a data-sharing group.",
     "settings": {"max_days": 30},
-    "reads": "ObjectStorage ListPreauthenticatedRequests for buckets that report active PARs."
+    "reads": "ObjectStorage ListPreauthenticatedRequests for buckets that report active PARs. Less than 24 hours remaining appears as 0 full days."
   },
   "AC-3.2": {
     "verify": "Check the repository visibility. After switching it to private, verify that authorized workloads can still pull images.",

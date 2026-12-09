@@ -124,6 +124,29 @@ def test_ac_3_1():
     assert not run("AC-3.1", {"namespace": "ns", "active_par_count": 0})
 
 
+
+def test_par_prefix_and_expiry_boundary(monkeypatch):
+    from guard.nist_rules.checks import data
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+    monkeypatch.setattr(data, "datetime", Clock)
+    def evaluate(access, expires, target):
+        par = NS(id="opaque+/=", name="sample", access_type=access, time_expires=expires, object_name=target)
+        storage = NS(list_preauthenticated_requests=lambda ns, bucket: resp([par]))
+        return run("AC-3.1", {"namespace": "ns", "active_par_count": 1},
+                   Ctx({oci.object_storage.ObjectStorageClient: storage}))
+    soon = NOW + timedelta(hours=1)
+    assert not evaluate("AnyObjectRead", soon, "exports/")
+    write, = evaluate("AnyObjectWrite", soon, "exports/")
+    assert write.details["scope"] == "prefix" and write.details["matched_conditions"] == ["grants write access"]
+    wide, = evaluate("AnyObjectRead", soon, None)
+    assert wide.details["matched_conditions"] == ["covers every object in the bucket"]
+    assert not evaluate("ObjectRead", NOW + timedelta(days=30), "item")
+    assert evaluate("ObjectRead", NOW + timedelta(days=30, seconds=1), "item")
+    assert not evaluate("AnyObjectWrite", NOW, None)
+
 def test_ac_3_2():
     repos = NS(list_container_repositories=lambda compartment_id: resp(NS(items=[
         NS(id="r1", display_name="app", is_public=True, lifecycle_state="AVAILABLE", image_count=3),

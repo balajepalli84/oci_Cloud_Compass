@@ -468,15 +468,35 @@ const SCAN_RESULTS = {
   resource_not_collected: "The scan did not return the resource. There is no configuration snapshot for this scan.",
   outside_rule_scope: "The resource was outside the rule’s scope. The scan did not evaluate it against this rule.",
   outside_scan_plan: "The resource was in scope, but its compartment was not included in this scan’s plan.",
-  finding_detected: "This is the configuration captured when the scan detected the issue.",
+  finding_detected: "Configuration captured when this scan detected the issue.",
+  saved_observation: "The full configuration snapshot is unavailable. These are the observations retained for this exact scan.",
 };
+
+function ParEvidence({ details }) {
+  const access = details.access_type;
+  if (!access) return null;
+  const multi = access.startsWith("AnyObject");
+  const scope = details.scope || (multi ? (details.object_name ? "prefix" : "whole bucket") : "single object");
+  const expiry = details.expires_at ? fmt(details.expires_at) : details.expires_in_days === 0
+    ? "Less than 24 hours remained at the scan" : details.expires_in_days != null
+      ? `${details.expires_in_days} full days remained at the scan` : "Unknown";
+  return <div><p><b>Access at this scan</b> · {access} · {scope}{details.object_name && <> · {details.object_name}</>}</p>
+    <p><b>Expiry</b> · {expiry}</p>
+    {details.matched_conditions?.length ? <p><b>Triggered by</b> · {details.matched_conditions.join(", ")}</p>
+      : multi && details.object_name && <p>This earlier check counted prefix access as whole-bucket access.
+        {access.includes("Write") ? " Write access independently triggers the rule." : " The prefix alone does not trigger the corrected rule."}</p>}
+  </div>;
+}
 
 function ScanEvidence({ findingKey, scan }) {
   const [state, setState] = useState(null);
-  if (!scan.source) return <div className="mute">Configuration snapshot unavailable for this scan.</div>;
+  if (!scan.source && !scan.observation) return <div className="mute">This scan has no saved configuration reference.</div>;
   const load = async () => {
     setState({ loading: true });
-    try { setState({ evidence: await loadFindingEvidence(findingKey, scan) }); }
+    try {
+      const evidence = scan.source ? await loadFindingEvidence(findingKey, scan) : null;
+      setState({ evidence: evidence || (scan.observation && { ...scan.observation, result: "saved_observation" }) });
+    }
     catch (error) { setState({ error: error.message }); }
   };
   const config = state?.evidence?.configuration;
@@ -490,6 +510,7 @@ function ScanEvidence({ findingKey, scan }) {
       {state.evidence?.oversized && <p>The snapshot exceeds the size limit for this view.</p>}
       {state.evidence?.observed && Object.keys(state.evidence.observed).length > 0 && <><b>Values checked in this scan</b><pre><OcidText value={JSON.stringify(state.evidence.observed, null, 2)} /></pre></>}
       {findingKey.startsWith("NIST-SI-7.1|") && scan.status === "OPEN" && !Object.hasOwn(state.evidence?.observed || {}, "image_policy_config") && <p>This scan flagged image verification because the policy was absent or its enabled flag was not true. The scan did not retain which value it read.</p>}
+      {findingKey.startsWith("NIST-AC-3.1|") && state.evidence?.observed && <ParEvidence details={state.evidence.observed} />}
       {config?._truncated && <p className="mute">This scan saved a shortened configuration snapshot.</p>}
       {config?.is_public !== undefined && <p><b>Public access</b> · {config.is_public ? "Enabled" : "Disabled"}{config.public_access_type && ` (${config.public_access_type})`}</p>}
       {config && <pre><OcidText value={JSON.stringify(config, null, 2)} /></pre>}
@@ -581,6 +602,7 @@ function FindingDrawer({ f: summary, onClose, onChanged, onTrackerChanged, onRef
         </section>
         <section>
           <h3>What failed</h3>
+          {f.rule_id === "NIST-AC-3.1" && f.details && <ParEvidence details={f.details} />}
           <p>{f.message || f.description || "The scan flagged this resource for the rule above."}</p>
         </section>
         <section>

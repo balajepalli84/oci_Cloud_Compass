@@ -10,6 +10,7 @@ download every scan's files, and the aggregation is streamed so memory stays fla
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import logging
@@ -392,7 +393,7 @@ def finding_checks(store, key, before):
 
 
 def finding_evidence(store, source, key, resolved, archive=None, checked_at=None):
-    if not FINDINGS_OBJECT.fullmatch(source) or not key or len(key) > 1024:
+    if not FINDINGS_OBJECT.fullmatch(source) or not key or len(key) > 4096:
         raise ValueError("Invalid finding evidence request.")
     raw = store.get(source)
     if raw is None and archive is not None:
@@ -404,7 +405,8 @@ def finding_evidence(store, source, key, resolved, archive=None, checked_at=None
         raw = store.get(re.sub(r"-retry-\d+\.jsonl$", ".jsonl", source))
     for row in _jsonl(raw or b""):
         if fallback and (not isinstance(row, dict) or
-                         row.get("checked_at", row.get("observed_at")) != checked_at or
+                         parse_ts(row.get("checked_at") or row.get("observed_at")) is None or
+                         parse_ts(row.get("checked_at") or row.get("observed_at")) != parse_ts(checked_at) or
                          f"/run={row.get('run_id')}/" not in source):
             continue
         if not isinstance(row, dict) or row.get("key") != key:
@@ -1146,6 +1148,11 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
                 return 404, "application/json", json.dumps({"error": "Unknown data section."})
             try:
                 key = q.get("key", [""])[0]
+                if "key64" in q:
+                    token = q["key64"][0]
+                    if len(token) > 5500 or not re.fullmatch(r"[A-Za-z0-9_-]+", token):
+                        raise ValueError("Invalid finding identifier.")
+                    key = base64.b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True).decode("utf-8")
                 if part == "finding-checks":
                     if not getattr(svc.store, "current_findings_ready", False):
                         return 404, "application/json", json.dumps({"error": "Scan timeline is unavailable."})

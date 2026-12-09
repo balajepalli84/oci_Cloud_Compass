@@ -220,13 +220,19 @@ async function getPart(qs, current, timeout) {
 }
 
 
+// Opaque PAR IDs can contain '+', '/', and '='. Keep them intact across gateway query decoding.
+function historyKey(key) {
+  return btoa(Array.from(new TextEncoder().encode(key), byte => String.fromCharCode(byte)).join(""))
+    .replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
 export async function loadFindingEvidence(key, scan) {
-  const qs = new URLSearchParams({ part: "finding-evidence", key, source: scan.source, at: scan.at || scan.to || "", resolved: scan.status === "RESOLVED" ? "1" : "0" });
+  const qs = new URLSearchParams({ part: "finding-evidence", key64: historyKey(key), source: scan.source, at: scan.at || scan.to || "", resolved: scan.status === "RESOLVED" ? "1" : "0" });
   return (await getPart(qs)).evidence;
 }
 
 export function loadFindingChecks(key, before = "") {
-  return getPart(new URLSearchParams({ part: "finding-checks", key, before }));
+  return getPart(new URLSearchParams({ part: "finding-checks", key64: historyKey(key), before }));
 }
 
 const scanOrder = (a, b) => (a.first_run || "").localeCompare(b.first_run || "") || Date.parse(a.from) - Date.parse(b.from);

@@ -86,6 +86,14 @@ class V3FindingStore:
         checks = [{"run": row["run_id"], "at": keys.from_ms(row["at"]), "time_kind": "checked",
                    "source": row.get("evidence_ref"),
                    "status": row["state"] if row.get("state") in UNCONFIRMED else row["status"]} for row in rows[:15]]
+        # Keep the exact latest observation available even when its shard snapshot has expired.
+        if checks and key.startswith("NIST-"):
+            current = self._repos.findings.get(self._tid, key)
+            for check in checks:
+                if (current and check["status"] == "OPEN" and check["run"] == current.get("last_run")
+                        and check["at"] == keys.from_ms(current.get("last_seen"))):
+                    summary = current.get("summary") or {}
+                    check["observation"] = {"message": current.get("message"), "observed": summary.get("details") or {}}
         return {"checks": checks, "next": str(rows[14]["at"]) if len(rows) > 15 else None}
 
     def _window(self, lower, upper, filters=(), cursor=None, limit=150):
