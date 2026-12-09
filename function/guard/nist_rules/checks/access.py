@@ -35,7 +35,8 @@ def check_ac_2_1(user, ctx):
 def check_ac_2_2(user, ctx):
     """Every active user belongs to at least one group."""
     if (user.get("lifecycle_state") or "ACTIVE") == "ACTIVE" and not user.get("group_names"):
-        return Violation(f"User {user['name']} is not a member of any group")
+        return Violation(f"User {user['name']} is not a member of any group",
+                         details={"lifecycle_state": user.get("lifecycle_state"), "group_names": user.get("group_names")})
 
 
 # ---------------------------------------------------------------- AC-6 least privilege

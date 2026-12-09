@@ -221,7 +221,7 @@ async function getPart(qs, current, timeout) {
 
 
 export async function loadFindingEvidence(key, scan) {
-  const qs = new URLSearchParams({ part: "finding-evidence", key, source: scan.source, resolved: scan.status === "RESOLVED" ? "1" : "0" });
+  const qs = new URLSearchParams({ part: "finding-evidence", key, source: scan.source, at: scan.at || scan.to || "", resolved: scan.status === "RESOLVED" ? "1" : "0" });
   return (await getPart(qs)).evidence;
 }
 

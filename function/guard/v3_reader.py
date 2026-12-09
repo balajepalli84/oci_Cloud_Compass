@@ -40,6 +40,8 @@ def to_current(row: dict) -> dict:
             "compartment_path": summary.get("compartment_path"), "compartment_id": summary.get("compartment_id"),
             "message": row.get("message"), "state": lifecycle,
             "cis_control": row.get("cis_control"), "cis_level": row.get("cis_level")}
+    if row["rule_id"].startswith("NIST-") and details:
+        meta["details"] = details
     if summary.get("remediation"):
         meta["remediation"] = summary["remediation"]
     return {"key": row["fkey"], "metadata": meta, "firstSeen": keys.from_ms(row.get("first_seen")),

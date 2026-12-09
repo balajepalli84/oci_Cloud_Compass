@@ -391,19 +391,30 @@ def finding_checks(store, key, before):
     return {"checks": entries, "next": runs[14] if len(runs) > 15 else None}
 
 
-def finding_evidence(store, source, key, resolved, archive=None):
+def finding_evidence(store, source, key, resolved, archive=None, checked_at=None):
     if not FINDINGS_OBJECT.fullmatch(source) or not key or len(key) > 1024:
         raise ValueError("Invalid finding evidence request.")
     raw = store.get(source)
     if raw is None and archive is not None:
         raw = archive.read(source)
+    # Older retries named the archived shard in the timeline while NoSQL kept
+    # the canonical shard. Only reuse a record from the exact observation.
+    fallback = raw is None and checked_at and re.search(r"-retry-\d+\.jsonl$", source)
+    if fallback:
+        raw = store.get(re.sub(r"-retry-\d+\.jsonl$", ".jsonl", source))
     for row in _jsonl(raw or b""):
+        if fallback and (not isinstance(row, dict) or
+                         row.get("checked_at", row.get("observed_at")) != checked_at or
+                         f"/run={row.get('run_id')}/" not in source):
+            continue
         if not isinstance(row, dict) or row.get("key") != key:
             continue
         if (row.get("status") == "RESOLVED") != resolved and _finding_observation(row, source)["resolved"] != resolved:
             continue
         evidence = row.get("scan_evidence") or row.get("resolution_evidence") or (
             {"result": "finding_detected", "configuration": row["resource"]} if row.get("resource") else None)
+        if evidence and row.get("rule_id", "").startswith("NIST-") and not resolved:
+            evidence = {**evidence, "observed": row.get("details") or {}, "message": row.get("message")}
         if evidence and _size(evidence) > 4_000_000:
             return {**evidence, "configuration": None, "oversized": True}
         return evidence
@@ -1141,7 +1152,7 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
                     data = finding_checks(svc.store, key, q.get("before", [""])[0])
                     return 200, "application/json", json.dumps(data, default=str)
                 data = finding_evidence(svc.store, q.get("source", [""])[0], key,
-                                        q.get("resolved", [""])[0] == "1", getattr(svc, "archive", None))
+                                        q.get("resolved", [""])[0] == "1", getattr(svc, "archive", None), q.get("at", [None])[0])
                 return 200, "application/json", json.dumps({"evidence": data}, default=str)
             except ValueError as e:
                 return 400, "application/json", json.dumps({"error": str(e)})

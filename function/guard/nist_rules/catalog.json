@@ -1,5 +1,6 @@
 {
   "AC-2.1": {
+    "verify": "Review the last successful sign-in, creation date and console access with the account owner. Confirm the account no longer needs local sign-in before deactivating it.",
     "title": "Disable inactive console users",
     "nist": ["AC-2(3)", "IA-4"], "cis": ["1.16"], "mitre": ["T1078.004"], "mitigations": ["M1018"],
     "severity": "MEDIUM",
@@ -11,6 +12,7 @@
     "reads": "Collected iam_user records (no extra API calls)."
   },
   "AC-2.2": {
+    "verify": "Check the active user's group memberships in the identity domain. Assign the least-privileged group required for the job, or retire the unused account.",
     "title": "Users that belong to no group",
     "nist": ["AC-2"], "cis": [], "mitre": ["T1078.004"], "mitigations": ["M1018"],
     "severity": "LOW",
@@ -21,6 +23,7 @@
     "reads": "Collected iam_user records."
   },
   "AC-3.1": {
+    "verify": "Inspect each named pre-authenticated request. Check its target object, access type and expiry against the rule threshold before replacing it.",
     "title": "Long-lived or write-capable pre-authenticated requests on buckets",
     "nist": ["AC-3", "AC-21"], "cis": ["5.1.1"], "mitre": ["T1530", "T1537"], "mitigations": ["M1022", "M1018"],
     "severity": "MEDIUM",
@@ -32,6 +35,8 @@
     "reads": "ObjectStorage ListPreauthenticatedRequests for buckets that report active PARs."
   },
   "AC-3.2": {
+    "verify": "Check the repository visibility. After switching it to private, verify that authorized workloads can still pull images.",
+    "cli": "artifacts container repository get --repository-id {id} --query 'data.\"is-public\"'",
     "title": "Public container image repositories",
     "nist": ["AC-3", "SC-7"], "cis": [], "mitre": ["T1530", "T1525"], "mitigations": ["M1022"],
     "severity": "HIGH",
@@ -42,6 +47,7 @@
     "reads": "Artifacts ListContainerRepositories in every compartment and region."
   },
   "AC-5.1": {
+    "verify": "Follow the named group's policy grants across compartments. Verify that responsibility for changing IAM and for managing security controls belongs to separate groups.",
     "title": "One group controls both IAM and security tooling",
     "nist": ["AC-5", "AC-6(1)"], "cis": ["1.1", "1.3"], "mitre": ["T1098.003", "T1562.008"], "mitigations": ["M1026"],
     "severity": "MEDIUM",
@@ -52,6 +58,7 @@
     "reads": "Identity ListPolicies in every compartment (home region)."
   },
   "AC-6.1": {
+    "verify": "Review the listed administrators with the tenancy owner. Recount members after removing obsolete memberships and compare with the configured maximum.",
     "title": "Too many tenancy administrators",
     "nist": ["AC-6(5)", "AC-2(7)"], "cis": ["1.2"], "mitre": ["T1078.004", "T1098.003"], "mitigations": ["M1026"],
     "severity": "HIGH",
@@ -63,6 +70,8 @@
     "reads": "Collected iam_group records."
   },
   "AC-6.2": {
+    "verify": "Inspect the matched statements. Verify that each broad subject has an appropriate condition or has been replaced with a narrower principal.",
+    "cli": "iam policy get --policy-id {id} --query data.statements",
     "title": "Policy grants use or manage to any-user or any-group without a condition",
     "nist": ["AC-3", "AC-6"], "cis": ["1.1"], "mitre": ["T1078.004", "T1098.003"], "mitigations": ["M1026", "M1018"],
     "severity": "HIGH",
@@ -73,6 +82,8 @@
     "reads": "Collected iam_policy records."
   },
   "AC-6.3": {
+    "verify": "Check the workload identity's revised statements and confirm its application still works with the narrower grants.",
+    "cli": "iam policy get --policy-id {id} --query data.statements",
     "title": "Workload identity has broad manage rights",
     "nist": ["AC-6", "IA-9"], "cis": ["1.14"], "mitre": ["T1552.005", "T1078.004"], "mitigations": ["M1026"],
     "severity": "HIGH",
@@ -83,6 +94,8 @@
     "reads": "Collected iam_policy records."
   },
   "AC-6.4": {
+    "verify": "Verify who can edit tenancy policies and dynamic groups after narrowing the listed grants.",
+    "cli": "iam policy get --policy-id {id} --query data.statements",
     "title": "Non-administrators can rewrite policies or dynamic groups",
     "nist": ["AC-6(1)", "AC-5"], "cis": ["1.3"], "mitre": ["T1098.003"], "mitigations": ["M1026"],
     "severity": "HIGH",
@@ -93,6 +106,8 @@
     "reads": "Collected iam_policy records."
   },
   "AC-20.1": {
+    "verify": "Identify both tenancies, the principal and the allowed actions. Record the owner and approval for intentional trust. This check continues to report retained trust for review.",
+    "cli": "iam policy get --policy-id {id} --query data.statements",
     "title": "Cross-tenancy trust statements",
     "nist": ["AC-20", "CA-3", "SA-9"], "cis": [], "mitre": ["T1199"], "mitigations": ["M1018"],
     "severity": "MEDIUM",
@@ -103,6 +118,7 @@
     "reads": "Collected iam_policy records."
   },
   "IA-5.1": {
+    "verify": "Inspect the secret metadata for an expiry or an enabled rotation schedule. Reading the secret value is unnecessary.",
     "title": "Vault secret with no expiry and no rotation",
     "nist": ["IA-5", "SC-12"], "cis": [], "mitre": ["T1552.001", "T1528"], "mitigations": ["M1027"],
     "severity": "MEDIUM",
@@ -113,6 +129,7 @@
     "reads": "Collected vault_secret records."
   },
   "IA-5.2": {
+    "verify": "Check the secret's expiry date after rotating or renewing it. A new version alone may leave the expiry date within the warning period.",
     "title": "Vault secret expired or about to expire",
     "nist": ["IA-5"], "cis": [], "mitre": ["T1528"], "mitigations": ["M1027"],
     "severity": "MEDIUM",
@@ -123,6 +140,7 @@
     "reads": "Collected vault_secret records."
   },
   "IA-5.3": {
+    "verify": "Inspect the named metadata keys through an authorized session. After rotation, verify that the old credential is revoked and the deployment template references Vault.",
     "title": "Plaintext credentials in instance metadata or user_data",
     "nist": ["IA-5(7)", "SC-28"], "cis": ["3.1"], "mitre": ["T1552.005", "T1552.001"], "mitigations": ["M1027", "M1047"],
     "severity": "HIGH",
@@ -133,6 +151,7 @@
     "reads": "Compute ListInstances in every compartment and region."
   },
   "IA-5.4": {
+    "verify": "Inspect the named configuration keys on the indicated application or function. Verify that consumers retrieve the replacement credential securely and revoke the exposed value.",
     "title": "Plaintext credentials in Functions configuration",
     "nist": ["IA-5(7)", "SC-28"], "cis": [], "mitre": ["T1552.001"], "mitigations": ["M1027"],
     "severity": "HIGH",
@@ -143,6 +162,7 @@
     "reads": "Functions ListApplications, GetApplication, ListFunctions and GetFunction in every compartment and region."
   },
   "AU-6.1": {
+    "verify": "In the reported region, inspect active connectors and confirm that at least one Logging source selects an Audit log group. Confirm delivery at the destination separately.",
     "title": "Audit log not exported to a SIEM or archive",
     "nist": ["AU-6", "AU-6(4)", "AU-9(2)"], "cis": [], "mitre": ["T1562.008", "T1070"], "mitigations": ["M1029", "M1047"],
     "severity": "MEDIUM",
@@ -153,6 +173,7 @@
     "reads": "Resource Search for serviceconnector resources; GetServiceConnector."
   },
   "AU-9.1": {
+    "verify": "Check the retention period and lock state against your retention requirements. Confirm the duration with the data owner before locking a rule.",
     "title": "Log or evidence bucket without a locked retention rule",
     "nist": ["AU-9", "AU-11", "SI-12"], "cis": [], "mitre": ["T1070", "T1485", "T1562.008"], "mitigations": ["M1029", "M1053"],
     "severity": "MEDIUM",
@@ -164,6 +185,8 @@
     "reads": "ObjectStorage ListRetentionRules for matching buckets."
   },
   "AU-11.1": {
+    "verify": "Compare the tenancy's reported retention in days with the configured minimum. Document the archive retention separately if longer retention is required.",
+    "cli": "audit config get --compartment-id {id} --query 'data.\"retention-period-days\"'",
     "title": "Audit log retention shorter than required",
     "nist": ["AU-11"], "cis": [], "mitre": ["T1070"], "mitigations": ["M1029"],
     "severity": "MEDIUM",
@@ -174,6 +197,7 @@
     "reads": "Audit GetConfiguration on the tenancy (home region)."
   },
   "AU-12.1": {
+    "verify": "In Logging, verify an active load balancer access log targets this load balancer's OCID and receives entries.",
     "title": "Load balancer without access logs",
     "nist": ["AU-2", "AU-12"], "cis": [], "mitre": ["T1190"], "mitigations": ["M1047"],
     "severity": "MEDIUM",
@@ -184,6 +208,7 @@
     "reads": "Collected load_balancer records and the regional service log inventory."
   },
   "AU-12.2": {
+    "verify": "Verify an active Object Storage read log targets this bucket in this region. Check for a read event after enabling it.",
     "title": "Sensitive bucket without read-access logging",
     "nist": ["AU-2", "AU-12"], "cis": ["4.17"], "mitre": ["T1530"], "mitigations": ["M1047"],
     "severity": "LOW",
@@ -194,6 +219,7 @@
     "reads": "Collected object_storage_bucket records and the regional service log inventory."
   },
   "SI-4.1": {
+    "verify": "In the Cloud Guard reporting region, confirm that an active target names the tenancy root as its target compartment.",
     "title": "Cloud Guard enabled but the root compartment is not a target",
     "nist": ["SI-4", "CA-7"], "cis": ["4.14"], "mitre": ["T1578", "T1562.001"], "mitigations": ["M1047"],
     "severity": "HIGH",
@@ -203,6 +229,8 @@
     "reads": "CloudGuard GetConfiguration and ListTargets in the reporting region."
   },
   "SI-2.1": {
+    "verify": "Compare the cluster version with the versions returned by OKE cluster options in the same region. Verify again after the control-plane upgrade.",
+    "cli": "ce cluster get --cluster-id {id} --query 'data.\"kubernetes-version\"'",
     "title": "OKE cluster on an unsupported Kubernetes version",
     "nist": ["SI-2", "CM-6"], "cis": [], "mitre": ["T1190", "T1611"], "mitigations": ["M1051"],
     "severity": "HIGH",
@@ -213,15 +241,18 @@
     "reads": "ContainerEngine GetClusterOptions per region."
   },
   "SI-7.1": {
+    "verify": "Under image-policy-config, is-policy-enabled must be true. A null policy or a false or missing flag triggers the check. Confirm that the policy lists your trusted signing key.",
+    "cli": "ce cluster get --cluster-id {id} --query 'data.\"image-policy-config\"'",
     "title": "OKE cluster does not verify image signatures",
     "nist": ["SI-7", "CM-14"], "cis": [], "mitre": ["T1525", "T1610"], "mitigations": ["M1045"],
     "severity": "MEDIUM",
     "description": "Without an image verification policy the cluster runs any image that a user or a compromised pipeline points it at.",
     "rule": "Finding for each cluster whose image_policy_config is missing or not enabled.",
-    "remediation": "Sign images with a Vault key (Container Registry image signing) and enable Cluster > Image verification policy with the signing key.",
+    "remediation": "Sign the workload images in OCI Container Registry with a trusted Vault RSA key. Update manifests to reference signed image digests and confirm OKE can read the repositories and use the key. On the cluster’s Image verification tab, choose Edit image verification, enable the policy, and select the signing key. Test a rollout with a signed image.",
     "reads": "ContainerEngine GetCluster."
   },
   "RA-5.1": {
+    "verify": "Verify the active host scan target lists the instance OCID or covers its compartment. Check scan results separately to confirm the agent is reporting.",
     "title": "Compute instance not covered by Vulnerability Scanning",
     "nist": ["RA-5", "SI-2"], "cis": [], "mitre": ["T1190", "T1068"], "mitigations": ["M1016", "M1051"],
     "severity": "HIGH",
@@ -231,6 +262,7 @@
     "reads": "VulnerabilityScanning ListHostScanTargets in every compartment and region."
   },
   "CM-7.1": {
+    "verify": "Review the reported source, protocol and destination port range. Confirm no internet-wide rule includes a configured risky port.",
     "title": "Database, admin or legacy service port open to the internet",
     "nist": ["CM-7", "SC-7"], "cis": ["2.1", "2.2", "2.3", "2.4"], "mitre": ["T1190", "T1133", "T1046"], "mitigations": ["M1035", "M1037", "M1030"],
     "severity": "HIGH",
@@ -241,6 +273,7 @@
     "reads": "Collected security_list and network_security_group records."
   },
   "SC-7.1": {
+    "verify": "Verify each internet-wide ingress rule limits access to the required protocol and destination ports.",
     "title": "All ports open to the internet",
     "nist": ["SC-7", "SC-7(5)", "AC-4"], "cis": ["2.1", "2.3"], "mitre": ["T1190", "T1046"], "mitigations": ["M1037"],
     "severity": "CRITICAL",
@@ -250,6 +283,7 @@
     "reads": "Collected security_list and network_security_group records."
   },
   "SC-7.2": {
+    "verify": "Review the instance's VNICs. Confirm that no public IP remains unless the instance is a documented exception covered by the rule.",
     "title": "Compute instance with a public IP",
     "nist": ["SC-7", "AC-17"], "cis": [], "mitre": ["T1133", "T1190"], "mitigations": ["M1030", "M1035"],
     "severity": "MEDIUM",
@@ -260,6 +294,7 @@
     "reads": "Collected compute_instance records."
   },
   "SC-7.3": {
+    "verify": "Open the DB system's subnet and verify that public IPs are prohibited on VNICs.",
     "title": "DB system in a public subnet",
     "nist": ["SC-7", "AC-4"], "cis": ["2.8"], "mitre": ["T1190"], "mitigations": ["M1030"],
     "severity": "HIGH",
@@ -269,6 +304,8 @@
     "reads": "Collected db_system records."
   },
   "SC-7.4": {
+    "verify": "Inspect the cluster endpoint configuration and verify that its public IP is disabled after testing private administrative access.",
+    "cli": "ce cluster get --cluster-id {id} --query 'data.\"endpoint-config\"'",
     "title": "OKE cluster with a public Kubernetes API endpoint",
     "nist": ["SC-7", "AC-17"], "cis": [], "mitre": ["T1190", "T1613"], "mitigations": ["M1035"],
     "severity": "HIGH",
@@ -278,6 +315,7 @@
     "reads": "Collected oke_cluster records."
   },
   "SC-7.5": {
+    "verify": "Inspect each egress destination and protocol. Verify no all-protocol rule targets 0.0.0.0/0 or ::/0.",
     "title": "Unrestricted egress to the internet",
     "nist": ["SC-7(5)", "AC-4"], "cis": ["2.5"], "mitre": ["T1048", "T1537"], "mitigations": ["M1037"],
     "severity": "LOW",
@@ -287,6 +325,7 @@
     "reads": "Collected security_list and network_security_group records."
   },
   "SC-7.6": {
+    "verify": "In the same region, confirm an active web application firewall references this public load balancer's OCID.",
     "title": "Public load balancer without a WAF policy",
     "nist": ["SC-7", "SC-5", "SI-4"], "cis": [], "mitre": ["T1190", "T1499"], "mitigations": ["M1050", "M1037"],
     "severity": "MEDIUM",
@@ -296,6 +335,7 @@
     "reads": "Waf ListWebAppFirewalls in every compartment of the region."
   },
   "SC-8.1": {
+    "verify": "Inspect every listener reported by the check. Compass checks whether TLS is configured on the listener and will still report a plain HTTP redirect listener.",
     "title": "Load balancer listener without TLS",
     "nist": ["SC-8", "SC-8(1)"], "cis": ["3.3"], "mitre": ["T1040", "T1557"], "mitigations": ["M1041"],
     "severity": "MEDIUM",
@@ -305,6 +345,8 @@
     "reads": "Collected load_balancer records."
   },
   "SC-8.2": {
+    "verify": "Check whether the database requires mutual TLS or uses a private endpoint. Test connectivity with an authorized client after making the change.",
+    "cli": "db autonomous-database get --autonomous-database-id {id} --query 'data.\"is-mtls-connection-required\"'",
     "title": "Public Autonomous Database does not require mTLS",
     "nist": ["SC-8", "SC-23"], "cis": ["2.8"], "mitre": ["T1040", "T1557"], "mitigations": ["M1041"],
     "severity": "MEDIUM",
@@ -314,6 +356,7 @@
     "reads": "Collected autonomous_database records."
   },
   "SC-8.3": {
+    "verify": "Inspect the TLS protocols and cipher suite for each named listener and backend set. Verify deprecated protocols and configured weak suites are absent.",
     "title": "Load balancer allows TLS 1.0/1.1 or a weak cipher suite",
     "nist": ["SC-8(1)", "SC-13"], "cis": [], "mitre": ["T1557", "T1040"], "mitigations": ["M1041"],
     "severity": "HIGH",
@@ -324,6 +367,7 @@
     "reads": "LoadBalancer GetLoadBalancer."
   },
   "SC-12.1": {
+    "verify": "Verify the replacement key reports HSM protection. Confirm dependent resources can decrypt data before retiring the previous key.",
     "title": "Vault key protected by software instead of an HSM",
     "nist": ["SC-12", "SC-13"], "cis": ["4.16"], "mitre": ["T1552.004"], "mitigations": ["M1041"],
     "severity": "MEDIUM",
@@ -333,6 +377,8 @@
     "reads": "Collected kms_key records."
   },
   "SC-28.1": {
+    "verify": "Verify that the database references the intended customer-managed Vault key and can access it.",
+    "cli": "db autonomous-database get --autonomous-database-id {id} --query 'data.\"kms-key-id\"'",
     "title": "Autonomous Database without a customer-managed key",
     "nist": ["SC-28(1)", "SC-12"], "cis": ["5.1.2"], "mitre": ["T1530"], "mitigations": ["M1041"],
     "severity": "MEDIUM",
@@ -342,6 +388,7 @@
     "reads": "Collected autonomous_database records."
   },
   "SC-28.2": {
+    "verify": "Check the DB system's key settings and verify that Compass can read its customer-managed key OCID after migration.",
     "title": "DB system without a customer-managed key",
     "nist": ["SC-28(1)", "SC-12"], "cis": ["5.2.1"], "mitre": ["T1530"], "mitigations": ["M1041"],
     "severity": "MEDIUM",
@@ -351,6 +398,7 @@
     "reads": "Collected db_system records."
   },
   "CP-9.1": {
+    "verify": "Inspect backup policy assignments for the attached volume and check the next scheduled backup.",
     "title": "Attached block volume without a backup policy",
     "nist": ["CP-9", "CP-10"], "cis": [], "mitre": ["T1485", "T1490", "T1486"], "mitigations": ["M1053"],
     "severity": "MEDIUM",
@@ -360,6 +408,7 @@
     "reads": "Collected block_volume records."
   },
   "CP-9.2": {
+    "verify": "Inspect the boot volume's backup policy assignment. Document any accepted recovery exception separately.",
     "title": "Attached boot volume without a backup policy",
     "nist": ["CP-9", "CP-10"], "cis": [], "mitre": ["T1485", "T1490", "T1486"], "mitigations": ["M1053"],
     "severity": "LOW",
@@ -369,6 +418,7 @@
     "reads": "Collected boot_volume records."
   },
   "CP-9.3": {
+    "verify": "Inspect the database named in the finding and verify that its automatic-backup flag is true. Check the most recent successful backup separately.",
     "title": "Database without automatic backups",
     "nist": ["CP-9"], "cis": [], "mitre": ["T1485", "T1490"], "mitigations": ["M1053"],
     "severity": "HIGH",
@@ -378,6 +428,7 @@
     "reads": "Database ListDatabases per DB system."
   },
   "CP-6.1": {
+    "verify": "Inspect the source bucket's replication policy and confirm the destination region. Check replication status after configuration.",
     "title": "Critical bucket not replicated to another region",
     "nist": ["CP-6", "CP-9"], "cis": ["5.1.3"], "mitre": ["T1485", "T1490"], "mitigations": ["M1053"],
     "severity": "LOW",
@@ -388,6 +439,8 @@
     "reads": "Collected object_storage_bucket records."
   },
   "CP-10.1": {
+    "verify": "Verify the database matches your production tag and has Data Guard enabled. Confirm the standby meets your recovery requirements.",
+    "cli": "db autonomous-database get --autonomous-database-id {id} --query 'data.\"is-data-guard-enabled\"'",
     "title": "Production Autonomous Database without Data Guard",
     "nist": ["CP-10", "CP-6"], "cis": [], "mitre": ["T1485", "T1490"], "mitigations": ["M1053"],
     "severity": "MEDIUM",

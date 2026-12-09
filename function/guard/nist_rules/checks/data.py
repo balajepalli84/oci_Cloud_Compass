@@ -45,7 +45,7 @@ def check_ac_3_2(ctx):
             if repo.is_public and repo.lifecycle_state not in GONE:
                 yield Violation(f"Container repository {repo.display_name} is public", resource_id=repo.id,
                                 resource_name=repo.display_name, compartment_id=cid,
-                                details={"image_count": getattr(repo, "image_count", None)})
+                                details={"is_public": repo.is_public, "image_count": getattr(repo, "image_count", None)})
 
 
 # ---------------------------------------------------------------- IA-5 authenticators
@@ -125,14 +125,14 @@ def check_sc_28_1(adb, ctx):
     if adb.get("lifecycle_state") in GONE or adb.get("is_free_tier"):
         return None
     if not adb.get("kms_key_id"):
-        return Violation(f"Autonomous Database {adb['name']} uses an Oracle-managed key")
+        return Violation(f"Autonomous Database {adb['name']} uses an Oracle-managed key", details={"kms_key_id": adb.get("kms_key_id")})
 
 
 @resource("SC-28.2", "db_system")
 def check_sc_28_2(db, ctx):
     """DB systems use a customer-managed key."""
     if db.get("lifecycle_state") not in GONE and not db.get("kms_key_id"):
-        return Violation(f"DB system {db['name']} uses an Oracle-managed key")
+        return Violation(f"DB system {db['name']} uses an Oracle-managed key", details={"kms_key_id": db.get("kms_key_id")})
 
 
 # ---------------------------------------------------------------- CP backup and recovery
@@ -141,14 +141,14 @@ def check_cp_9_1(volume, ctx):
     """Attached block volumes have a backup policy."""
     if volume.get("is_attached") and volume.get("has_backup_policy") is False:
         return Violation(f"Block volume {volume['name']} has no backup policy",
-                         details={"volume_group_id": volume.get("volume_group_id")})
+                         details={"is_attached": True, "has_backup_policy": False, "volume_group_id": volume.get("volume_group_id")})
 
 
 @resource("CP-9.2", "boot_volume")
 def check_cp_9_2(volume, ctx):
     """Attached boot volumes have a backup policy."""
     if volume.get("is_attached") and volume.get("has_backup_policy") is False:
-        return Violation(f"Boot volume {volume['name']} has no backup policy")
+        return Violation(f"Boot volume {volume['name']} has no backup policy", details={"is_attached": True, "has_backup_policy": False})
 
 
 @resource("CP-9.3", "db_system")
@@ -161,14 +161,15 @@ def check_cp_9_3(db, ctx):
         config = database.db_backup_config
         if database.lifecycle_state == "AVAILABLE" and not (config and config.auto_backup_enabled):
             yield Violation(f"Database {database.db_name} on DB system {db['name']} has no automatic backups",
-                            check=database.id, details={"database": database.db_name})
+                            check=database.id, details={"database": database.db_name, "database_id": database.id,
+                                                        "auto_backup_enabled": config.auto_backup_enabled if config else None})
 
 
 @resource("CP-6.1", "object_storage_bucket")
 def check_cp_6_1(bucket, ctx):
     """Critical buckets (name_regex) replicate to another region."""
     if re.search(setting(ctx, "CP-6.1", "name_regex"), bucket.get("name") or "") and bucket.get("replication_enabled") is False:
-        return Violation(f"Bucket {bucket['name']} is not replicated to another region")
+        return Violation(f"Bucket {bucket['name']} is not replicated to another region", details={"replication_enabled": False})
 
 
 @resource("CP-10.1", "autonomous_database")
@@ -178,4 +179,6 @@ def check_cp_10_1(adb, ctx):
         return None
     if has_tag(adb, setting(ctx, "CP-10.1", "tag_key"), setting(ctx, "CP-10.1", "tag_values")) \
             and not adb.get("is_data_guard_enabled"):
-        return Violation(f"Production Autonomous Database {adb['name']} has no Data Guard standby")
+        return Violation(f"Production Autonomous Database {adb['name']} has no Data Guard standby",
+                         details={"is_data_guard_enabled": adb.get("is_data_guard_enabled"),
+                                  "matched_tag_key": setting(ctx, "CP-10.1", "tag_key")})

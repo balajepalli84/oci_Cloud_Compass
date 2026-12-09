@@ -15,6 +15,7 @@ import { ResourceTracker } from "./Operations.jsx";
 import { AuditReportStatus, useAuditReportJob } from "./AuditReport.jsx";
 import { categoryKey, categoryOptions, hasCategory, labelsFor, parseCategories } from "./categories.js";
 import { activityCategoryLabel, activityFeed, activityFields, categorizeActivity, currentIgnoredFields, exactPath, firstSeenByScan } from "./activity.js";
+import nistCatalog from "../../function/guard/nist_rules/catalog.json";
 import oracleLogo from "./oracle-symbol.png";
 
 const Badge = ({ v }) => <span className={`badge ${v}`}>{v?.replaceAll("_", " ")}</span>;
@@ -487,6 +488,8 @@ function ScanEvidence({ findingKey, scan }) {
       <p>{SCAN_RESULTS[state.evidence?.result] || "Configuration snapshot unavailable for this scan."}</p>
       {state.evidence?.message && <p className="mono">{state.evidence.message}</p>}
       {state.evidence?.oversized && <p>The snapshot exceeds the size limit for this view.</p>}
+      {state.evidence?.observed && Object.keys(state.evidence.observed).length > 0 && <><b>Values checked in this scan</b><pre><OcidText value={JSON.stringify(state.evidence.observed, null, 2)} /></pre></>}
+      {findingKey.startsWith("NIST-SI-7.1|") && scan.status === "OPEN" && !Object.hasOwn(state.evidence?.observed || {}, "image_policy_config") && <p>This scan flagged image verification because the policy was absent or its enabled flag was not true. The scan did not retain which value it read.</p>}
       {config?._truncated && <p className="mute">This scan saved a shortened configuration snapshot.</p>}
       {config?.is_public !== undefined && <p><b>Public access</b> · {config.is_public ? "Enabled" : "Disabled"}{config.public_access_type && ` (${config.public_access_type})`}</p>}
       {config && <pre><OcidText value={JSON.stringify(config, null, 2)} /></pre>}
@@ -547,6 +550,9 @@ function FindingDrawer({ f: summary, onClose, onChanged, onTrackerChanged, onRef
       .finally(() => { if (active) setDetailBusy(false); });
     return () => { active = false; };
   }, [summary.snapshot, summary.key]);
+  const guide = nistCatalog[String(f.rule_id).replace(/^NIST-/, "")];
+  const cli = guide?.cli && /^ocid1\.[a-z0-9.-]+$/i.test(f.resource_id) && /^[a-z0-9-]+$/.test(f.region)
+    ? "oci " + guide.cli.replace("{id}", f.resource_id) + " --region " + f.region + " --auth security_token --profile compass" : "";
   const seg = f.segments || [], open = seg.filter((s) => s.status === "OPEN");
   const scans = open.reduce((n, s) => n + s.runs, 0);
   return (
@@ -578,8 +584,14 @@ function FindingDrawer({ f: summary, onClose, onChanged, onTrackerChanged, onRef
           <p>{f.message || f.description || "The scan flagged this resource for the rule above."}</p>
         </section>
         <section>
+          {guide && <><h3>What Compass checked</h3><p>{guide.rule}</p><p className="mute">{guide.reads}</p>
+            {f.details && Object.keys(f.details).length > 0 && <><b>Recorded observations</b><pre><OcidText value={JSON.stringify(f.details, null, 2)} /></pre></>}
+          </>}
           <h3>How to fix it</h3>
-          <p>{f.remediation || "This rule has no remediation instructions. Ask the rule owner what needs to change."}</p>
+          <p>{guide?.remediation || f.remediation || "This rule has no remediation instructions. Ask the rule owner what needs to change."}</p>
+          {guide && <><b>Verify the change</b><p>{guide.verify}</p>
+            {cli && <details><summary>Check current settings with OCI CLI</summary><p>Use your own security-token profile if its name differs. This reads the current OCI configuration.</p><pre>{cli}</pre></details>}
+          </>}
         </section>
       </div>
       {onTrackerChanged && f.resource_id && <ResourceTracker key={f.resource_id} resourceId={f.resource_id} resourceName={f.resource_name} tracker={f.tracker} api={adminApi} onChanged={onTrackerChanged} />}
@@ -614,7 +626,7 @@ function FindingDrawer({ f: summary, onClose, onChanged, onTrackerChanged, onRef
         ))}
       </div></>}
       {showScanTimeline && <FindingScanTimeline key={scanRevision} findingKey={f.key} />}
-      {f.details && <><div className="sec">Details</div><pre><OcidText value={JSON.stringify(f.details, null, 2)} /></pre></>}
+      {!guide && f.details && <><div className="sec">Details</div><pre><OcidText value={JSON.stringify(f.details, null, 2)} /></pre></>}
       {f.logic && <details style={{ marginTop: 14 }}><summary className="mute">Exact rule logic (how this is evaluated)</summary><pre><OcidText value={JSON.stringify(f.logic, null, 2)} /></pre></details>}
     </Drawer>
   );

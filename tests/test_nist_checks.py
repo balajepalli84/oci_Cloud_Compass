@@ -76,6 +76,7 @@ def run(key, item=None, ctx=None):
 def test_catalog_is_consistent():
     assert catalog.validate() == []
     assert set(CHECKS) == set(CATALOG)
+    assert all(entry.get("verify") for entry in CATALOG.values())
 
 
 def test_generated_rules_validate():
@@ -284,7 +285,11 @@ def test_si_2_1():
 def test_si_7_1():
     def ce(enabled):
         return Ctx({oci.container_engine.ContainerEngineClient: NS(get_cluster=lambda i: resp(NS(image_policy_config=NS(is_policy_enabled=enabled))))})
-    assert run("SI-7.1", {}, ce(False))
+    finding, = run("SI-7.1", {}, ce(False))
+    assert finding.details["image_policy_config"] == {"is_policy_enabled": False}
+    missing = Ctx({oci.container_engine.ContainerEngineClient: NS(get_cluster=lambda i: resp(NS(image_policy_config=None)))})
+    finding, = run("SI-7.1", {}, missing)
+    assert finding.details["image_policy_config"] is None
     assert not run("SI-7.1", {}, ce(True))
 
 
@@ -396,3 +401,22 @@ def test_cp_6_1_and_10_1():
 def test_every_rule_has_a_test():
     """Keep last: every catalog entry was exercised above."""
     assert set(CATALOG) - TESTED == set()
+
+
+def test_retry_evidence_requires_same_key_run_and_time():
+    from guard.viewer import finding_evidence
+
+    source = "findings/dt=2026-12-09/run=r1/region=test/type=oke_cluster/shard=0-retry-1.jsonl"
+    key = "NIST-SI-7.1|cluster"
+    at = "2026-12-09T04:36:59.468+00:00"
+    record = {"key": key, "rule_id": "NIST-SI-7.1", "run_id": "r1", "checked_at": at,
+              "resource": {"name": "cluster"}, "details": {"image_policy_config": None}}
+    store = {source.replace("-retry-1", ""): json.dumps(record).encode()}
+    evidence = finding_evidence(store, source, key, False, checked_at=at)
+    assert evidence["configuration"] == {"name": "cluster"}
+    assert evidence["observed"] == {"image_policy_config": None}
+    assert finding_evidence(store, source, key, False, checked_at="another observation") is None
+    assert finding_evidence(store, source, "another finding", False, checked_at=at) is None
+    record["run_id"] = "other"
+    store[source.replace("-retry-1", "")] = json.dumps(record).encode()
+    assert finding_evidence(store, source, key, False, checked_at=at) is None

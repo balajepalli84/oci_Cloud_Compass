@@ -35,7 +35,8 @@ def check_au_6_1(ctx):
     """Each region's Audit log is exported by an active Connector Hub connector."""
     if not audit_connectors(ctx, ctx.region):
         return Violation(f"No active connector exports the Audit log in {ctx.region}", resource_id=ctx.tenancy_id,
-                         resource_name=f"Audit log ({ctx.region})", compartment_id=ctx.tenancy_id, check=ctx.region)
+                         resource_name=f"Audit log ({ctx.region})", compartment_id=ctx.tenancy_id, check=ctx.region,
+                         details={"region": ctx.region, "matching_active_audit_connectors": 0})
 
 
 @scan("AU-11.1", scope="tenancy")
@@ -59,7 +60,7 @@ def check_au_9_1(bucket, ctx):
     storage = ctx.client(oci.object_storage.ObjectStorageClient, region=bucket.get("region"))
     rules = ctx.list_all(storage.list_retention_rules, bucket["namespace"], bucket["name"])
     if not rules:
-        return Violation(f"Log bucket {bucket['name']} has no retention rule; objects can be deleted")
+        return Violation(f"Log bucket {bucket['name']} has no retention rule; objects can be deleted", details={"retention_rules": []})
     if setting(ctx, "AU-9.1", "require_locked") and not any(r.time_rule_locked and days_since(r.time_rule_locked) >= 0 for r in rules):
         return Violation(f"Log bucket {bucket['name']} has retention rules but none is locked",
                          details={"rules": [r.display_name for r in rules]})
@@ -77,7 +78,7 @@ def check_au_12_1(lb, ctx):
     if setting(ctx, "AU-12.1", "public_only") and not lb.get("is_public"):
         return None
     if not _has_log(ctx, lb.get("region") or ctx.region, "loadbalancer", lb["id"], "access"):
-        return Violation(f"Load balancer {lb['name']} has no access log")
+        return Violation(f"Load balancer {lb['name']} has no access log", details={"matching_access_logs": 0})
 
 
 @resource("AU-12.2", "object_storage_bucket")
@@ -86,7 +87,7 @@ def check_au_12_2(bucket, ctx):
     if not re.search(setting(ctx, "AU-12.2", "name_regex"), bucket.get("name") or ""):
         return None
     if not _has_log(ctx, bucket.get("region") or ctx.region, "objectstorage", bucket["name"], "read"):
-        return Violation(f"Bucket {bucket['name']} has no read-access log")
+        return Violation(f"Bucket {bucket['name']} has no read-access log", details={"matching_read_logs": 0})
 
 
 # ---------------------------------------------------------------- SI-4 Cloud Guard coverage
@@ -129,7 +130,9 @@ def check_si_7_1(cluster, ctx):
     ce = ctx.client(oci.container_engine.ContainerEngineClient, region=cluster.get("region"))
     policy = ce.get_cluster(cluster["id"]).data.image_policy_config
     if not (policy and policy.is_policy_enabled):
-        return Violation(f"OKE cluster {cluster['name']} does not verify container image signatures")
+        return Violation(f"OKE cluster {cluster['name']} does not verify container image signatures",
+                         details={"image_policy_config": None if policy is None else {
+                             "is_policy_enabled": policy.is_policy_enabled}, "expected_is_policy_enabled": True})
 
 
 # ---------------------------------------------------------------- RA-5 vulnerability scanning

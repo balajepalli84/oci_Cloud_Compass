@@ -74,7 +74,8 @@ def check_sc_7_2(instance, ctx):
 def check_sc_7_3(db, ctx):
     """DB systems sit in private subnets."""
     if db.get("lifecycle_state") not in GONE and db.get("subnet_is_public"):
-        return Violation(f"DB system {db['name']} is in public subnet {db.get('subnet_name')}")
+        return Violation(f"DB system {db['name']} is in public subnet {db.get('subnet_name')}",
+                         details={"subnet_is_public": db["subnet_is_public"], "subnet_id": db.get("subnet_id")})
 
 
 @resource("SC-7.4", "oke_cluster")
@@ -118,7 +119,8 @@ def check_sc_8_2(adb, ctx):
     if adb.get("lifecycle_state") in GONE or adb.get("is_dedicated"):
         return None
     if adb.get("is_publicly_accessible") and adb.get("is_mtls_connection_required") is False:
-        return Violation(f"Autonomous Database {adb['name']} has a public endpoint and does not require mTLS")
+        return Violation(f"Autonomous Database {adb['name']} has a public endpoint and does not require mTLS",
+                         details={"is_publicly_accessible": True, "is_mtls_connection_required": False})
 
 
 def weak_tls(name: str, ssl, weak_suites) -> dict | None:
