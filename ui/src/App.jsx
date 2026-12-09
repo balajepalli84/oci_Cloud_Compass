@@ -1200,7 +1200,7 @@ export default function App() {
     .filter(Boolean).join(" ").trim();
   const searchCompartment = String(findingFilters.comp || sel.comp || "").trim();
   const requestedFindingSearch = tab === "findings" && !fromOverview && !suppressedFindingsOnly
-    ? { q: searchText, compartment: searchCompartment, view: findingView } : undefined;
+    ? { q: searchText, compartment: searchCompartment, view: findingView, category } : undefined;
   const findingSearch = live && supportsFindingSearch() ? requestedFindingSearch : undefined;
   const searchKey = findingSearch ? JSON.stringify(findingSearch) : "";
   const lastSearch = useRef("");

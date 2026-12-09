@@ -318,10 +318,10 @@ def _finding_search_terms(text, rules, trackers):
         if (not term.isascii() or any(term in label for label in display_labels)
                 or re.fullmatch(r"\d+(?:[/:,]\d*)*[,]?", term)):
             continue
-        rule_ids = tuple(rid for rid, info in rules.items() if any(
-            term in str(info.get(field, "")).lower() for field in ("description", "remediation")))
-        resource_ids = tuple(rid for rid, tracker in trackers.items() if any(
-            term in str(tracker.get(field, "")).lower() for field in ("owner", "ticket", "notes")))
+        rule_ids = tuple(sorted(rid for rid, info in rules.items() if any(
+            term in str(info.get(field, "")).lower() for field in ("description", "remediation"))))
+        resource_ids = tuple(sorted(rid for rid, tracker in trackers.items() if any(
+            term in str(tracker.get(field, "")).lower() for field in ("owner", "ticket", "notes"))))
         # Bound the SQL expression. The browser can still match exceptionally broad terms.
         if len(rule_ids) + len(resource_ids) <= 24:
             terms.append((term, rule_ids, resource_ids))
@@ -350,6 +350,21 @@ def search_current_findings(svc, days, query, include_ownership):
             return {"current": [], "rules": rules, "next": None, "manual": {}, "anchor": anchor.isoformat()}
         if disabled:
             options.update(view=view, disabled_rules=disabled)
+    category = query.get("category", [""])[0].strip().lower()
+    if category and getattr(svc.store, "status_search_ready", False) is True:
+        def matches(rule):
+            labels = rule.get("categories") or []
+            for value in ([labels] if isinstance(labels, str) else labels):
+                for part in value.split(","):
+                    label = part.strip().lower()
+                    if ("obp" if label == "oracle best practices" else label) == category:
+                        return True
+            return False
+
+        selected = sorted(rid for rid, rule in rules.items() if matches(rule))
+        if not selected:
+            return {"current": [], "rules": rules if not page else {}, "next": None, "manual": {}, "anchor": anchor.isoformat()}
+        options["category_rules"] = selected
     rows, next_page = svc.store.search_current_findings(lower.isoformat(), anchor.isoformat(), compartment, terms, page, limit, **options)
     return {"current": rows, "rules": rules if not page else {}, "anchor": anchor.isoformat(),
             "next": {"page": next_page} if next_page else None,

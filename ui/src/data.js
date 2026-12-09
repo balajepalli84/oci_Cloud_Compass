@@ -208,7 +208,9 @@ async function getPart(qs, current, timeout) {
     const r = await fetchViewerRead(apiUrl(`api/data?${qs}`), current, signal);
     if (!r.ok) {
       let why = ""; try { why = (await r.json()).error || ""; } catch { /* body is not JSON */ }
-      throw new Error(`API returned ${r.status}${why ? ": " + why : ""}`);
+      const error = new Error(`API returned ${r.status}${why ? ": " + why : ""}`);
+      error.invalidCursor = r.status === 400 && why === "Invalid cursor.";
+      throw error;
     }
     return await r.json();
   } catch (error) {
@@ -331,6 +333,7 @@ export async function loadFindingByKey(key) {
 function fetchFindingHistory(days, publish, current, stream, findingLimit, findingSearch) {
   const rows = new Map(), manualStates = Object.create(null);
   const firstPage = findingSearch?.view ? HISTORY_PAGE_SIZE : FINDINGS_INITIAL_LIMIT;
+  let restarted = false;
   let rules = {}, cursor = {}, target = Math.max(firstPage, findingLimit || 0), inFlight, prepared = false;
   const show = (state, error) => {
     const visible = [];
@@ -363,7 +366,19 @@ function fetchFindingHistory(days, publish, current, stream, findingLimit, findi
           qs.set("search", "1");
           for (const [field, value] of Object.entries(findingSearch)) if (value) qs.set(field, value);
         }
-        const d = await getPart(qs, () => current("findings"), FINDINGS_REQUEST_MS);
+        let d;
+        try {
+          d = await getPart(qs, () => current("findings"), FINDINGS_REQUEST_MS);
+        } catch (error) {
+          if (!error.invalidCursor || !cursor.page || restarted || !current("findings")) throw error;
+          restarted = true;
+          cursor = {};
+          rows.clear();
+          for (const key of Object.keys(manualStates)) delete manualStates[key];
+          rules = {};
+          prepared = false;
+          continue;
+        }
         if (!current("findings")) return;
         if (d.rules && !cursor.page && !cursor.day && !cursor.after && !cursor.offset) rules = d.rules;
         Object.assign(manualStates, d.manual);
