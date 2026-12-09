@@ -17,7 +17,7 @@ RULES = (
 )
 CATALOG = {row[0]: row[1:4] for row in RULES}
 REASONS = {
-    "AD-027": "The firewall change newly permits internet ingress to an administrative or database TCP port.",
+    "AD-027": "The firewall change newly permits internet ingress to a monitored administrative or database TCP port, or UDP port 3389 (RDP).",
     "AD-036": "A security list or network security group newly permits ingress from any IPv4 or IPv6 address.",
     "AD-037": "The resulting firewall rules permit all IP protocols or every destination port for TCP or UDP from the internet.",
     "AD-038": "The change exposes a monitored nonstandard or sensitive port, or at least 1,024 consecutive new destination ports, to the internet.",

@@ -1801,7 +1801,7 @@
     {
       "id": "NIST-AU-6.1",
       "name": "NIST AU-6.1 Audit log not exported to a SIEM or archive",
-      "description": "OCI Audit keeps events inside the tenancy, where a tenancy administrator can reach them. Central review and tamper resistance need a copy outside the tenancy's control path, usually through a Connector Hub to a SIEM or a locked bucket.\n\nRule: Once per region: finding when no ACTIVE Connector Hub connector reads the _Audit (or _Audit_Include_Subcompartment) log group in that region.",
+      "description": "OCI Audit keeps events inside the tenancy, where a tenancy administrator can reach them. Central review and tamper resistance need a copy outside the tenancy's control path, usually through a Connector Hub to a SIEM or a locked bucket.\n\nRule: Once per region: requires an active, unfiltered tenancy-root Audit subtree export to Object Storage, Streaming or Logging Analytics.",
       "severity": "MEDIUM",
       "enabled": true,
       "remediation": "Create a Connector Hub connector with source Logging > _Audit_Include_Subcompartment (root compartment) and target Streaming (SIEM) or Object Storage (archive bucket with a locked retention rule).",
@@ -1861,10 +1861,10 @@
     {
       "id": "NIST-AU-11.1",
       "name": "NIST AU-11.1 Audit log retention shorter than required",
-      "description": "OCI Audit retention is a tenancy setting (90 to 365 days). Investigations and many frameworks need at least a year online.\n\nRule: Finding when the tenancy Audit retention_period_days is below min_days (default 365).",
+      "description": "A locked retention rule protects archived Audit events from early deletion.\n\nRule: Each region needs a verified tenancy-wide Object Storage Audit archive with a locked retention rule lasting at least min_days (default 365).",
       "severity": "MEDIUM",
       "enabled": true,
-      "remediation": "Governance & Administration > Tenancy details > Audit retention period: set it to 365 days. Keep longer history in an archive bucket (AU-6.1).",
+      "remediation": "Verify the Audit export destination and configure a retention rule there. Confirm the required retention period before locking it.",
       "plugin": "nist_au_11_1",
       "categories": [
         "NIST 800-53",
@@ -2858,11 +2858,10 @@
       },
       {
         "id": "CHG-015",
-        "name": "IAM policy read, created, updated or deleted (Audit log)",
-        "description": "Alerts when someone views, creates, updates or deletes an IAM policy, straight from the Audit log. Why it matters: policy changes can silently grant access.",
+        "name": "IAM policy created, updated or deleted (Audit log)",
+        "description": "Alerts when someone creates, updates or deletes an IAM policy, straight from the Audit log. Why it matters: policy changes can silently grant access.",
         "severity": "MEDIUM",
         "audit_events": [
-          "com.oraclecloud.identityControlPlane.GetPolicy",
           "com.oraclecloud.identityControlPlane.CreatePolicy",
           "com.oraclecloud.identityControlPlane.DeletePolicy",
           "com.oraclecloud.identityControlPlane.UpdatePolicy"

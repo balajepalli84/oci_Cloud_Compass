@@ -1,17 +1,17 @@
 """Compare public ingress allowed by an OCI security list or network security group."""
 from collections import defaultdict
-from ipaddress import ip_network
+from ipaddress import collapse_addresses, ip_network
 
 OPERATIONS = {"CreateSecurityList", "UpdateSecurityList", "AddNetworkSecurityGroupSecurityRules",
               "UpdateNetworkSecurityGroupSecurityRules"}
 ADMIN = {22, 3389, 1521, 5432}
 SENSITIVE = {21, 23, 135, 139, 445, 1433, 2375, 2379, 3306, 5900, 5985, 6379, 6443,
-             4444, 5555, 6667, 8888, 9000, 9200, 11211, 27017, 31337}
+             4444, 5555, 6667, 8888, 9000, 9200, 11211, 27017, 31337, 1522, 2049, 2376, 5601, 7001, 10250}
 ALL = (0, 65535)
 
 
 def coverage(rules):
-    result = defaultdict(list)
+    by_protocol = defaultdict(list)
     for row in rules:
         if not isinstance(row, dict) or row.get("direction", "INGRESS") != "INGRESS":
             continue
@@ -20,8 +20,6 @@ def coverage(rules):
         try:
             network = ip_network(row.get("source"))
         except (ValueError, TypeError):
-            continue
-        if network.prefixlen != 0:
             continue
         proto = str(row.get("protocol", "")).lower()
         if proto != "all" and not (proto.isdecimal() and len(proto) <= 3 and int(proto) <= 255):
@@ -38,7 +36,14 @@ def coverage(rules):
                 ports = (span.get("min"), span.get("max"))
                 if not all(type(p) is int for p in ports) or not 0 <= ports[0] <= ports[1] <= 65535:
                     continue
-        result[str(network), proto].append(ports)
+        by_protocol[network.version, proto].append((network, ports))
+    result = defaultdict(list)
+    for (version, proto), entries in by_protocol.items():
+        bounds = sorted({point for _, (low, high) in entries for point in (low, high + 1)})
+        for low, stop in zip(bounds, bounds[1:]):
+            networks = [net for net, (first, last) in entries if first <= low <= last]
+            if any(net.prefixlen == 0 for net in collapse_addresses(networks)):
+                result["0.0.0.0/0" if version == 4 else "::/0", proto].append((low, stop - 1))
     return result
 
 
@@ -85,7 +90,7 @@ def assess(operation, before, after):
                     if (start, end) == ALL:
                         rule = 37
                         label += " (resulting rule set allows every destination port)"
-                    elif proto == "6" and any(low <= p <= high for p in ADMIN):
+                    elif (proto == "6" and any(low <= p <= high for p in ADMIN)) or (proto == "17" and low <= 3389 <= high):
                         rule = 27
                     elif any(low <= p <= high for p in SENSITIVE) or high - low >= 1023:
                         rule = 38

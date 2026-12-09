@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -14,7 +16,9 @@ from .status import _deployment
 EVENT_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,127}")
 EVENT_TYPE = re.compile(r"com\.oraclecloud\.[A-Za-z0-9_.-]{1,240}")
 # Static identity-domain lifecycle clauses shipped alongside OCI operation names.
+DOMAIN_EVENTS = json.loads(Path(__file__).with_name("domain_audit_events.json").read_text(encoding="utf-8"))
 DOMAIN_CLAUSE = re.compile(
+    r"data\.additionalDetails\.eventId\s*=\s*'(?:" + "|".join(map(re.escape, DOMAIN_EVENTS)) + r")'|"
     r"data\.additionalDetails\.eventId\s*=\s*'admin\.(?:app\.(?:create|update|delete|activated|deactivated)|appclientsecretregenerator\.create)\.success'"
     r"|data\.request\.path\s*=\s*'\*AppClientSecretRegenerator\*'"
 )

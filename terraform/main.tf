@@ -37,7 +37,7 @@ locals {
     [for e in try(w.audit_events, []) : element(split(".", e), length(split(".", e)) - 1)]
   ])
   audit_event_names       = distinct(concat(local.audit_names_triggers, local.audit_names_alerts, jsondecode(file("${path.module}/audit_detection_operations.json")), var.extra_audit_event_names))
-  audit_filter            = join(" or ", concat([for n in local.audit_event_names : "data.eventName='${n}'"], [for op in ["create", "update", "delete", "activated", "deactivated"] : "data.additionalDetails.eventId='admin.app.${op}.success'"], ["data.additionalDetails.eventId='admin.appclientsecretregenerator.create.success'", "data.request.path='*AppClientSecretRegenerator*'"]))
+  audit_filter            = join(" or ", concat([for n in local.audit_event_names : "data.eventName='${n}'"], [for op in ["create", "update", "delete", "activated", "deactivated"] : "data.additionalDetails.eventId='admin.app.${op}.success'"], [for id in keys(jsondecode(file("${path.module}/../function/guard/domain_audit_events.json"))) : "data.additionalDetails.eventId='${id}'"], ["data.additionalDetails.eventId='admin.appclientsecretregenerator.create.success'", "data.request.path='*AppClientSecretRegenerator*'"]))
   audit_connector_enabled = local.realtime_enabled && var.activate_ingestion && length(local.audit_event_names) > 0
 
   # Fails at plan time when the rules file is not valid JSON.

@@ -43,7 +43,7 @@ def lookup(ctx, row, start, end):
         terms.extend("data.eventName = '%s'" % n for n in names)
         if kind == "iam_group":
             terms.extend("data.additionalDetails.eventId = 'admin.group.%s.success'" % verb
-                         for verb in (("create",) if op == "CREATED" else ("update","modify","add_member","remove_member")))
+                         for verb in (("create",) if op == "CREATED" else ("update","modify","add.member","remove.member")))
     compartment = resource["compartment_id"]
     if rename:
         subnet = ctx.client(oci.core.VirtualNetworkClient, resource["region"]).get_subnet(rid).data
