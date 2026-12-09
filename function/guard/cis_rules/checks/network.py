@@ -1,6 +1,8 @@
 """CIS section 2: Networking. Logic follows Oracle's CIS reports script (cis_reports.py)."""
 from __future__ import annotations
 
+from ipaddress import collapse_addresses, ip_network
+
 from .registry import OPEN_TO_WORLD, Violation, resource
 
 DEFAULT_LIST_PREFIX = "Default Security List for "
@@ -9,8 +11,20 @@ ADB_GONE = {"TERMINATED", "TERMINATING", "UNAVAILABLE"}
 
 def world_open_ports(rules, port: int) -> list[dict]:
     """Ingress rules from anywhere that admit TCP traffic on `port` (all protocols counts)."""
-    return [r for r in rules or [] if r.get("source") in OPEN_TO_WORLD and r.get("protocol") in ("tcp", "all")
-            and (r.get("port_min") is None or r["port_min"] <= port <= r["port_max"])]
+    candidates = {4: [], 6: []}
+    for rule in rules or []:
+        if rule.get("protocol") not in ("tcp", "all"):
+            continue
+        if rule.get("port_min") is not None and not rule["port_min"] <= port <= rule["port_max"]:
+            continue
+        try:
+            network = ip_network(rule.get("source"))
+        except (ValueError, TypeError):
+            continue
+        candidates[network.version].append((network, rule))
+    return [rule for entries in candidates.values()
+            if any(net.prefixlen == 0 for net in collapse_addresses(net for net, _ in entries))
+            for _, rule in entries]
 
 
 def _port_check(item, port, kind):

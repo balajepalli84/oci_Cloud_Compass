@@ -1,0 +1,15 @@
+{
+  "admin.user.create.success": "CreateUser",
+  "admin.user.update.success": "UpdateUser",
+  "admin.user.delete.success": "DeleteUser",
+  "admin.user.activated.success": "ActivateUser",
+  "admin.user.deactivated.success": "DeactivateUser",
+  "admin.user.password.reset.success": "ResetUserPassword",
+  "admin.group.create.success": "CreateGroup",
+  "admin.group.delete.success": "DeleteGroup",
+  "admin.group.add.member.success": "AddUserToGroup",
+  "admin.group.remove.member.success": "RemoveUserFromGroup",
+  "admin.approle.add.member.success": "AddAppRoleMember",
+  "admin.approle.remove.member.success": "RemoveAppRoleMember",
+  "sso.bypasscode.create.success": "CreateMfaBypassCode"
+}

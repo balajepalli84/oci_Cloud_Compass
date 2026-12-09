@@ -9,7 +9,6 @@ from ...cis_rules import sources
 from .common import _cached, _compartments, _search, days_since, path_covers
 from .registry import Violation, resource, scan, setting
 
-AUDIT_LOG_GROUPS = {"_Audit", "_Audit_Include_Subcompartment"}
 
 
 # ---------------------------------------------------------------- AU-6, AU-11 audit export and retention
@@ -23,9 +22,15 @@ def audit_connectors(ctx, region: str) -> list[dict]:
                 continue
             conn = sch.get_service_connector(found.identifier).data
             source = conn.source
-            groups = {getattr(s, "log_group_id", None) for s in (getattr(source, "log_sources", None) or [])}
-            if getattr(source, "kind", None) == "logging" and groups & AUDIT_LOG_GROUPS:
-                out.append({"id": conn.id, "name": conn.display_name, "target": getattr(conn.target, "kind", None)})
+            root_subtree = any(getattr(s, "log_group_id", None) == "_Audit_Include_Subcompartment" and
+                               s.compartment_id == ctx.tenancy_id and not getattr(s, "log_id", None)
+                               for s in (getattr(source, "log_sources", None) or []))
+            destination = str(getattr(conn.target, "kind", "")).lower()
+            filtered = any(getattr(task, "kind", "") == "logRule" for task in (getattr(conn, "tasks", None) or []))
+            if (getattr(source, "kind", None) == "logging" and root_subtree and not filtered
+                    and destination in {"streaming", "objectstorage", "logginganalytics"}):
+                out.append({"id": conn.id, "target": destination, "bucket": getattr(conn.target, "bucket", None),
+                            "namespace": getattr(conn.target, "namespace", None)})
         return out
     return _cached(ctx, "nist_audit_connectors", region, load)
 
@@ -34,20 +39,39 @@ def audit_connectors(ctx, region: str) -> list[dict]:
 def check_au_6_1(ctx):
     """Each region's Audit log is exported by an active Connector Hub connector."""
     if not audit_connectors(ctx, ctx.region):
-        return Violation(f"No active connector exports the Audit log in {ctx.region}", resource_id=ctx.tenancy_id,
+        return Violation(f"No active connector exports unfiltered tenancy-wide Audit logs to Streaming, Object Storage or Logging Analytics in {ctx.region}", resource_id=ctx.tenancy_id,
                          resource_name=f"Audit log ({ctx.region})", compartment_id=ctx.tenancy_id, check=ctx.region)
 
 
-@scan("AU-11.1", scope="tenancy")
+def _locked_retention(rule):
+    age = days_since(rule.time_rule_locked)
+    return age is not None and age >= 0
+
+
+@scan("AU-11.1")
 def check_au_11_1(ctx):
-    """The tenancy keeps Audit events for at least min_days."""
+    """Verify a locked retention period on an actual Audit archive destination."""
     minimum = int(setting(ctx, "AU-11.1", "min_days"))
-    audit = ctx.client(oci.audit.AuditClient, region=ctx.home_region)
-    days = audit.get_configuration(compartment_id=ctx.tenancy_id).data.retention_period_days
-    if days is not None and days < minimum:
-        return Violation(f"Audit retention is {days} days (required {minimum})", resource_id=ctx.tenancy_id,
-                         resource_name="Audit configuration", compartment_id=ctx.tenancy_id,
-                         details={"retention_period_days": days, "min_days": minimum})
+    archives = [c for c in audit_connectors(ctx, ctx.region) if c["target"] == "objectstorage"]
+    failures = []
+    for archive in archives:
+        storage = ctx.client(oci.object_storage.ObjectStorageClient, region=ctx.region)
+        namespace = archive["namespace"] or storage.get_namespace().data
+        rules = ctx.list_all(storage.list_retention_rules, namespace, archive["bucket"])
+        for rule in rules:
+            if not _locked_retention(rule):
+                continue
+            duration = rule.duration
+            if duration is None:
+                return
+            factor = {"DAYS": 1, "YEARS": 365}.get(duration.time_unit)
+            if factor and duration.time_amount * factor >= minimum:
+                return
+        failures.append(archive["bucket"])
+    return Violation(f"No verified Audit archive with at least {minimum} days of locked retention in {ctx.region}",
+                     resource_id=ctx.tenancy_id, resource_name=f"Audit archive ({ctx.region})",
+                     compartment_id=ctx.tenancy_id, check=ctx.region,
+                     details={"min_days": minimum, "archive_buckets_checked": failures})
 
 
 # ---------------------------------------------------------------- AU-9 protection of log buckets
@@ -60,7 +84,7 @@ def check_au_9_1(bucket, ctx):
     rules = ctx.list_all(storage.list_retention_rules, bucket["namespace"], bucket["name"])
     if not rules:
         return Violation(f"Log bucket {bucket['name']} has no retention rule; objects can be deleted")
-    if setting(ctx, "AU-9.1", "require_locked") and not any(r.time_rule_locked and days_since(r.time_rule_locked) >= 0 for r in rules):
+    if setting(ctx, "AU-9.1", "require_locked") and not any(_locked_retention(r) for r in rules):
         return Violation(f"Log bucket {bucket['name']} has retention rules but none is locked",
                          details={"rules": [r.display_name for r in rules]})
 

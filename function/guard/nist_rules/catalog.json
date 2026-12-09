@@ -147,7 +147,7 @@
     "nist": ["AU-6", "AU-6(4)", "AU-9(2)"], "cis": [], "mitre": ["T1562.008", "T1070"], "mitigations": ["M1029", "M1047"],
     "severity": "MEDIUM",
     "description": "OCI Audit keeps events inside the tenancy, where a tenancy administrator can reach them. Central review and tamper resistance need a copy outside the tenancy's control path, usually through a Connector Hub to a SIEM or a locked bucket.",
-    "rule": "Once per region: finding when no ACTIVE Connector Hub connector reads the _Audit (or _Audit_Include_Subcompartment) log group in that region.",
+    "rule": "Once per region: requires an active, unfiltered tenancy-root Audit subtree export to Object Storage, Streaming or Logging Analytics.",
     "remediation": "Create a Connector Hub connector with source Logging > _Audit_Include_Subcompartment (root compartment) and target Streaming (SIEM) or Object Storage (archive bucket with a locked retention rule).",
     "preventive_control": "Deploy the audit connector from the landing-zone Terraform for every subscribed region.",
     "reads": "Resource Search for serviceconnector resources; GetServiceConnector."
@@ -167,11 +167,11 @@
     "title": "Audit log retention shorter than required",
     "nist": ["AU-11"], "cis": [], "mitre": ["T1070"], "mitigations": ["M1029"],
     "severity": "MEDIUM",
-    "description": "OCI Audit retention is a tenancy setting (90 to 365 days). Investigations and many frameworks need at least a year online.",
-    "rule": "Finding when the tenancy Audit retention_period_days is below min_days (default 365).",
-    "remediation": "Governance & Administration > Tenancy details > Audit retention period: set it to 365 days. Keep longer history in an archive bucket (AU-6.1).",
+    "description": "A locked retention rule protects archived Audit events from early deletion.",
+    "rule": "Each region needs a verified tenancy-wide Object Storage Audit archive with a locked retention rule lasting at least min_days (default 365).",
+    "remediation": "Verify the Audit export destination and configure a retention rule there. Confirm the required retention period before locking it.",
     "settings": {"min_days": 365},
-    "reads": "Audit GetConfiguration on the tenancy (home region)."
+    "reads": "Connector Hub GetServiceConnector and Object Storage ListRetentionRules on archive buckets."
   },
   "AU-12.1": {
     "title": "Load balancer without access logs",

@@ -20,7 +20,6 @@ from .conditions import evaluate, referenced_fields
 from .finding_state import SUPPRESSIONS, is_suppressed
 from .plugin_api import RESOURCE_CHECKS, SCAN_CHECKS, PluginContext
 from .ruleset import SEV_RANK, RuleSet
-from .scan_presence import remember_scan
 from .v3_sink import guarded
 
 log = logging.getLogger("guard.worker")
@@ -316,11 +315,6 @@ def run_worker(svc: Services, payload: dict) -> dict:
         if hasattr(svc.store, "merge_finding"):
             from .current_findings import record_batch
             record_batch(svc.store, source, ({**f, "run_id": run_id} for f in observations))
-    if not is_scan_plugin and sharded and getattr(collector, "search_type", None):
-        scanned = set(mine)
-        occupied = {row.get("compartment_id") for row in resources} | {row.get("compartment_id") for row in next_open.values()}
-        checked = set() if payload.get("prune") or payload.get("partial") else scanned - incomplete
-        remember_scan(svc.store, region, rtype, payload.get("scan_started_at") or now, checked, occupied & scanned)
     summary = {
         "run_id": run_id, "region": region, "resource_type": rtype, "shard": shard, "shards": shards,
         "scanned_compartments": len(mine), "resources_collected": len(resources),

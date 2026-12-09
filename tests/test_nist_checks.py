@@ -220,9 +220,15 @@ def _search_returns(monkeypatch, items):
 def test_au_6_1(monkeypatch):
     _search_returns(monkeypatch, [NS(identifier="c1", lifecycle_state="ACTIVE")])
     audit = NS(id="c1", display_name="siem", target=NS(kind="streaming"),
-               source=NS(kind="logging", log_sources=[NS(log_group_id="_Audit_Include_Subcompartment")]))
+               source=NS(kind="logging", log_sources=[NS(log_group_id="_Audit_Include_Subcompartment", compartment_id=TENANCY)]))
     other = NS(id="c1", display_name="x", target=NS(kind="streaming"), source=NS(kind="logging", log_sources=[NS(log_group_id="ocid1.loggroup")]))
     assert not run("AU-6.1", ctx=Ctx({oci.sch.ServiceConnectorClient: NS(get_service_connector=lambda i: resp(audit))}))
+    for target, tasks, compartment in [("functions", [], TENANCY), ("streaming", [NS(kind="logRule")], TENANCY),
+                                       ("objectStorage", [], "child")]:
+        sources._cache.clear()
+        audit.target.kind, audit.tasks = target, tasks
+        audit.source.log_sources[0].compartment_id = compartment
+        assert run("AU-6.1", ctx=Ctx({oci.sch.ServiceConnectorClient: NS(get_service_connector=lambda i: resp(audit))}))
     sources._cache.clear()
     assert run("AU-6.1", ctx=Ctx({oci.sch.ServiceConnectorClient: NS(get_service_connector=lambda i: resp(other))}))
 
@@ -238,11 +244,21 @@ def test_au_9_1():
     assert not run("AU-9.1", {"name": "web-assets", "namespace": "ns"}, store([]))
 
 
-def test_au_11_1():
-    def audit(days):
-        return Ctx({oci.audit.AuditClient: NS(get_configuration=lambda compartment_id: resp(NS(retention_period_days=days)))})
-    assert run("AU-11.1", ctx=audit(90))
-    assert not run("AU-11.1", ctx=audit(365))
+def test_au_11_1(monkeypatch):
+    from guard.nist_rules.checks import monitoring
+    archives = [{"target": "objectstorage", "bucket": "archive", "namespace": "ns"}]
+    monkeypatch.setattr(monitoring, "audit_connectors", lambda ctx, region: archives)
+    rule = NS(time_rule_locked=iso(1), duration=NS(time_unit="DAYS", time_amount=365))
+    storage = NS(list_retention_rules=lambda ns, bucket: resp([rule]))
+    ctx = Ctx({oci.object_storage.ObjectStorageClient: storage})
+    assert not run("AU-11.1", ctx=ctx)
+    rule.duration.time_amount = 90
+    assert run("AU-11.1", ctx=ctx)
+    rule.time_rule_locked = iso(-2)
+    rule.duration = None
+    assert run("AU-11.1", ctx=ctx)
+    archives.clear()
+    assert run("AU-11.1", ctx=ctx)
 
 
 def _logs(monkeypatch, logs):

@@ -290,6 +290,14 @@ def parse_entry(raw) -> dict | None:
     }
     identity, _, _ = identity_values(details)
     event_id = str(identity.get("eventId") or "").lower()
+    from .audit_alerts import DOMAIN_EVENTS
+    if is_audit and event_id in DOMAIN_EVENTS and (resp.get("status") is None or re.fullmatch(r"2[0-9]{2}", str(resp["status"]))):
+        event["event_name"] = DOMAIN_EVENTS[event_id]
+        event["domain_success"] = True
+        event["resource_name"] = identity.get("adminResourceName") or event["resource_name"]
+        event["resource_id"] = event["resource_id"] or identity.get("adminResourceId")
+        event["actor"]["principal_name"] = identity.get("actorName") or event["actor"]["principal_name"]
+        event["actor"]["principal_id"] = identity.get("actorId") or event["actor"]["principal_id"]
     domain_op = {"admin.app.create.success":"createapp", "admin.app.update.success":"updateapp",
                  "admin.app.delete.success":"deleteapp", "admin.app.activated.success":"activateapp",
                  "admin.app.deactivated.success":"deactivateapp"}.get(event_id)
@@ -663,7 +671,10 @@ def audit_alerts(svc, ruleset, events: list[dict]) -> int:
         wanted = {t.lower() for t in w.audit_events}
         topic = ruleset.topic_by_name(w.notify_topic, svc.default_topic_id)
         for ev in events:
-            if (ev["event_type"].lower() not in wanted or not _succeeded(ev["status"])
+            domain_type = ("com.oraclecloud.identitycontrolplane." + ev["event_name"].lower()
+                           if ev.get("domain_success") else None)
+            if ((ev["event_type"].lower() not in wanted and domain_type not in wanted)
+                    or not (ev.get("domain_success") or _succeeded(ev["status"]))
                     or (w.audit_event_name and ev.get("event_name") != w.audit_event_name)):
                 continue
             eid = ev.get("event_id") or hashlib.sha1(f"{ev.get('request_id')}|{ev['event_type']}|{ev.get('event_time')}".encode()).hexdigest()[:24]

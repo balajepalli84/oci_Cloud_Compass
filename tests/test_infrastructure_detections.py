@@ -66,3 +66,35 @@ def test_opening_and_replay(low, high, rule):
     item, = rows(store)
     assert item["rule"] == rule and "::/0" in item["evidence"][0] and item["review"]
 
+
+
+def test_combined_sources_cover_only_shared_ports():
+    from guard.network_exposure import coverage, merged
+    from guard.cis_rules.checks.network import world_open_ports
+    rules = [{"source": net, "protocol": "6", "tcpOptions": {"destinationPortRange": {"min": low, "max": high}}}
+             for net, low, high in [("0.0.0.0/1", 20, 25), ("128.0.0.0/1", 22, 30)]]
+    assert merged(coverage(rules)["0.0.0.0/0", "6"]) == [(22, 25)]
+    normalized = [dict(source=row["source"], protocol="tcp", port_min=row["tcpOptions"]["destinationPortRange"]["min"],
+                       port_max=row["tcpOptions"]["destinationPortRange"]["max"]) for row in rules]
+    assert world_open_ports(normalized, 22) == normalized
+    assert not world_open_ports(normalized, 21)
+
+
+def test_region_subscription_success_only():
+    store = MemoryStore()
+    event = launch(1, 1, event_name="CreateRegionSubscription")
+    assert record(store, {**event, "status": 404}, None) == 0
+    assert record(store, event, None) == 1
+    assert record(store, event, None) == 0
+    assert rows(store)[0]["rule"] == "AD-050"
+
+
+def test_domain_membership_mapping_preserves_audit_status():
+    raw = {"id": "event", "type": "com.oraclecloud.identitydomains.audit", "data": {
+        "identity": {"principalId": "actor"}, "additionalDetails": {"eventId": "admin.group.add.member.success",
+        "adminResourceId": "group", "adminResourceName": "ops", "actorName": "alice"}}}
+    event = parse_entry(raw)
+    assert event["event_name"] == "AddUserToGroup" and event["domain_success"]
+    assert event["status"] is None and event["actor"]["principal_name"] == "alice"
+    raw["data"]["response"] = {"status": 403}
+    assert not parse_entry(raw).get("domain_success")

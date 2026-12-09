@@ -22,6 +22,7 @@ REASONS = {
     "AD-016": "A successful Audit event showed removal or disabling of logging, which can reduce visibility into later activity.",
     "AD-018": "A successful Audit event showed deletion or disabling of a supported Cloud Guard protection.",
     "AD-021": "The bucket was created with public reads enabled or changed from private to publicly readable.",
+    "AD-050": "OCI accepted a region subscription request. Verify the region was approved, then plan and apply the Compass stack and confirm its Audit connector is active.",
     "AD-024": "A successful Audit operation scheduled deletion of a key, secret, or vault.",
     "AD-027": "Audit showed a change that exposed a monitored administrative TCP port to an internet-wide source range.",
 }
@@ -142,17 +143,18 @@ RULES = infra.RULES + (
     ("AD-006", "Cross-tenancy trust added", "HIGH", "T1098", {"CreatePolicy", "UpdatePolicy"}, cross_tenancy),
     ("AD-016", "Logging removed or disabled", "HIGH", "T1562.008", {"DeleteLog", "DeleteLogGroup", "UpdateLog"}, logging_removed),
     ("AD-018", "Cloud Guard protection disabled or removed", "HIGH", "T1562.001",
-     {"DeleteTarget", "DeleteDetectorRecipe", "DeleteResponderRecipe", "UpdateTarget",
+     {"DeleteTarget", "DeleteDetectorRecipe", "DeleteResponderRecipe", "DeleteTargetDetectorRecipe", "DeleteTargetResponderRecipe", "UpdateTargetDetectorRecipeDetectorRule", "UpdateTarget",
       "UpdateDetectorRecipeDetectorRule", "UpdateResponderRecipeResponderRule",
       "UpdateTargetResponderRecipeResponderRule", "UpdateConfiguration"}, guard_weakened),
-    ("AD-021", "Bucket made public", "HIGH", "T1530", {"CreateBucket", "UpdateBucket"}, public_bucket),
-    ("AD-024", "Key, secret or vault deletion scheduled", "HIGH", "T1485", {"ScheduleKeyDeletion", "ScheduleSecretDeletion", "ScheduleVaultDeletion"}, None),
+    ("AD-021", "Bucket made public", "CRITICAL", "T1530", {"CreateBucket", "UpdateBucket"}, public_bucket),
+    ("AD-050", "New region subscription accepted", "HIGH", "T1535", {"CreateRegionSubscription"}, None),
+    ("AD-024", "Key, secret or vault deletion scheduled", "HIGH", "T1485", {"ScheduleKeyDeletion", "ScheduleKeyVersionDeletion", "ScheduleSecretDeletion", "ScheduleSecretVersionDeletion", "ScheduleVaultDeletion"}, None),
 )
 
 
 def record(store, event, identities):
     release = release_event(event)
-    if not release and (event.get("source") != "audit-log" or not re.fullmatch(r"2\d\d", str(event.get("status")))):
+    if not release and (event.get("source") != "audit-log" or not (event.get("domain_success") or re.fullmatch(r"2\d\d", str(event.get("status"))))):
         return 0
     eid, stamp, op = (event.get(k) for k in ("event_id", "event_time", "event_name"))
     if release:
@@ -160,6 +162,8 @@ def record(store, event, identities):
     if not eid or not parse_ts(stamp):
         return 0
     state = event.get("risk_state") or {}
+    if not isinstance(state, dict):
+        state = {}
     before, after = (state.get(k) or {} for k in ("previous", "current"))
     if not isinstance(before, dict) or not isinstance(after, dict):
         return 0

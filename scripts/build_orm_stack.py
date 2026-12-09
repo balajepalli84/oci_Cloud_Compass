@@ -31,7 +31,9 @@ def build(revision, destination):
                 data = text.encode()
             elif path.suffix == ".tf":
                 data = data.replace(b"${path.module}/../function/guard/db/", b"${path.module}/db/")
+                data = data.replace(b"${path.module}/../function/guard/domain_audit_events.json", b"${path.module}/domain_audit_events.json")
             archive.writestr(Path(name).relative_to("terraform").as_posix(), data)
+        archive.write(ROOT / "function/guard/domain_audit_events.json", "domain_audit_events.json")
         for name in ("schema.json", "spokes.json"):
             archive.write(ROOT / "function/guard/db" / name, "db/" + name)
         archive.writestr("compass_package.tf", (
