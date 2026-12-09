@@ -1765,7 +1765,7 @@ export default function App() {
         }} />}
     </main>}
     {busy && <div className="overlay"><div className="card loadbox"><Pending size={26}>{progress || "Loading data…"}</Pending></div></div>}
-    {finding && <FindingDrawer key={finding.key} initialAction={finding.initialAction} f={{ ...(m.findings.find((row) => row.key === finding.key) || finding), tracker: trackers?.[finding.resource_id] }} onClose={() => setFinding(null)} showScanEvidence={live && adminSettings()?.enabled} showScanTimeline={live && adminSettings()?.enabled && parts.findings?.meta?.prepared}
+    {finding && <FindingDrawer key={finding.key} initialAction={finding.initialAction} f={{ ...(m.findings.find((row) => row.key === finding.key) || finding), tracker: trackers?.[finding.resource_id] }} onClose={() => setFinding(null)} showScanEvidence={live && adminSettings()?.enabled} showScanTimeline={live && adminSettings()?.enabled && canLoadFindingByKey()}
       onChanged={(k, item) => { setSupp((x) => ({ ...x, [k]: item })); setFinding((cur) => (cur && cur.key === k ? manual(cur, item) : cur)); }}
       onTrackerChanged={trackers && trackerChanged} onRefresh={refreshFindings} />}
     {resource && <ResourceDrawer r={resourceForDrawer} tracker={trackers?.[resource.id]} onClose={() => setResource(null)}
