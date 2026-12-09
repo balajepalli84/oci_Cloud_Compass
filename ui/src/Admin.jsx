@@ -1340,7 +1340,7 @@ export default function Admin({ Badge, Drawer, category, categoryLabel, onCatego
 
   const catalog = data.catalog, all = doc.rules;
   // CIS controls replace the static configuration rules, so they are listed with them, not with team functions.
-  const isConfig = (r) => !r.plugin || /^(CIS|OBP)-/.test(r.id);
+  const isConfig = (r) => !r.plugin || /^(CIS|OBP|NIST)-/.test(r.id);
   const rules = all.filter(isConfig);
   const highRisk = catalog.privileged_access || [];
   const funcRules = all.filter((r) => !isConfig(r) && !(/^(PA|HRA)-/.test(r.id)));

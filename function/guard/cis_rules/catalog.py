@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from ..nist_rules import catalog as nist_catalog
+
 BENCHMARK = "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1"
 CATALOG: dict[str, dict] = json.loads((Path(__file__).with_name("catalog.json")).read_text(encoding="utf-8"))
 PREFIX = "CIS-"
@@ -60,11 +62,15 @@ def rules(checks: dict[str, str | None]) -> list[dict]:
     out = []
     for code in sorted(checks, key=_order):
         entry = CATALOG[code]
+        mapped = nist_catalog.cis_mapping(code)       # NIST 800-53 controls and MITRE techniques (nist_rules/frameworks.json)
         rule = {"id": rule_id(code), "name": f"CIS {code} {entry['name']}"[:200],
                 "description": entry.get("description", ""), "severity": default_severity(code), "enabled": True,
                 "remediation": entry.get("remediation") or entry["preventive_control"],
-                "preventive_control": entry["preventive_control"], "plugin": plugin_name(code), "categories": ["CIS", f"CIS L{entry['level']}"],
-                "references": [f"{BENCHMARK}, recommendation {code} (Level {entry['level']})"]}
+                "preventive_control": entry["preventive_control"], "plugin": plugin_name(code),
+                "categories": ["CIS", f"CIS L{entry['level']}", "NIST 800-53",
+                               *nist_catalog.categories(mapped["nist"], [], mapped["mitre"], "CIS")[1:]][:12],
+                "references": [f"{BENCHMARK}, recommendation {code} (Level {entry['level']})",
+                               *nist_catalog.references(mapped["nist"], [], mapped["mitre"])]}
         if checks[code]:
             rule["resource_type"] = checks[code]
         out.append(rule)

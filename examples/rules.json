@@ -20,10 +20,19 @@
       "plugin": "cis_1_1",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AC-6",
+        "NIST AC-5",
+        "MITRE T1078.004",
+        "MITRE T1098.003"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.1 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.1 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AC-6 Least Privilege",
+        "NIST SP 800-53 Rev. 5 AC-5 Separation of Duties",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.003 Account Manipulation: Additional Cloud Roles"
       ],
       "resource_type": "iam_policy",
       "remediation": "Create separate IAM groups for service administrators and grant each group access only to its service and assigned compartments."
@@ -37,10 +46,18 @@
       "plugin": "cis_1_2",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AC-6",
+        "MITRE T1078.004",
+        "MITRE T1098.003"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.2 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.2 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AC-6(1) Least Privilege | Authorize Access to Security Functions",
+        "NIST SP 800-53 Rev. 5 AC-6(5) Least Privilege | Privileged Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.003 Account Manipulation: Additional Cloud Roles"
       ],
       "resource_type": "iam_policy",
       "remediation": "Reserve tenancy-wide manage all-resources policies for Administrators. Require review of any proposed grant with that scope."
@@ -54,10 +71,19 @@
       "plugin": "cis_1_3",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AC-6",
+        "NIST AC-2",
+        "NIST AC-5",
+        "MITRE T1098.003"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.3 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.3 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AC-6(1) Least Privilege | Authorize Access to Security Functions",
+        "NIST SP 800-53 Rev. 5 AC-2(7) Account Management | Privileged User Accounts",
+        "NIST SP 800-53 Rev. 5 AC-5 Separation of Duties",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.003 Account Manipulation: Additional Cloud Roles"
       ],
       "resource_type": "iam_policy",
       "remediation": "Exclude the Administrators group from delegated group-management policies and restrict who can change those policies."
@@ -71,10 +97,17 @@
       "plugin": "cis_1_4",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-5",
+        "MITRE T1110.001",
+        "MITRE T1110.003"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.4 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.4 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-5(1) Authenticator Management | Password-based Authentication",
+        "MITRE ATT&CK (Enterprise, IaaS) T1110.001 Brute Force: Password Guessing",
+        "MITRE ATT&CK (Enterprise, IaaS) T1110.003 Brute Force: Password Spraying"
       ],
       "resource_type": "identity_domain",
       "remediation": "Set the identity domain password policy minimum length to at least 14 characters."
@@ -88,10 +121,15 @@
       "plugin": "cis_1_5",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-5",
+        "MITRE T1110"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.5 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.5 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-5(1) Authenticator Management | Password-based Authentication",
+        "MITRE ATT&CK (Enterprise, IaaS) T1110 Brute Force"
       ],
       "resource_type": "identity_domain",
       "remediation": "Configure the identity domain password lifetime to 365 days or less."
@@ -105,10 +143,15 @@
       "plugin": "cis_1_6",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-5",
+        "MITRE T1110.004"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.6 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.6 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-5(1) Authenticator Management | Password-based Authentication",
+        "MITRE ATT&CK (Enterprise, IaaS) T1110.004 Brute Force: Credential Stuffing"
       ],
       "resource_type": "identity_domain",
       "remediation": "Evaluate password reuse policies are inline with your organizational standard."
@@ -122,10 +165,20 @@
       "plugin": "cis_1_7",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-2",
+        "MITRE T1078.004",
+        "MITRE T1110",
+        "MITRE T1621"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.7 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.7 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-2(1) Identification and Authentication | Multi-factor Authentication to Privileged Accounts",
+        "NIST SP 800-53 Rev. 5 IA-2(2) Identification and Authentication | Multi-factor Authentication to Non-privileged Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) T1110 Brute Force",
+        "MITRE ATT&CK (Enterprise, IaaS) T1621 Multi-Factor Authentication Request Generation"
       ],
       "resource_type": "iam_user",
       "remediation": "Review whether each local console account is still needed. Enforce MFA for retained local accounts, including break-glass accounts. For federated access, require MFA in the enterprise identity provider."
@@ -139,10 +192,17 @@
       "plugin": "cis_1_8",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-5",
+        "MITRE T1098.001",
+        "MITRE T1552.001"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.8 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.8 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-5 Authenticator Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.001 Account Manipulation: Additional Cloud Credentials",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.001 Unsecured Credentials: Credentials In Files"
       ],
       "resource_type": "iam_user",
       "remediation": "Evaluate if APIs Keys are still used/required and rotate API Keys It is important to secure and rotate an API key every 90 days or less as it provides the same level of access that a user it is associated with has."
@@ -156,10 +216,17 @@
       "plugin": "cis_1_9",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-5",
+        "MITRE T1098.001",
+        "MITRE T1552.001"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.9 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.9 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-5 Authenticator Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.001 Account Manipulation: Additional Cloud Credentials",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.001 Unsecured Credentials: Credentials In Files"
       ],
       "resource_type": "iam_user",
       "remediation": "Rotate customer secret keys within 90 days and retire the replaced key after updating dependent clients."
@@ -173,10 +240,17 @@
       "plugin": "cis_1_10",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-5",
+        "MITRE T1098.001",
+        "MITRE T1528"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.10 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.10 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-5 Authenticator Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.001 Account Manipulation: Additional Cloud Credentials",
+        "MITRE ATT&CK (Enterprise, IaaS) T1528 Steal Application Access Token"
       ],
       "resource_type": "iam_user",
       "remediation": "Evaluate if Auth Tokens are still used/required and rotate Auth tokens."
@@ -190,10 +264,15 @@
       "plugin": "cis_1_11",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-5",
+        "MITRE T1110"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.11 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.11 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-5(1) Authenticator Management | Password-based Authentication",
+        "MITRE ATT&CK (Enterprise, IaaS) T1110 Brute Force"
       ],
       "resource_type": "iam_user",
       "remediation": "Rotate IAM database passwords within 90 days and update the consuming database clients."
@@ -207,10 +286,19 @@
       "plugin": "cis_1_12",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AC-6",
+        "NIST IA-5",
+        "MITRE T1098.001",
+        "MITRE T1078.004"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.12 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.12 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AC-6(5) Least Privilege | Privileged Accounts",
+        "NIST SP 800-53 Rev. 5 IA-5 Authenticator Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.001 Account Manipulation: Additional Cloud Credentials",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts"
       ],
       "resource_type": "iam_user",
       "remediation": "Use separate non-administrator identities for API automation and remove API keys from tenancy administrator accounts."
@@ -224,10 +312,17 @@
       "plugin": "cis_1_13",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-4",
+        "NIST AC-2",
+        "MITRE T1078.004"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.13 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.13 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-4 Identifier Management",
+        "NIST SP 800-53 Rev. 5 AC-2 Account Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts"
       ],
       "resource_type": "iam_user",
       "remediation": "Add emails to users to allow them to use the 'Forgot Password' feature and uniquely identify the user. For service accounts it could be a mail alias."
@@ -241,10 +336,17 @@
       "plugin": "cis_1_14",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-5",
+        "NIST IA-9",
+        "MITRE T1552.001"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.14 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.14 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-5(7) Authenticator Management | No Embedded Unencrypted Static Authenticators",
+        "NIST SP 800-53 Rev. 5 IA-9 Service Identification and Authentication",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.001 Unsecured Credentials: Credentials In Files"
       ],
       "remediation": "Use instance or resource principals for workloads and scope their policies to the resources each workload needs."
     },
@@ -257,10 +359,19 @@
       "plugin": "cis_1_15",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST AC-6",
+        "NIST CP-9",
+        "MITRE T1485",
+        "MITRE T1490"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.15 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.15 (Level 2)",
+        "NIST SP 800-53 Rev. 5 AC-6 Least Privilege",
+        "NIST SP 800-53 Rev. 5 CP-9 System Backup",
+        "MITRE ATT&CK (Enterprise, IaaS) T1485 Data Destruction",
+        "MITRE ATT&CK (Enterprise, IaaS) T1490 Inhibit System Recovery"
       ],
       "resource_type": "iam_policy",
       "remediation": "To apply a separation of duties security principle, it is recommended to restrict service-level administrators from being able to delete resources they are managing."
@@ -274,10 +385,17 @@
       "plugin": "cis_1_16",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AC-2",
+        "NIST IA-5",
+        "MITRE T1078.004"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.16 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.16 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AC-2(3) Account Management | Disable Accounts",
+        "NIST SP 800-53 Rev. 5 IA-5 Authenticator Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts"
       ],
       "resource_type": "iam_user",
       "remediation": "Review last-use dates and disable credentials that have gone unused for at least 45 days."
@@ -291,10 +409,17 @@
       "plugin": "cis_1_17",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IA-5",
+        "NIST AC-2",
+        "MITRE T1098.001"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.17 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 1.17 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IA-5 Authenticator Management",
+        "NIST SP 800-53 Rev. 5 AC-2 Account Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.001 Account Manipulation: Additional Cloud Credentials"
       ],
       "resource_type": "iam_user",
       "remediation": "Allow only one active API key per user outside a controlled rotation window."
@@ -308,10 +433,23 @@
       "plugin": "cis_2_1",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-17",
+        "NIST CM-7",
+        "MITRE T1021.004",
+        "MITRE T1133",
+        "MITRE T1190"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.1 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.1 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-17 Remote Access",
+        "NIST SP 800-53 Rev. 5 CM-7 Least Functionality",
+        "MITRE ATT&CK (Enterprise, IaaS) T1021.004 Remote Services: SSH",
+        "MITRE ATT&CK (Enterprise, IaaS) T1133 External Remote Services",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application"
       ],
       "resource_type": "security_list",
       "remediation": "Review the security lists. If they are not used(attached to a subnet) they should be deleted if possible or empty. For attached security lists it is recommended to restrict the CIDR block to only allow access to Port 22 from known networks."
@@ -325,10 +463,23 @@
       "plugin": "cis_2_2",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-17",
+        "NIST CM-7",
+        "MITRE T1021.001",
+        "MITRE T1133",
+        "MITRE T1190"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.2 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.2 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-17 Remote Access",
+        "NIST SP 800-53 Rev. 5 CM-7 Least Functionality",
+        "MITRE ATT&CK (Enterprise, IaaS) T1021.001 Remote Services: Remote Desktop Protocol",
+        "MITRE ATT&CK (Enterprise, IaaS) T1133 External Remote Services",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application"
       ],
       "resource_type": "security_list",
       "remediation": "Reject security-list rules that open RDP to the internet. Allow port 3389 only from approved management sources."
@@ -342,10 +493,23 @@
       "plugin": "cis_2_3",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-17",
+        "NIST CM-7",
+        "MITRE T1021.004",
+        "MITRE T1133",
+        "MITRE T1190"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.3 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.3 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-17 Remote Access",
+        "NIST SP 800-53 Rev. 5 CM-7 Least Functionality",
+        "MITRE ATT&CK (Enterprise, IaaS) T1021.004 Remote Services: SSH",
+        "MITRE ATT&CK (Enterprise, IaaS) T1133 External Remote Services",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application"
       ],
       "resource_type": "network_security_group",
       "remediation": "Limit network security group SSH ingress to approved management sources and reject world-open port 22 rules."
@@ -359,10 +523,23 @@
       "plugin": "cis_2_4",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-17",
+        "NIST CM-7",
+        "MITRE T1021.001",
+        "MITRE T1133",
+        "MITRE T1190"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.4 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.4 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-17 Remote Access",
+        "NIST SP 800-53 Rev. 5 CM-7 Least Functionality",
+        "MITRE ATT&CK (Enterprise, IaaS) T1021.001 Remote Services: Remote Desktop Protocol",
+        "MITRE ATT&CK (Enterprise, IaaS) T1133 External Remote Services",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application"
       ],
       "resource_type": "network_security_group",
       "remediation": "Limit network security group RDP ingress to approved management sources and reject world-open port 3389 rules."
@@ -376,10 +553,19 @@
       "plugin": "cis_2_5",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-4",
+        "MITRE T1190",
+        "MITRE T1048"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.5 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.5 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-7(5) Boundary Protection | Deny by Default - Allow by Exception",
+        "NIST SP 800-53 Rev. 5 AC-4 Information Flow Enforcement",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) T1048 Exfiltration Over Alternative Protocol"
       ],
       "resource_type": "security_list",
       "remediation": "Create specific custom security lists with workload specific rules and attach to subnets."
@@ -393,10 +579,17 @@
       "plugin": "cis_2_6",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-3",
+        "MITRE T1190"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.6 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.6 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-3 Access Enforcement",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application"
       ],
       "resource_type": "integration_instance",
       "remediation": "It is recommended that OIC Network Access is restricted to your corporate IP Addresses or VCNs for OIC Instances."
@@ -410,10 +603,17 @@
       "plugin": "cis_2_7",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-3",
+        "MITRE T1190"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.7 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.7 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-3 Access Enforcement",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application"
       ],
       "resource_type": "analytics_instance",
       "remediation": "It is recommended that all new OAC instances be deployed within a VCN and that the Access Control Rules are restricted to your corporate IP Addresses or VCNs for existing OAC instances."
@@ -427,10 +627,19 @@
       "plugin": "cis_2_8",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-3",
+        "MITRE T1190",
+        "MITRE T1133"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.8 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 2.8 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-3 Access Enforcement",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) T1133 External Remote Services"
       ],
       "resource_type": "autonomous_database",
       "remediation": "It is recommended that all new ADB-S databases be deployed within a VCN and that the Access Control Rules are restricted to your corporate IP Addresses or VCNs for existing ADB-S databases."
@@ -444,10 +653,17 @@
       "plugin": "cis_3_1",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST CM-6",
+        "NIST AC-3",
+        "MITRE T1552.005"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 3.1 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 3.1 (Level 2)",
+        "NIST SP 800-53 Rev. 5 CM-6 Configuration Settings",
+        "NIST SP 800-53 Rev. 5 AC-3 Access Enforcement",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.005 Unsecured Credentials: Cloud Instance Metadata API"
       ],
       "resource_type": "compute_instance",
       "remediation": "It is recommended that all OCI instances use Instance Metadata Service version 2 (IMDSv2)."
@@ -461,10 +677,17 @@
       "plugin": "cis_3_2",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST SI-7",
+        "NIST CM-14",
+        "MITRE T1542"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 3.2 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 3.2 (Level 2)",
+        "NIST SP 800-53 Rev. 5 SI-7 Software, Firmware, and Information Integrity",
+        "NIST SP 800-53 Rev. 5 CM-14 Signed Components",
+        "MITRE ATT&CK (Enterprise, IaaS) T1542 Pre-OS Boot"
       ],
       "resource_type": "compute_instance",
       "remediation": "Evaluate if creating a new instance and using Secure Boot is feasible."
@@ -478,10 +701,16 @@
       "plugin": "cis_3_3",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-8",
+        "MITRE T1040"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 3.3 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 3.3 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-8 Transmission Confidentiality and Integrity",
+        "NIST SP 800-53 Rev. 5 SC-8(1) Transmission Confidentiality and Integrity | Cryptographic Protection",
+        "MITRE ATT&CK (Enterprise, IaaS) T1040 Network Sniffing"
       ],
       "resource_type": "compute_instance",
       "remediation": "Evaluate if creating a new instance and using in-transit encryption."
@@ -495,10 +724,15 @@
       "plugin": "cis_4_1",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST CM-8",
+        "NIST AU-3"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.1 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.1 (Level 1)",
+        "NIST SP 800-53 Rev. 5 CM-8 System Component Inventory",
+        "NIST SP 800-53 Rev. 5 AU-3 Content of Audit Records"
       ],
       "remediation": "Define tag defaults on deployment compartments and validate mandatory tags in provisioning."
     },
@@ -511,10 +745,15 @@
       "plugin": "cis_4_2",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST IR-6",
+        "NIST SI-4"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.2 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.2 (Level 1)",
+        "NIST SP 800-53 Rev. 5 IR-6 Incident Reporting",
+        "NIST SP 800-53 Rev. 5 SI-4(5) System Monitoring | System-generated Alerts"
       ],
       "remediation": "Provision a notification topic with a confirmed subscription and test delivery before enabling alerts."
     },
@@ -527,10 +766,19 @@
       "plugin": "cis_4_3",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AU-6",
+        "NIST SI-4",
+        "NIST AC-2",
+        "MITRE T1484.002"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.3 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.3 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AU-6 Audit Record Review, Analysis, and Reporting",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "NIST SP 800-53 Rev. 5 AC-2(4) Account Management | Automated Audit Actions",
+        "MITRE ATT&CK (Enterprise, IaaS) T1484.002 Domain or Tenant Policy Modification: Trust Modification"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when Identity Providers are created, updated or deleted."
     },
@@ -543,10 +791,19 @@
       "plugin": "cis_4_4",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AU-6",
+        "NIST SI-4",
+        "NIST AC-2",
+        "MITRE T1484.002"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.4 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.4 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AU-6 Audit Record Review, Analysis, and Reporting",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "NIST SP 800-53 Rev. 5 AC-2(4) Account Management | Automated Audit Actions",
+        "MITRE ATT&CK (Enterprise, IaaS) T1484.002 Domain or Tenant Policy Modification: Trust Modification"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when Identity Provider Group Mappings are created, updated or deleted."
     },
@@ -559,10 +816,19 @@
       "plugin": "cis_4_5",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AU-6",
+        "NIST SI-4",
+        "NIST AC-2",
+        "MITRE T1098.003"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.5 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.5 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AU-6 Audit Record Review, Analysis, and Reporting",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "NIST SP 800-53 Rev. 5 AC-2(4) Account Management | Automated Audit Actions",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.003 Account Manipulation: Additional Cloud Roles"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when IAM Groups are created, updated or deleted"
     },
@@ -575,10 +841,19 @@
       "plugin": "cis_4_6",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AU-6",
+        "NIST SI-4",
+        "NIST CM-3",
+        "MITRE T1098.003"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.6 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.6 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AU-6 Audit Record Review, Analysis, and Reporting",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "NIST SP 800-53 Rev. 5 CM-3 Configuration Change Control",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.003 Account Manipulation: Additional Cloud Roles"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when IAM Policies are created, updated or deleted. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level."
     },
@@ -591,10 +866,21 @@
       "plugin": "cis_4_7",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AU-6",
+        "NIST SI-4",
+        "NIST AC-2",
+        "MITRE T1136.003",
+        "MITRE T1098.001"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.7 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.7 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AU-6 Audit Record Review, Analysis, and Reporting",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "NIST SP 800-53 Rev. 5 AC-2(4) Account Management | Automated Audit Actions",
+        "MITRE ATT&CK (Enterprise, IaaS) T1136.003 Create Account: Cloud Account",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.001 Account Manipulation: Additional Cloud Credentials"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when IAM Users are created, updated, deleted, capabilities updated, or state updated"
     },
@@ -607,10 +893,17 @@
       "plugin": "cis_4_8",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST CM-3",
+        "NIST SI-4",
+        "MITRE T1599"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.8 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.8 (Level 1)",
+        "NIST SP 800-53 Rev. 5 CM-3 Configuration Change Control",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "MITRE ATT&CK (Enterprise, IaaS) T1599 Network Boundary Bridging"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when Virtual Cloud Networks are created, updated or deleted."
     },
@@ -623,10 +916,17 @@
       "plugin": "cis_4_9",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST CM-3",
+        "NIST SI-4",
+        "MITRE T1599"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.9 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.9 (Level 1)",
+        "NIST SP 800-53 Rev. 5 CM-3 Configuration Change Control",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "MITRE ATT&CK (Enterprise, IaaS) T1599 Network Boundary Bridging"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when route tables are created, updated or deleted"
     },
@@ -639,10 +939,17 @@
       "plugin": "cis_4_10",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST CM-3",
+        "NIST SI-4",
+        "MITRE T1562.007"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.10 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.10 (Level 1)",
+        "NIST SP 800-53 Rev. 5 CM-3 Configuration Change Control",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "MITRE ATT&CK (Enterprise, IaaS) T1562.007 Impair Defenses: Disable or Modify Cloud Firewall"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when security lists are created, updated or deleted."
     },
@@ -655,10 +962,17 @@
       "plugin": "cis_4_11",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST CM-3",
+        "NIST SI-4",
+        "MITRE T1562.007"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.11 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.11 (Level 1)",
+        "NIST SP 800-53 Rev. 5 CM-3 Configuration Change Control",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "MITRE ATT&CK (Enterprise, IaaS) T1562.007 Impair Defenses: Disable or Modify Cloud Firewall"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when network security groups are created, updated or deleted."
     },
@@ -671,10 +985,17 @@
       "plugin": "cis_4_12",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST CM-3",
+        "NIST SI-4",
+        "MITRE T1599"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.12 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.12 (Level 1)",
+        "NIST SP 800-53 Rev. 5 CM-3 Configuration Change Control",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "MITRE ATT&CK (Enterprise, IaaS) T1599 Network Boundary Bridging"
       ],
       "remediation": "It is recommended to setup an Event Rule and Notification that gets triggered when Network Gateways are created, updated, deleted, attached, detached, or moved. This recommendation includes Internet Gateways, Dynamic Routing Gateways, Service Gateways, Local Peering Gateways, and NAT Gateways. Event Rules are compartment scoped and will detect events in child compartments, it is recommended to create the Event rule at the root compartment level."
     },
@@ -687,10 +1008,19 @@
       "plugin": "cis_4_13",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST AU-12",
+        "NIST SI-4",
+        "MITRE T1046",
+        "MITRE T1048"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.13 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.13 (Level 2)",
+        "NIST SP 800-53 Rev. 5 AU-12 Audit Record Generation",
+        "NIST SP 800-53 Rev. 5 SI-4(4) System Monitoring | Inbound and Outbound Communications Traffic",
+        "MITRE ATT&CK (Enterprise, IaaS) T1046 Network Service Discovery",
+        "MITRE ATT&CK (Enterprise, IaaS) T1048 Exfiltration Over Alternative Protocol"
       ],
       "resource_type": "subnet",
       "remediation": "Enable VCN flow logs as this will allow you to monitor traffic flowing within your virtual network and can be used to detect anomalous traffic."
@@ -704,10 +1034,19 @@
       "plugin": "cis_4_14",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SI-4",
+        "NIST CA-7",
+        "MITRE T1578",
+        "MITRE T1562.001"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.14 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.14 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "NIST SP 800-53 Rev. 5 CA-7 Continuous Monitoring",
+        "MITRE ATT&CK (Enterprise, IaaS) T1578 Modify Cloud Compute Infrastructure",
+        "MITRE ATT&CK (Enterprise, IaaS) T1562.001 Impair Defenses: Disable or Modify Tools"
       ],
       "resource_type": "cloud_guard",
       "remediation": "Enable Cloud Guard at the tenancy level through an approved administrator and review target coverage."
@@ -721,10 +1060,17 @@
       "plugin": "cis_4_15",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST IR-4",
+        "NIST IR-6",
+        "NIST SI-4"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.15 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.15 (Level 2)",
+        "NIST SP 800-53 Rev. 5 IR-4 Incident Handling",
+        "NIST SP 800-53 Rev. 5 IR-6 Incident Reporting",
+        "NIST SP 800-53 Rev. 5 SI-4(5) System Monitoring | System-generated Alerts"
       ],
       "remediation": "Route Cloud Guard problem-detection events to a confirmed security operations subscription."
     },
@@ -737,10 +1083,15 @@
       "plugin": "cis_4_16",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST SC-12",
+        "MITRE T1552.004"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.16 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.16 (Level 1)",
+        "NIST SP 800-53 Rev. 5 SC-12 Cryptographic Key Establishment and Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.004 Unsecured Credentials: Private Keys"
       ],
       "resource_type": "kms_key",
       "remediation": "Review the latest key version in Vault. Rotate customer-managed master encryption keys at least annually and verify the new key version."
@@ -754,10 +1105,19 @@
       "plugin": "cis_4_17",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST AU-2",
+        "NIST AU-12",
+        "MITRE T1530",
+        "MITRE T1485"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.17 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.17 (Level 2)",
+        "NIST SP 800-53 Rev. 5 AU-2 Event Logging",
+        "NIST SP 800-53 Rev. 5 AU-12 Audit Record Generation",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage",
+        "MITRE ATT&CK (Enterprise, IaaS) T1485 Data Destruction"
       ],
       "resource_type": "object_storage_bucket",
       "remediation": "Enable write logging for object storage buckets. This will provide more visibility into changes to objects in your buckets."
@@ -771,10 +1131,21 @@
       "plugin": "cis_4_18",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AC-2",
+        "NIST AU-6",
+        "NIST SI-4",
+        "MITRE T1078.004",
+        "MITRE T1110"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.18 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 4.18 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AC-2(4) Account Management | Automated Audit Actions",
+        "NIST SP 800-53 Rev. 5 AU-6 Audit Record Review, Analysis, and Reporting",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) T1110 Brute Force"
       ],
       "remediation": "Configure and test notifications for local OCI user authentication against a monitored security topic."
     },
@@ -787,10 +1158,19 @@
       "plugin": "cis_5_1_1",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST AC-3",
+        "NIST SC-7",
+        "NIST AC-21",
+        "MITRE T1530"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.1.1 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.1.1 (Level 1)",
+        "NIST SP 800-53 Rev. 5 AC-3 Access Enforcement",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-21 Information Sharing",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage"
       ],
       "resource_type": "object_storage_bucket",
       "remediation": "Set bucket access to private in deployment templates and restrict permission to change public access."
@@ -804,10 +1184,17 @@
       "plugin": "cis_5_1_2",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST SC-28",
+        "NIST SC-12",
+        "MITRE T1530"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.1.2 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.1.2 (Level 2)",
+        "NIST SP 800-53 Rev. 5 SC-28(1) Protection of Information at Rest | Cryptographic Protection",
+        "NIST SP 800-53 Rev. 5 SC-12 Cryptographic Key Establishment and Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage"
       ],
       "resource_type": "object_storage_bucket",
       "remediation": "Use Customer Managed Keys(CMK) for encryption of Object Storage buckets. This provides an additional level of security on your data by allowing you to manage your own encryption key lifecycle management for the bucket."
@@ -821,10 +1208,19 @@
       "plugin": "cis_5_1_3",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST CP-9",
+        "NIST SI-12",
+        "MITRE T1485",
+        "MITRE T1490"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.1.3 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.1.3 (Level 2)",
+        "NIST SP 800-53 Rev. 5 CP-9 System Backup",
+        "NIST SP 800-53 Rev. 5 SI-12 Information Management and Retention",
+        "MITRE ATT&CK (Enterprise, IaaS) T1485 Data Destruction",
+        "MITRE ATT&CK (Enterprise, IaaS) T1490 Inhibit System Recovery"
       ],
       "resource_type": "object_storage_bucket",
       "remediation": "Enable object versioning in storage buckets as this provides for additional safeguard of integrity of your data."
@@ -838,10 +1234,17 @@
       "plugin": "cis_5_2_1",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST SC-28",
+        "NIST SC-12",
+        "MITRE T1530"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.2.1 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.2.1 (Level 2)",
+        "NIST SP 800-53 Rev. 5 SC-28(1) Protection of Information at Rest | Cryptographic Protection",
+        "NIST SP 800-53 Rev. 5 SC-12 Cryptographic Key Establishment and Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage"
       ],
       "resource_type": "block_volume",
       "remediation": "Use Customer Managed Keys(CMK) for encryption of block volumes. This provides an additional level of security on your data by allowing you to manage your own encryption key lifecycle management for the block volume."
@@ -855,10 +1258,17 @@
       "plugin": "cis_5_2_2",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST SC-28",
+        "NIST SC-12",
+        "MITRE T1530"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.2.2 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.2.2 (Level 2)",
+        "NIST SP 800-53 Rev. 5 SC-28(1) Protection of Information at Rest | Cryptographic Protection",
+        "NIST SP 800-53 Rev. 5 SC-12 Cryptographic Key Establishment and Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage"
       ],
       "resource_type": "boot_volume",
       "remediation": "Use Customer Managed Keys(CMK) for encryption of boot volumes. This provides an additional level of security on your data by allowing you to manage your own encryption key lifecycle management for the boot volume."
@@ -872,10 +1282,17 @@
       "plugin": "cis_5_3_1",
       "categories": [
         "CIS",
-        "CIS L2"
+        "CIS L2",
+        "NIST 800-53",
+        "NIST SC-28",
+        "NIST SC-12",
+        "MITRE T1530"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.3.1 (Level 2)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 5.3.1 (Level 2)",
+        "NIST SP 800-53 Rev. 5 SC-28(1) Protection of Information at Rest | Cryptographic Protection",
+        "NIST SP 800-53 Rev. 5 SC-12 Cryptographic Key Establishment and Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage"
       ],
       "resource_type": "file_system",
       "remediation": "Use Customer Managed Keys(CMK) for encryption of OCI FSS file systems. This provides an additional level of security on your data by allowing you to manage your own encryption key lifecycle management for the file systems."
@@ -889,10 +1306,15 @@
       "plugin": "cis_6_1",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST CM-8",
+        "NIST AC-6"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 6.1 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 6.1 (Level 1)",
+        "NIST SP 800-53 Rev. 5 CM-8 System Component Inventory",
+        "NIST SP 800-53 Rev. 5 AC-6 Least Privilege"
       ],
       "remediation": "Create workload compartments before provisioning resources and grant deployment access at compartment scope."
     },
@@ -905,10 +1327,17 @@
       "plugin": "cis_6_2",
       "categories": [
         "CIS",
-        "CIS L1"
+        "CIS L1",
+        "NIST 800-53",
+        "NIST CM-8",
+        "NIST AC-6",
+        "MITRE T1580"
       ],
       "references": [
-        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 6.2 (Level 1)"
+        "CIS Oracle Cloud Infrastructure Foundations Benchmark v3.1, recommendation 6.2 (Level 1)",
+        "NIST SP 800-53 Rev. 5 CM-8 System Component Inventory",
+        "NIST SP 800-53 Rev. 5 AC-6 Least Privilege",
+        "MITRE ATT&CK (Enterprise, IaaS) T1580 Cloud Infrastructure Discovery"
       ],
       "remediation": "Target workload compartments in deployment pipelines and restrict resource creation in the tenancy root."
     },
@@ -1087,6 +1516,1118 @@
       "categories": [
         "Privileged Access"
       ]
+    },
+    {
+      "id": "NIST-AC-2.1",
+      "name": "NIST AC-2.1 Disable inactive console users",
+      "description": "Accounts that are no longer used keep their access. Attackers favour them because nobody notices when they sign in. NIST AC-2(3) requires disabling accounts after a defined period of inactivity.\n\nRule: Finding for a local (non-federated) user who can use a console password and has not signed in for inactive_days (default 90), or has never signed in although the account is older than grace_days (default 30).",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Confirm with the owner whether the account is still needed. Block it (Identity > Domains > Users > Deactivate) or delete it. Prefer federated sign-in so the IdP disables leavers automatically.",
+      "plugin": "nist_ac_2_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-2",
+        "NIST IA-4",
+        "MITRE T1078.004",
+        "CIS 1.16"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-2(3) Account Management | Disable Accounts",
+        "NIST SP 800-53 Rev. 5 IA-4 Identifier Management",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 1.16",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1018 User Account Management"
+      ],
+      "preventive_control": "Federate the default domain with the corporate IdP and run a monthly access review of local users.",
+      "settings": {
+        "inactive_days": 90,
+        "grace_days": 30
+      },
+      "resource_type": "iam_user"
+    },
+    {
+      "id": "NIST-AC-2.2",
+      "name": "NIST AC-2.2 Users that belong to no group",
+      "description": "OCI grants permissions to groups. A user in no group has no purpose and is often left behind after a role change or a failed offboarding.\n\nRule: Finding for an ACTIVE user whose group_names list is empty.",
+      "severity": "LOW",
+      "enabled": true,
+      "remediation": "Add the user to the group that matches their role or delete the account.",
+      "plugin": "nist_ac_2_2",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-2",
+        "MITRE T1078.004"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-2 Account Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1018 User Account Management"
+      ],
+      "preventive_control": "Create users only through the joiner process that assigns a group.",
+      "resource_type": "iam_user"
+    },
+    {
+      "id": "NIST-AC-3.1",
+      "name": "NIST AC-3.1 Long-lived or write-capable pre-authenticated requests on buckets",
+      "description": "A pre-authenticated request (PAR) is a bearer URL: anyone holding it can read or write objects without signing in. PARs that last for months or grant write access behave like a public bucket that nobody sees.\n\nRule: Finding for each active PAR that expires more than max_days (default 30) from now, or grants write access, or covers every object in the bucket (AnyObject*). Write access raises the finding to HIGH.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Delete PARs that are no longer needed (Bucket > Pre-Authenticated Requests). Reissue the ones still needed for a single object, read-only, with a short expiry.",
+      "plugin": "nist_ac_3_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-3",
+        "NIST AC-21",
+        "MITRE T1530",
+        "MITRE T1537",
+        "CIS 5.1.1"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-3 Access Enforcement",
+        "NIST SP 800-53 Rev. 5 AC-21 Information Sharing",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 5.1.1",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage",
+        "MITRE ATT&CK (Enterprise, IaaS) T1537 Transfer Data to Cloud Account",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1022 Restrict File and Directory Permissions",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1018 User Account Management"
+      ],
+      "preventive_control": "Restrict PAR creation with a policy condition (request.permission != 'PAR_MANAGE') for everyone except a data-sharing group.",
+      "settings": {
+        "max_days": 30
+      },
+      "resource_type": "object_storage_bucket"
+    },
+    {
+      "id": "NIST-AC-3.2",
+      "name": "NIST AC-3.2 Public container image repositories",
+      "description": "A public OCIR repository lets anyone on the internet pull its images. Images often contain internal code, configuration and occasionally credentials.\n\nRule: Finding for each container repository whose is_public flag is true.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Make the repository private (Developer Services > Container Registry > repository > Change to private). Publish deliberately public images from a dedicated compartment that holds nothing else.",
+      "plugin": "nist_ac_3_2",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-3",
+        "NIST SC-7",
+        "MITRE T1530",
+        "MITRE T1525"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-3 Access Enforcement",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage",
+        "MITRE ATT&CK (Enterprise, IaaS) T1525 Implant Internal Image",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1022 Restrict File and Directory Permissions"
+      ],
+      "preventive_control": "Deny REPOSITORY_UPDATE that sets public access except for a release group, and keep public repositories in a separate compartment."
+    },
+    {
+      "id": "NIST-AC-5.1",
+      "name": "NIST AC-5.1 One group controls both IAM and security tooling",
+      "description": "Separation of duties means the people who grant access are not the same people who control the evidence (logs, keys, Cloud Guard). A group with both can give itself access and hide it.\n\nRule: Collects every policy statement in the tenancy and finds groups (other than Administrators) that can manage IAM objects (policies, groups, users, dynamic-groups, identity-providers, domains) and also manage security controls (vaults, keys, secret-family, log-groups, logging-family, serviceconnectors, cloud-guard-family).",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Split the grants into two groups with different members, for example IAMAdmins and SecurityAdmins.",
+      "plugin": "nist_ac_5_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-5",
+        "NIST AC-6",
+        "MITRE T1098.003",
+        "MITRE T1562.008",
+        "CIS 1.1",
+        "CIS 1.3"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-5 Separation of Duties",
+        "NIST SP 800-53 Rev. 5 AC-6(1) Least Privilege | Authorize Access to Security Functions",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 1.1",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 1.3",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.003 Account Manipulation: Additional Cloud Roles",
+        "MITRE ATT&CK (Enterprise, IaaS) T1562.008 Impair Defenses: Disable or Modify Cloud Logs",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1026 Privileged Account Management"
+      ],
+      "preventive_control": "Review new policy statements against a separation-of-duties matrix before they are applied."
+    },
+    {
+      "id": "NIST-AC-6.1",
+      "name": "NIST AC-6.1 Too many tenancy administrators",
+      "description": "Every member of the Administrators group can do anything in the tenancy, including deleting audit evidence. Each extra member widens the blast radius of one stolen credential.\n\nRule: Finding when the Administrators group has more than max_admins members (default 3).",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Move day-to-day administrators to service-level groups (CIS 1.1). Keep two or three break-glass members with MFA and no API keys.",
+      "plugin": "nist_ac_6_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-6",
+        "NIST AC-2",
+        "MITRE T1078.004",
+        "MITRE T1098.003",
+        "CIS 1.2"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-6(5) Least Privilege | Privileged Accounts",
+        "NIST SP 800-53 Rev. 5 AC-2(7) Account Management | Privileged User Accounts",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 1.2",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.003 Account Manipulation: Additional Cloud Roles",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1026 Privileged Account Management"
+      ],
+      "preventive_control": "Require approval for membership changes to Administrators and alert on them (CIS 4.5).",
+      "settings": {
+        "max_admins": 3
+      },
+      "resource_type": "iam_group"
+    },
+    {
+      "id": "NIST-AC-6.2",
+      "name": "NIST AC-6.2 Policy grants use or manage to any-user or any-group without a condition",
+      "description": "any-user covers every user, every resource principal and every function in the tenancy. Without a where clause the statement grants that access to all of them.\n\nRule: Finding for each statement 'Allow any-user|any-group to use|manage ... ' (or to a permission list) that has no where clause.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Replace the subject with a named group or dynamic group, or add a where clause such as request.principal.id = '<function OCID>' or request.principal.type = 'fnfunc'.",
+      "plugin": "nist_ac_6_2",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-3",
+        "NIST AC-6",
+        "MITRE T1078.004",
+        "MITRE T1098.003",
+        "CIS 1.1"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-3 Access Enforcement",
+        "NIST SP 800-53 Rev. 5 AC-6 Least Privilege",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 1.1",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.003 Account Manipulation: Additional Cloud Roles",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1026 Privileged Account Management",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1018 User Account Management"
+      ],
+      "preventive_control": "Reject any-user and any-group statements without a condition in policy review.",
+      "resource_type": "iam_policy"
+    },
+    {
+      "id": "NIST-AC-6.3",
+      "name": "NIST AC-6.3 Workload identity has broad manage rights",
+      "description": "Instances and functions get their credentials from the metadata service. Anyone who can run code on the workload, for example through an SSRF bug, inherits what its dynamic group may do.\n\nRule: Finding for each statement granting a dynamic-group or resource principal 'manage all-resources', or 'manage' on IAM families (policies, groups, users, dynamic-groups, domains) in the tenancy.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Grant the workload only the families it uses, in the compartment where they live, and add a where clause on the target resource.",
+      "plugin": "nist_ac_6_3",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-6",
+        "NIST IA-9",
+        "MITRE T1552.005",
+        "MITRE T1078.004",
+        "CIS 1.14"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-6 Least Privilege",
+        "NIST SP 800-53 Rev. 5 IA-9 Service Identification and Authentication",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 1.14",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.005 Unsecured Credentials: Cloud Instance Metadata API",
+        "MITRE ATT&CK (Enterprise, IaaS) T1078.004 Valid Accounts: Cloud Accounts",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1026 Privileged Account Management"
+      ],
+      "preventive_control": "Template workload policies per application and keep them out of the tenancy scope.",
+      "resource_type": "iam_policy"
+    },
+    {
+      "id": "NIST-AC-6.4",
+      "name": "NIST AC-6.4 Non-administrators can rewrite policies or dynamic groups",
+      "description": "manage policies (or manage dynamic-groups) in the tenancy lets the holder write a policy that grants itself everything. It is equivalent to administrator access.\n\nRule: Finding for each statement that grants 'manage policies' or 'manage dynamic-groups' in tenancy to anything other than the Administrators group, outside the Tenant Admin Policy.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Remove the grant, or scope it to a compartment and exclude the tenancy policies with a where clause (target.policy.name). Keep tenancy-wide policy management with Administrators.",
+      "plugin": "nist_ac_6_4",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-6",
+        "NIST AC-5",
+        "MITRE T1098.003",
+        "CIS 1.3"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-6(1) Least Privilege | Authorize Access to Security Functions",
+        "NIST SP 800-53 Rev. 5 AC-5 Separation of Duties",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 1.3",
+        "MITRE ATT&CK (Enterprise, IaaS) T1098.003 Account Manipulation: Additional Cloud Roles",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1026 Privileged Account Management"
+      ],
+      "preventive_control": "Alert on policy changes (CIS 4.6) and require two-person review for IAM policies.",
+      "resource_type": "iam_policy"
+    },
+    {
+      "id": "NIST-AC-20.1",
+      "name": "NIST AC-20.1 Cross-tenancy trust statements",
+      "description": "Endorse and Admit statements let principals in another tenancy act in this one (or let this tenancy act in another). They are legitimate for managed services but must be inventoried and reviewed.\n\nRule: Finding for each Endorse or Admit statement. Statements that endorse or admit manage all-resources are raised to HIGH.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Confirm each trust with its business owner and document it. Narrow the verb and resource type and add conditions on the other tenancy's OCID.",
+      "plugin": "nist_ac_20_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST AC-20",
+        "NIST CA-3",
+        "NIST SA-9",
+        "MITRE T1199"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AC-20 Use of External Systems",
+        "NIST SP 800-53 Rev. 5 CA-3 Information Exchange",
+        "NIST SP 800-53 Rev. 5 SA-9 External System Services",
+        "MITRE ATT&CK (Enterprise, IaaS) T1199 Trusted Relationship",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1018 User Account Management"
+      ],
+      "preventive_control": "Keep a register of approved cross-tenancy relationships and review it quarterly.",
+      "resource_type": "iam_policy"
+    },
+    {
+      "id": "NIST-AU-6.1",
+      "name": "NIST AU-6.1 Audit log not exported to a SIEM or archive",
+      "description": "OCI Audit keeps events inside the tenancy, where a tenancy administrator can reach them. Central review and tamper resistance need a copy outside the tenancy's control path, usually through a Connector Hub to a SIEM or a locked bucket.\n\nRule: Once per region: finding when no ACTIVE Connector Hub connector reads the _Audit (or _Audit_Include_Subcompartment) log group in that region.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Create a Connector Hub connector with source Logging > _Audit_Include_Subcompartment (root compartment) and target Streaming (SIEM) or Object Storage (archive bucket with a locked retention rule).",
+      "plugin": "nist_au_6_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST AU-6",
+        "NIST AU-9",
+        "MITRE T1562.008",
+        "MITRE T1070"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AU-6 Audit Record Review, Analysis, and Reporting",
+        "NIST SP 800-53 Rev. 5 AU-6(4) Audit Record Review | Central Review and Analysis",
+        "NIST SP 800-53 Rev. 5 AU-9(2) Protection of Audit Information | Store on Separate Physical Systems or Components",
+        "MITRE ATT&CK (Enterprise, IaaS) T1562.008 Impair Defenses: Disable or Modify Cloud Logs",
+        "MITRE ATT&CK (Enterprise, IaaS) T1070 Indicator Removal",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1029 Remote Data Storage",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1047 Audit"
+      ],
+      "preventive_control": "Deploy the audit connector from the landing-zone Terraform for every subscribed region."
+    },
+    {
+      "id": "NIST-AU-9.1",
+      "name": "NIST AU-9.1 Log or evidence bucket without a locked retention rule",
+      "description": "Logs and evidence that can be deleted or overwritten cannot prove what happened. A locked retention rule makes the bucket write-once (WORM) for the retention period, even for administrators.\n\nRule: For buckets whose name matches name_regex (default audit|log|siem|archive|evidence): finding when the bucket has no retention rule, or (require_locked = true) no locked rule.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Add a retention rule with the required duration (Bucket > Retention Rules) and lock it after the 14-day trial period.",
+      "plugin": "nist_au_9_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST AU-9",
+        "NIST AU-11",
+        "NIST SI-12",
+        "MITRE T1070",
+        "MITRE T1485",
+        "MITRE T1562.008"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AU-9 Protection of Audit Information",
+        "NIST SP 800-53 Rev. 5 AU-11 Audit Record Retention",
+        "NIST SP 800-53 Rev. 5 SI-12 Information Management and Retention",
+        "MITRE ATT&CK (Enterprise, IaaS) T1070 Indicator Removal",
+        "MITRE ATT&CK (Enterprise, IaaS) T1485 Data Destruction",
+        "MITRE ATT&CK (Enterprise, IaaS) T1562.008 Impair Defenses: Disable or Modify Cloud Logs",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1029 Remote Data Storage",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1053 Data Backup"
+      ],
+      "preventive_control": "Create log buckets from a module that always adds a locked retention rule.",
+      "settings": {
+        "name_regex": "(?i)(audit|log|siem|archive|evidence)",
+        "require_locked": true
+      },
+      "resource_type": "object_storage_bucket"
+    },
+    {
+      "id": "NIST-AU-11.1",
+      "name": "NIST AU-11.1 Audit log retention shorter than required",
+      "description": "OCI Audit retention is a tenancy setting (90 to 365 days). Investigations and many frameworks need at least a year online.\n\nRule: Finding when the tenancy Audit retention_period_days is below min_days (default 365).",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Governance & Administration > Tenancy details > Audit retention period: set it to 365 days. Keep longer history in an archive bucket (AU-6.1).",
+      "plugin": "nist_au_11_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST AU-11",
+        "MITRE T1070"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AU-11 Audit Record Retention",
+        "MITRE ATT&CK (Enterprise, IaaS) T1070 Indicator Removal",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1029 Remote Data Storage"
+      ],
+      "settings": {
+        "min_days": 365
+      }
+    },
+    {
+      "id": "NIST-AU-12.1",
+      "name": "NIST AU-12.1 Load balancer without access logs",
+      "description": "Access logs are the record of requests that reached an internet-facing application. Without them an exploitation attempt cannot be investigated.\n\nRule: Finding for each load balancer that has no ACTIVE service log with category access (only public load balancers when public_only is true, the default).",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Load balancer > Logs > enable Access log (and Error log) into a log group.",
+      "plugin": "nist_au_12_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST AU-2",
+        "NIST AU-12",
+        "MITRE T1190"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AU-2 Event Logging",
+        "NIST SP 800-53 Rev. 5 AU-12 Audit Record Generation",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1047 Audit"
+      ],
+      "settings": {
+        "public_only": true
+      },
+      "resource_type": "load_balancer"
+    },
+    {
+      "id": "NIST-AU-12.2",
+      "name": "NIST AU-12.2 Sensitive bucket without read-access logging",
+      "description": "CIS 4.17 covers write logs. Exfiltration from a bucket is a read, and only a read log shows who downloaded what.\n\nRule: For buckets whose name matches name_regex: finding when no ACTIVE Object Storage service log with category read exists for the bucket.",
+      "severity": "LOW",
+      "enabled": true,
+      "remediation": "Logging > Enable service log > Object Storage > bucket > Read access events.",
+      "plugin": "nist_au_12_2",
+      "categories": [
+        "NIST 800-53",
+        "NIST AU-2",
+        "NIST AU-12",
+        "MITRE T1530",
+        "CIS 4.17"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 AU-2 Event Logging",
+        "NIST SP 800-53 Rev. 5 AU-12 Audit Record Generation",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 4.17",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1047 Audit"
+      ],
+      "settings": {
+        "name_regex": "(?i)(audit|evidence|backup|pii|confidential|secret|finance|hr)"
+      },
+      "resource_type": "object_storage_bucket"
+    },
+    {
+      "id": "NIST-CM-7.1",
+      "name": "NIST CM-7.1 Database, admin or legacy service port open to the internet",
+      "description": "CIS covers SSH and RDP. Database listeners, caches, search clusters, container and Kubernetes APIs and legacy protocols exposed to 0.0.0.0/0 are scanned continuously and exploited within hours.\n\nRule: Finding for each security list or NSG ingress rule from 0.0.0.0/0 or ::/0 (TCP or all protocols) whose port range includes a port in risky_ports (default: 21, 23, 135, 139, 445, 1433, 1521, 1522, 2375, 2376, 3306, 5432, 5601, 5900, 6379, 6443, 9200, 10250, 11211, 27017).",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Remove the rule or limit the source to the corporate CIDRs. Reach databases and admin APIs through private endpoints, the Bastion service or a VPN.",
+      "plugin": "nist_cm_7_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST CM-7",
+        "NIST SC-7",
+        "MITRE T1190",
+        "MITRE T1133",
+        "MITRE T1046",
+        "CIS 2.1",
+        "CIS 2.2",
+        "CIS 2.3",
+        "CIS 2.4"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 CM-7 Least Functionality",
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 2.1",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 2.2",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 2.3",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 2.4",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) T1133 External Remote Services",
+        "MITRE ATT&CK (Enterprise, IaaS) T1046 Network Service Discovery",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1035 Limit Access to Resource Over Network",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1037 Filter Network Traffic",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1030 Network Segmentation"
+      ],
+      "settings": {
+        "risky_ports": [
+          21,
+          23,
+          135,
+          139,
+          445,
+          1433,
+          1521,
+          1522,
+          2375,
+          2376,
+          3306,
+          5432,
+          5601,
+          5900,
+          6379,
+          6443,
+          9200,
+          10250,
+          11211,
+          27017
+        ]
+      },
+      "resource_types": [
+        "security_list",
+        "network_security_group"
+      ]
+    },
+    {
+      "id": "NIST-CP-6.1",
+      "name": "NIST CP-6.1 Critical bucket not replicated to another region",
+      "description": "Backups and evidence kept in a single region are lost with that region and are reachable by the same credentials.\n\nRule: For buckets whose name matches name_regex (default backup|archive|evidence|audit): finding when replication is not enabled.",
+      "severity": "LOW",
+      "enabled": true,
+      "remediation": "Bucket > Replication policy: replicate to a bucket in another region, ideally in a separate compartment with different administrators.",
+      "plugin": "nist_cp_6_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST CP-6",
+        "NIST CP-9",
+        "MITRE T1485",
+        "MITRE T1490",
+        "CIS 5.1.3"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 CP-6 Alternate Storage Site",
+        "NIST SP 800-53 Rev. 5 CP-9 System Backup",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 5.1.3",
+        "MITRE ATT&CK (Enterprise, IaaS) T1485 Data Destruction",
+        "MITRE ATT&CK (Enterprise, IaaS) T1490 Inhibit System Recovery",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1053 Data Backup"
+      ],
+      "settings": {
+        "name_regex": "(?i)(backup|archive|evidence|audit)"
+      },
+      "resource_type": "object_storage_bucket"
+    },
+    {
+      "id": "NIST-CP-9.1",
+      "name": "NIST CP-9.1 Attached block volume without a backup policy",
+      "description": "Without scheduled backups a deleted, corrupted or ransomware-encrypted volume cannot be restored.\n\nRule: Finding for each attached block volume with no backup policy assigned (unknown assignments are skipped).",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Block volume > Backup policy: assign Bronze, Silver, Gold or a custom policy (or assign it to the volume group).",
+      "plugin": "nist_cp_9_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST CP-9",
+        "NIST CP-10",
+        "MITRE T1485",
+        "MITRE T1490",
+        "MITRE T1486"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 CP-9 System Backup",
+        "NIST SP 800-53 Rev. 5 CP-10 System Recovery and Reconstitution",
+        "MITRE ATT&CK (Enterprise, IaaS) T1485 Data Destruction",
+        "MITRE ATT&CK (Enterprise, IaaS) T1490 Inhibit System Recovery",
+        "MITRE ATT&CK (Enterprise, IaaS) T1486 Data Encrypted for Impact",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1053 Data Backup"
+      ],
+      "resource_type": "block_volume"
+    },
+    {
+      "id": "NIST-CP-9.2",
+      "name": "NIST CP-9.2 Attached boot volume without a backup policy",
+      "description": "Boot volumes of long-lived servers contain configuration that is slow to rebuild.\n\nRule: Finding for each attached boot volume with no backup policy assigned.",
+      "severity": "LOW",
+      "enabled": true,
+      "remediation": "Boot volume > Backup policy: assign a policy, or rebuild servers from code and document that instead.",
+      "plugin": "nist_cp_9_2",
+      "categories": [
+        "NIST 800-53",
+        "NIST CP-9",
+        "NIST CP-10",
+        "MITRE T1485",
+        "MITRE T1490",
+        "MITRE T1486"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 CP-9 System Backup",
+        "NIST SP 800-53 Rev. 5 CP-10 System Recovery and Reconstitution",
+        "MITRE ATT&CK (Enterprise, IaaS) T1485 Data Destruction",
+        "MITRE ATT&CK (Enterprise, IaaS) T1490 Inhibit System Recovery",
+        "MITRE ATT&CK (Enterprise, IaaS) T1486 Data Encrypted for Impact",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1053 Data Backup"
+      ],
+      "resource_type": "boot_volume"
+    },
+    {
+      "id": "NIST-CP-9.3",
+      "name": "NIST CP-9.3 Database without automatic backups",
+      "description": "DB system databases are backed up only when automatic backups are enabled.\n\nRule: Finding for each AVAILABLE database on a DB system whose db_backup_config.auto_backup_enabled is false.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Database > Configure automatic backups: enable, choose the retention period and the backup window.",
+      "plugin": "nist_cp_9_3",
+      "categories": [
+        "NIST 800-53",
+        "NIST CP-9",
+        "MITRE T1485",
+        "MITRE T1490"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 CP-9 System Backup",
+        "MITRE ATT&CK (Enterprise, IaaS) T1485 Data Destruction",
+        "MITRE ATT&CK (Enterprise, IaaS) T1490 Inhibit System Recovery",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1053 Data Backup"
+      ],
+      "resource_type": "db_system"
+    },
+    {
+      "id": "NIST-CP-10.1",
+      "name": "NIST CP-10.1 Production Autonomous Database without Data Guard",
+      "description": "Autonomous Data Guard keeps a standby that can take over within minutes. Production databases should have one.\n\nRule: For databases tagged as production (tag tag_key in tag_values, freeform or any defined namespace): finding when Data Guard is not enabled.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Autonomous Database > Disaster recovery > Add peer database (local or cross-region).",
+      "plugin": "nist_cp_10_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST CP-10",
+        "NIST CP-6",
+        "MITRE T1485",
+        "MITRE T1490"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 CP-10 System Recovery and Reconstitution",
+        "NIST SP 800-53 Rev. 5 CP-6 Alternate Storage Site",
+        "MITRE ATT&CK (Enterprise, IaaS) T1485 Data Destruction",
+        "MITRE ATT&CK (Enterprise, IaaS) T1490 Inhibit System Recovery",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1053 Data Backup"
+      ],
+      "settings": {
+        "tag_key": "Environment",
+        "tag_values": [
+          "prod",
+          "production"
+        ]
+      },
+      "resource_type": "autonomous_database"
+    },
+    {
+      "id": "NIST-IA-5.1",
+      "name": "NIST IA-5.1 Vault secret with no expiry and no rotation",
+      "description": "A secret that never expires and never rotates stays valid forever once leaked.\n\nRule: Finding for each ACTIVE secret with no time_of_expiry and no rotation schedule (no next_rotation_time and rotation not enabled).",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Configure automatic rotation (Vault > Secret > Rotation) or set a secret expiry rule, and rotate the value now if its age is unknown.",
+      "plugin": "nist_ia_5_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST IA-5",
+        "NIST SC-12",
+        "MITRE T1552.001",
+        "MITRE T1528"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 IA-5 Authenticator Management",
+        "NIST SP 800-53 Rev. 5 SC-12 Cryptographic Key Establishment and Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.001 Unsecured Credentials: Credentials In Files",
+        "MITRE ATT&CK (Enterprise, IaaS) T1528 Steal Application Access Token",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1027 Password Policies"
+      ],
+      "preventive_control": "Create secrets from a Terraform module that always sets rotation_config or secret_rules.",
+      "resource_type": "vault_secret"
+    },
+    {
+      "id": "NIST-IA-5.2",
+      "name": "NIST IA-5.2 Vault secret expired or about to expire",
+      "description": "An expired secret breaks the workloads that use it; one about to expire needs rotation before it does.\n\nRule: Finding for each secret whose time_of_expiry is within warn_days (default 30). Already expired is HIGH.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Create a new secret version, update consumers, then retire the old version.",
+      "plugin": "nist_ia_5_2",
+      "categories": [
+        "NIST 800-53",
+        "NIST IA-5",
+        "MITRE T1528"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 IA-5 Authenticator Management",
+        "MITRE ATT&CK (Enterprise, IaaS) T1528 Steal Application Access Token",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1027 Password Policies"
+      ],
+      "settings": {
+        "warn_days": 30
+      },
+      "resource_type": "vault_secret"
+    },
+    {
+      "id": "NIST-IA-5.3",
+      "name": "NIST IA-5.3 Plaintext credentials in instance metadata or user_data",
+      "description": "Instance metadata (including the cloud-init user_data script) is readable by every process on the instance and by anyone who can read the instance in OCI. Passwords, tokens and private keys placed there are exposed.\n\nRule: Lists instances in every compartment and region, decodes user_data (base64, gzip) and searches metadata and extended metadata for private keys, password/secret/token assignments, credentials in URLs and AWS access keys. ssh_authorized_keys is ignored. Values are never stored: the finding lists the metadata key and the pattern only.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Move the secret to OCI Vault and have the instance read it at boot with its instance principal. Rotate the exposed credential: it is in the instance definition and in any image made from it.",
+      "plugin": "nist_ia_5_3",
+      "categories": [
+        "NIST 800-53",
+        "NIST IA-5",
+        "NIST SC-28",
+        "MITRE T1552.005",
+        "MITRE T1552.001",
+        "CIS 3.1"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 IA-5(7) Authenticator Management | No Embedded Unencrypted Static Authenticators",
+        "NIST SP 800-53 Rev. 5 SC-28 Protection of Information at Rest",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 3.1",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.005 Unsecured Credentials: Cloud Instance Metadata API",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.001 Unsecured Credentials: Credentials In Files",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1027 Password Policies",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1047 Audit"
+      ],
+      "preventive_control": "Lint cloud-init templates for secrets in CI before they reach Terraform."
+    },
+    {
+      "id": "NIST-IA-5.4",
+      "name": "NIST IA-5.4 Plaintext credentials in Functions configuration",
+      "description": "Application and function configuration is plain text visible to anyone who can read the function. Credentials there leak through the console, the API and Terraform state.\n\nRule: Reads the configuration of every Functions application and function. Finding when a key looks like a credential (password, secret, token, api_key, private_key, credential, conn_str) and its value is not a Vault secret OCID, or when any value matches a credential pattern. Values are never stored.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Store the value in OCI Vault, put the secret OCID in the configuration and read it at runtime with the function's resource principal. Rotate the exposed credential.",
+      "plugin": "nist_ia_5_4",
+      "categories": [
+        "NIST 800-53",
+        "NIST IA-5",
+        "NIST SC-28",
+        "MITRE T1552.001"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 IA-5(7) Authenticator Management | No Embedded Unencrypted Static Authenticators",
+        "NIST SP 800-53 Rev. 5 SC-28 Protection of Information at Rest",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.001 Unsecured Credentials: Credentials In Files",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1027 Password Policies"
+      ],
+      "preventive_control": "Allow only *_SECRET_OCID style keys in function configuration via code review."
+    },
+    {
+      "id": "NIST-RA-5.1",
+      "name": "NIST RA-5.1 Compute instance not covered by Vulnerability Scanning",
+      "description": "OCI Vulnerability Scanning only scans instances under a host scan target. Unscanned instances accumulate unpatched CVEs and open ports nobody sees.\n\nRule: Finding for each RUNNING instance that is not under an ACTIVE host scan target: the target's compartment (and its subcompartments) or the target's explicit instance list.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Security > Scanning > Host targets: create a target for the compartment (root covers everything) with a host scan recipe. The Oracle Cloud Agent Vulnerability Scanning plugin must be enabled on the instance.",
+      "plugin": "nist_ra_5_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST RA-5",
+        "NIST SI-2",
+        "MITRE T1190",
+        "MITRE T1068"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 RA-5 Vulnerability Monitoring and Scanning",
+        "NIST SP 800-53 Rev. 5 SI-2 Flaw Remediation",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) T1068 Exploitation for Privilege Escalation",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1016 Vulnerability Scanning",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1051 Update Software"
+      ],
+      "resource_type": "compute_instance"
+    },
+    {
+      "id": "NIST-SC-7.1",
+      "name": "NIST SC-7.1 All ports open to the internet",
+      "description": "An ingress rule that admits every port from anywhere removes the network boundary for everything behind it.\n\nRule: Finding for each ingress rule from 0.0.0.0/0 or ::/0 with protocol all, or TCP/UDP with the full 0-65535 (or 1-65535) port range.",
+      "severity": "CRITICAL",
+      "enabled": true,
+      "remediation": "Replace the rule with the specific ports the service needs and restrict the source.",
+      "plugin": "nist_sc_7_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-4",
+        "MITRE T1190",
+        "MITRE T1046",
+        "CIS 2.1",
+        "CIS 2.3"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 SC-7(5) Boundary Protection | Deny by Default - Allow by Exception",
+        "NIST SP 800-53 Rev. 5 AC-4 Information Flow Enforcement",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 2.1",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 2.3",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) T1046 Network Service Discovery",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1037 Filter Network Traffic"
+      ],
+      "resource_types": [
+        "security_list",
+        "network_security_group"
+      ]
+    },
+    {
+      "id": "NIST-SC-7.2",
+      "name": "NIST SC-7.2 Compute instance with a public IP",
+      "description": "Instances should sit in private subnets behind a load balancer, NAT gateway or Bastion. A public IP exposes every port the security rules allow.\n\nRule: Finding for each instance with a public IP on any VNIC, unless its name matches allow_name_regex (empty by default).",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Move the instance to a private subnet, or remove the public IP from the VNIC. Use the Bastion service for administration.",
+      "plugin": "nist_sc_7_2",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-17",
+        "MITRE T1133",
+        "MITRE T1190"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-17 Remote Access",
+        "MITRE ATT&CK (Enterprise, IaaS) T1133 External Remote Services",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1030 Network Segmentation",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1035 Limit Access to Resource Over Network"
+      ],
+      "settings": {
+        "allow_name_regex": ""
+      },
+      "resource_type": "compute_instance"
+    },
+    {
+      "id": "NIST-SC-7.3",
+      "name": "NIST SC-7.3 DB system in a public subnet",
+      "description": "Database servers belong in private subnets. A public subnet is one security rule away from exposing the listener.\n\nRule: Finding for each DB system whose client subnet allows public IPs.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Recreate (or restore) the DB system into a private subnet and reach it through private endpoints, the Bastion service or a VPN.",
+      "plugin": "nist_sc_7_3",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-4",
+        "MITRE T1190",
+        "CIS 2.8"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-4 Information Flow Enforcement",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 2.8",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1030 Network Segmentation"
+      ],
+      "resource_type": "db_system"
+    },
+    {
+      "id": "NIST-SC-7.4",
+      "name": "NIST SC-7.4 OKE cluster with a public Kubernetes API endpoint",
+      "description": "A public Kubernetes API is exposed to credential stuffing and API vulnerabilities from the whole internet.\n\nRule: Finding for each cluster whose API endpoint has a public IP.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Use a private API endpoint subnet and reach it through Bastion or a VPN. If public access is unavoidable, restrict the endpoint NSG to known CIDRs.",
+      "plugin": "nist_sc_7_4",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-17",
+        "MITRE T1190",
+        "MITRE T1613"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 AC-17 Remote Access",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) T1613 Container and Resource Discovery",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1035 Limit Access to Resource Over Network"
+      ],
+      "resource_type": "oke_cluster"
+    },
+    {
+      "id": "NIST-SC-7.5",
+      "name": "NIST SC-7.5 Unrestricted egress to the internet",
+      "description": "Allow-all egress lets malware reach command-and-control servers and lets data leave on any protocol. Deny by default applies to outbound traffic too.\n\nRule: Finding for each security list or NSG egress rule to 0.0.0.0/0 or ::/0 with protocol all.",
+      "severity": "LOW",
+      "enabled": true,
+      "remediation": "Limit egress to the ports the workload needs (for example 443) and use a Service Gateway for Oracle services.",
+      "plugin": "nist_sc_7_5",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST AC-4",
+        "MITRE T1048",
+        "MITRE T1537",
+        "CIS 2.5"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-7(5) Boundary Protection | Deny by Default - Allow by Exception",
+        "NIST SP 800-53 Rev. 5 AC-4 Information Flow Enforcement",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 2.5",
+        "MITRE ATT&CK (Enterprise, IaaS) T1048 Exfiltration Over Alternative Protocol",
+        "MITRE ATT&CK (Enterprise, IaaS) T1537 Transfer Data to Cloud Account",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1037 Filter Network Traffic"
+      ],
+      "resource_types": [
+        "security_list",
+        "network_security_group"
+      ]
+    },
+    {
+      "id": "NIST-SC-7.6",
+      "name": "NIST SC-7.6 Public load balancer without a WAF policy",
+      "description": "A Web Application Firewall blocks common exploit payloads and abusive request rates before they reach the application.\n\nRule: Finding for each public load balancer that no ACTIVE Web App Firewall (WAF) is attached to.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Create a WAF policy with the protection rules and rate limiting, and attach a firewall for the load balancer (Identity & Security > Web Application Firewall).",
+      "plugin": "nist_sc_7_6",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-7",
+        "NIST SC-5",
+        "NIST SI-4",
+        "MITRE T1190",
+        "MITRE T1499"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-7 Boundary Protection",
+        "NIST SP 800-53 Rev. 5 SC-5 Denial-of-service Protection",
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) T1499 Endpoint Denial of Service",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1050 Exploit Protection",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1037 Filter Network Traffic"
+      ],
+      "resource_type": "load_balancer"
+    },
+    {
+      "id": "NIST-SC-8.1",
+      "name": "NIST SC-8.1 Load balancer listener without TLS",
+      "description": "HTTP listeners send credentials and session cookies in clear text.\n\nRule: Finding for each load balancer with an HTTP listener that has no SSL configuration.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Add an HTTPS listener with a certificate. Keep port 80 only for a rule set that redirects to HTTPS.",
+      "plugin": "nist_sc_8_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-8",
+        "MITRE T1040",
+        "MITRE T1557",
+        "CIS 3.3"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-8 Transmission Confidentiality and Integrity",
+        "NIST SP 800-53 Rev. 5 SC-8(1) Transmission Confidentiality and Integrity | Cryptographic Protection",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 3.3",
+        "MITRE ATT&CK (Enterprise, IaaS) T1040 Network Sniffing",
+        "MITRE ATT&CK (Enterprise, IaaS) T1557 Adversary-in-the-Middle",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1041 Encrypt Sensitive Information"
+      ],
+      "resource_type": "load_balancer"
+    },
+    {
+      "id": "NIST-SC-8.2",
+      "name": "NIST SC-8.2 Public Autonomous Database does not require mTLS",
+      "description": "A public ADB endpoint that accepts TLS without a client wallet authenticates only with the database password.\n\nRule: Finding for each serverless ADB with a public endpoint and is_mtls_connection_required false.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Require mutual TLS (Autonomous Database > Network > Mutual TLS authentication: Required), or move it to a private endpoint.",
+      "plugin": "nist_sc_8_2",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-8",
+        "NIST SC-23",
+        "MITRE T1040",
+        "MITRE T1557",
+        "CIS 2.8"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-8 Transmission Confidentiality and Integrity",
+        "NIST SP 800-53 Rev. 5 SC-23 Session Authenticity",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 2.8",
+        "MITRE ATT&CK (Enterprise, IaaS) T1040 Network Sniffing",
+        "MITRE ATT&CK (Enterprise, IaaS) T1557 Adversary-in-the-Middle",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1041 Encrypt Sensitive Information"
+      ],
+      "resource_type": "autonomous_database"
+    },
+    {
+      "id": "NIST-SC-8.3",
+      "name": "NIST SC-8.3 Load balancer allows TLS 1.0/1.1 or a weak cipher suite",
+      "description": "TLS 1.0 and 1.1 are deprecated (RFC 8996) and the compatibility cipher suites allow CBC and SHA-1 ciphers.\n\nRule: Finding for each TLS listener (or TLS backend set) whose protocols include TLSv1 or TLSv1.1, or whose cipher suite is one of weak_suites.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Set the listener SSL protocols to TLSv1.2 and TLSv1.3 and use the oci-default-http2-tls-13-ssl-cipher-suite-v1 or oci-modern-ssl-cipher-suite-v1 suite.",
+      "plugin": "nist_sc_8_3",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-8",
+        "NIST SC-13",
+        "MITRE T1557",
+        "MITRE T1040"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-8(1) Transmission Confidentiality and Integrity | Cryptographic Protection",
+        "NIST SP 800-53 Rev. 5 SC-13 Cryptographic Protection",
+        "MITRE ATT&CK (Enterprise, IaaS) T1557 Adversary-in-the-Middle",
+        "MITRE ATT&CK (Enterprise, IaaS) T1040 Network Sniffing",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1041 Encrypt Sensitive Information"
+      ],
+      "settings": {
+        "weak_suites": [
+          "oci-compatible-ssl-cipher-suite-v1",
+          "oci-wider-compatible-ssl-cipher-suite-v1"
+        ]
+      },
+      "resource_type": "load_balancer"
+    },
+    {
+      "id": "NIST-SC-12.1",
+      "name": "NIST SC-12.1 Vault key protected by software instead of an HSM",
+      "description": "HSM-protected keys never leave the FIPS 140-2 Level 3 module. Software keys are processed outside it, which many regulated workloads do not permit.\n\nRule: Finding for each ENABLED Vault key whose protection_mode is SOFTWARE.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Create an HSM-protected key, re-encrypt the resources that use the software key with it, then disable the software key.",
+      "plugin": "nist_sc_12_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-12",
+        "NIST SC-13",
+        "MITRE T1552.004",
+        "CIS 4.16"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-12 Cryptographic Key Establishment and Management",
+        "NIST SP 800-53 Rev. 5 SC-13 Cryptographic Protection",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 4.16",
+        "MITRE ATT&CK (Enterprise, IaaS) T1552.004 Unsecured Credentials: Private Keys",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1041 Encrypt Sensitive Information"
+      ],
+      "resource_type": "kms_key"
+    },
+    {
+      "id": "NIST-SC-28.1",
+      "name": "NIST SC-28.1 Autonomous Database without a customer-managed key",
+      "description": "With a customer-managed key you control rotation and can revoke access to the data by disabling the key.\n\nRule: Finding for each Autonomous Database without a kms_key_id (free tier excluded).",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Autonomous Database > More actions > Manage encryption key: use a Vault key.",
+      "plugin": "nist_sc_28_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-28",
+        "NIST SC-12",
+        "MITRE T1530",
+        "CIS 5.1.2"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-28(1) Protection of Information at Rest | Cryptographic Protection",
+        "NIST SP 800-53 Rev. 5 SC-12 Cryptographic Key Establishment and Management",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 5.1.2",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1041 Encrypt Sensitive Information"
+      ],
+      "resource_type": "autonomous_database"
+    },
+    {
+      "id": "NIST-SC-28.2",
+      "name": "NIST SC-28.2 DB system without a customer-managed key",
+      "description": "Same as SC-28.1 for VM, bare metal and Exadata DB systems.\n\nRule: Finding for each DB system without a kms_key_id.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Migrate the TDE master key to Vault (Database > More actions > Administer encryption key).",
+      "plugin": "nist_sc_28_2",
+      "categories": [
+        "NIST 800-53",
+        "NIST SC-28",
+        "NIST SC-12",
+        "MITRE T1530",
+        "CIS 5.2.1"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SC-28(1) Protection of Information at Rest | Cryptographic Protection",
+        "NIST SP 800-53 Rev. 5 SC-12 Cryptographic Key Establishment and Management",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 5.2.1",
+        "MITRE ATT&CK (Enterprise, IaaS) T1530 Data from Cloud Storage",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1041 Encrypt Sensitive Information"
+      ],
+      "resource_type": "db_system"
+    },
+    {
+      "id": "NIST-SI-2.1",
+      "name": "NIST SI-2.1 OKE cluster on an unsupported Kubernetes version",
+      "description": "OKE supports only the most recent Kubernetes minor versions. Older control planes stop receiving security fixes.\n\nRule: Finding for each cluster whose kubernetes_version is not in the region's list of supported versions (GetClusterOptions).",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Upgrade the control plane (Cluster > Upgrade), then the node pools, one minor version at a time.",
+      "plugin": "nist_si_2_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST SI-2",
+        "NIST CM-6",
+        "MITRE T1190",
+        "MITRE T1611"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SI-2 Flaw Remediation",
+        "NIST SP 800-53 Rev. 5 CM-6 Configuration Settings",
+        "MITRE ATT&CK (Enterprise, IaaS) T1190 Exploit Public-Facing Application",
+        "MITRE ATT&CK (Enterprise, IaaS) T1611 Escape to Host",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1051 Update Software"
+      ],
+      "preventive_control": "Subscribe to OKE version deprecation notices and schedule upgrades each quarter.",
+      "resource_type": "oke_cluster"
+    },
+    {
+      "id": "NIST-SI-4.1",
+      "name": "NIST SI-4.1 Cloud Guard enabled but the root compartment is not a target",
+      "description": "Cloud Guard only watches compartments that are under a target. A tenancy with Cloud Guard enabled but no root target leaves new compartments unmonitored.\n\nRule: When Cloud Guard is ENABLED: finding when no ACTIVE target has the root compartment as its target resource.",
+      "severity": "HIGH",
+      "enabled": true,
+      "remediation": "Security > Cloud Guard > Targets: create a target for the root compartment with the Oracle-managed configuration and activity detector recipes.",
+      "plugin": "nist_si_4_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST SI-4",
+        "NIST CA-7",
+        "MITRE T1578",
+        "MITRE T1562.001",
+        "CIS 4.14"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SI-4 System Monitoring",
+        "NIST SP 800-53 Rev. 5 CA-7 Continuous Monitoring",
+        "CIS OCI Foundations Benchmark v3.1 recommendation 4.14",
+        "MITRE ATT&CK (Enterprise, IaaS) T1578 Modify Cloud Compute Infrastructure",
+        "MITRE ATT&CK (Enterprise, IaaS) T1562.001 Impair Defenses: Disable or Modify Tools",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1047 Audit"
+      ]
+    },
+    {
+      "id": "NIST-SI-7.1",
+      "name": "NIST SI-7.1 OKE cluster does not verify image signatures",
+      "description": "Without an image verification policy the cluster runs any image that a user or a compromised pipeline points it at.\n\nRule: Finding for each cluster whose image_policy_config is missing or not enabled.",
+      "severity": "MEDIUM",
+      "enabled": true,
+      "remediation": "Sign images with a Vault key (Container Registry image signing) and enable Cluster > Image verification policy with the signing key.",
+      "plugin": "nist_si_7_1",
+      "categories": [
+        "NIST 800-53",
+        "NIST SI-7",
+        "NIST CM-14",
+        "MITRE T1525",
+        "MITRE T1610"
+      ],
+      "references": [
+        "NIST SP 800-53 Rev. 5 SI-7 Software, Firmware, and Information Integrity",
+        "NIST SP 800-53 Rev. 5 CM-14 Signed Components",
+        "MITRE ATT&CK (Enterprise, IaaS) T1525 Implant Internal Image",
+        "MITRE ATT&CK (Enterprise, IaaS) T1610 Deploy Container",
+        "MITRE ATT&CK (Enterprise, IaaS) mitigation M1045 Code Signing"
+      ],
+      "resource_type": "oke_cluster"
     }
   ],
   "change_tracking": {

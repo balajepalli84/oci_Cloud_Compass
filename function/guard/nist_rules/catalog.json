@@ -1,0 +1,400 @@
+{
+  "AC-2.1": {
+    "title": "Disable inactive console users",
+    "nist": ["AC-2(3)", "IA-4"], "cis": ["1.16"], "mitre": ["T1078.004"], "mitigations": ["M1018"],
+    "severity": "MEDIUM",
+    "description": "Accounts that are no longer used keep their access. Attackers favour them because nobody notices when they sign in. NIST AC-2(3) requires disabling accounts after a defined period of inactivity.",
+    "rule": "Finding for a local (non-federated) user who can use a console password and has not signed in for inactive_days (default 90), or has never signed in although the account is older than grace_days (default 30).",
+    "remediation": "Confirm with the owner whether the account is still needed. Block it (Identity > Domains > Users > Deactivate) or delete it. Prefer federated sign-in so the IdP disables leavers automatically.",
+    "preventive_control": "Federate the default domain with the corporate IdP and run a monthly access review of local users.",
+    "settings": {"inactive_days": 90, "grace_days": 30},
+    "reads": "Collected iam_user records (no extra API calls)."
+  },
+  "AC-2.2": {
+    "title": "Users that belong to no group",
+    "nist": ["AC-2"], "cis": [], "mitre": ["T1078.004"], "mitigations": ["M1018"],
+    "severity": "LOW",
+    "description": "OCI grants permissions to groups. A user in no group has no purpose and is often left behind after a role change or a failed offboarding.",
+    "rule": "Finding for an ACTIVE user whose group_names list is empty.",
+    "remediation": "Add the user to the group that matches their role or delete the account.",
+    "preventive_control": "Create users only through the joiner process that assigns a group.",
+    "reads": "Collected iam_user records."
+  },
+  "AC-3.1": {
+    "title": "Long-lived or write-capable pre-authenticated requests on buckets",
+    "nist": ["AC-3", "AC-21"], "cis": ["5.1.1"], "mitre": ["T1530", "T1537"], "mitigations": ["M1022", "M1018"],
+    "severity": "MEDIUM",
+    "description": "A pre-authenticated request (PAR) is a bearer URL: anyone holding it can read or write objects without signing in. PARs that last for months or grant write access behave like a public bucket that nobody sees.",
+    "rule": "Finding for each active PAR that expires more than max_days (default 30) from now, or grants write access, or covers every object in the bucket (AnyObject*). Write access raises the finding to HIGH.",
+    "remediation": "Delete PARs that are no longer needed (Bucket > Pre-Authenticated Requests). Reissue the ones still needed for a single object, read-only, with a short expiry.",
+    "preventive_control": "Restrict PAR creation with a policy condition (request.permission != 'PAR_MANAGE') for everyone except a data-sharing group.",
+    "settings": {"max_days": 30},
+    "reads": "ObjectStorage ListPreauthenticatedRequests for buckets that report active PARs."
+  },
+  "AC-3.2": {
+    "title": "Public container image repositories",
+    "nist": ["AC-3", "SC-7"], "cis": [], "mitre": ["T1530", "T1525"], "mitigations": ["M1022"],
+    "severity": "HIGH",
+    "description": "A public OCIR repository lets anyone on the internet pull its images. Images often contain internal code, configuration and occasionally credentials.",
+    "rule": "Finding for each container repository whose is_public flag is true.",
+    "remediation": "Make the repository private (Developer Services > Container Registry > repository > Change to private). Publish deliberately public images from a dedicated compartment that holds nothing else.",
+    "preventive_control": "Deny REPOSITORY_UPDATE that sets public access except for a release group, and keep public repositories in a separate compartment.",
+    "reads": "Artifacts ListContainerRepositories in every compartment and region."
+  },
+  "AC-5.1": {
+    "title": "One group controls both IAM and security tooling",
+    "nist": ["AC-5", "AC-6(1)"], "cis": ["1.1", "1.3"], "mitre": ["T1098.003", "T1562.008"], "mitigations": ["M1026"],
+    "severity": "MEDIUM",
+    "description": "Separation of duties means the people who grant access are not the same people who control the evidence (logs, keys, Cloud Guard). A group with both can give itself access and hide it.",
+    "rule": "Collects every policy statement in the tenancy and finds groups (other than Administrators) that can manage IAM objects (policies, groups, users, dynamic-groups, identity-providers, domains) and also manage security controls (vaults, keys, secret-family, log-groups, logging-family, serviceconnectors, cloud-guard-family).",
+    "remediation": "Split the grants into two groups with different members, for example IAMAdmins and SecurityAdmins.",
+    "preventive_control": "Review new policy statements against a separation-of-duties matrix before they are applied.",
+    "reads": "Identity ListPolicies in every compartment (home region)."
+  },
+  "AC-6.1": {
+    "title": "Too many tenancy administrators",
+    "nist": ["AC-6(5)", "AC-2(7)"], "cis": ["1.2"], "mitre": ["T1078.004", "T1098.003"], "mitigations": ["M1026"],
+    "severity": "HIGH",
+    "description": "Every member of the Administrators group can do anything in the tenancy, including deleting audit evidence. Each extra member widens the blast radius of one stolen credential.",
+    "rule": "Finding when the Administrators group has more than max_admins members (default 3).",
+    "remediation": "Move day-to-day administrators to service-level groups (CIS 1.1). Keep two or three break-glass members with MFA and no API keys.",
+    "preventive_control": "Require approval for membership changes to Administrators and alert on them (CIS 4.5).",
+    "settings": {"max_admins": 3},
+    "reads": "Collected iam_group records."
+  },
+  "AC-6.2": {
+    "title": "Policy grants use or manage to any-user or any-group without a condition",
+    "nist": ["AC-3", "AC-6"], "cis": ["1.1"], "mitre": ["T1078.004", "T1098.003"], "mitigations": ["M1026", "M1018"],
+    "severity": "HIGH",
+    "description": "any-user covers every user, every resource principal and every function in the tenancy. Without a where clause the statement grants that access to all of them.",
+    "rule": "Finding for each statement 'Allow any-user|any-group to use|manage ... ' (or to a permission list) that has no where clause.",
+    "remediation": "Replace the subject with a named group or dynamic group, or add a where clause such as request.principal.id = '<function OCID>' or request.principal.type = 'fnfunc'.",
+    "preventive_control": "Reject any-user and any-group statements without a condition in policy review.",
+    "reads": "Collected iam_policy records."
+  },
+  "AC-6.3": {
+    "title": "Workload identity has broad manage rights",
+    "nist": ["AC-6", "IA-9"], "cis": ["1.14"], "mitre": ["T1552.005", "T1078.004"], "mitigations": ["M1026"],
+    "severity": "HIGH",
+    "description": "Instances and functions get their credentials from the metadata service. Anyone who can run code on the workload, for example through an SSRF bug, inherits what its dynamic group may do.",
+    "rule": "Finding for each statement granting a dynamic-group or resource principal 'manage all-resources', or 'manage' on IAM families (policies, groups, users, dynamic-groups, domains) in the tenancy.",
+    "remediation": "Grant the workload only the families it uses, in the compartment where they live, and add a where clause on the target resource.",
+    "preventive_control": "Template workload policies per application and keep them out of the tenancy scope.",
+    "reads": "Collected iam_policy records."
+  },
+  "AC-6.4": {
+    "title": "Non-administrators can rewrite policies or dynamic groups",
+    "nist": ["AC-6(1)", "AC-5"], "cis": ["1.3"], "mitre": ["T1098.003"], "mitigations": ["M1026"],
+    "severity": "HIGH",
+    "description": "manage policies (or manage dynamic-groups) in the tenancy lets the holder write a policy that grants itself everything. It is equivalent to administrator access.",
+    "rule": "Finding for each statement that grants 'manage policies' or 'manage dynamic-groups' in tenancy to anything other than the Administrators group, outside the Tenant Admin Policy.",
+    "remediation": "Remove the grant, or scope it to a compartment and exclude the tenancy policies with a where clause (target.policy.name). Keep tenancy-wide policy management with Administrators.",
+    "preventive_control": "Alert on policy changes (CIS 4.6) and require two-person review for IAM policies.",
+    "reads": "Collected iam_policy records."
+  },
+  "AC-20.1": {
+    "title": "Cross-tenancy trust statements",
+    "nist": ["AC-20", "CA-3", "SA-9"], "cis": [], "mitre": ["T1199"], "mitigations": ["M1018"],
+    "severity": "MEDIUM",
+    "description": "Endorse and Admit statements let principals in another tenancy act in this one (or let this tenancy act in another). They are legitimate for managed services but must be inventoried and reviewed.",
+    "rule": "Finding for each Endorse or Admit statement. Statements that endorse or admit manage all-resources are raised to HIGH.",
+    "remediation": "Confirm each trust with its business owner and document it. Narrow the verb and resource type and add conditions on the other tenancy's OCID.",
+    "preventive_control": "Keep a register of approved cross-tenancy relationships and review it quarterly.",
+    "reads": "Collected iam_policy records."
+  },
+  "IA-5.1": {
+    "title": "Vault secret with no expiry and no rotation",
+    "nist": ["IA-5", "SC-12"], "cis": [], "mitre": ["T1552.001", "T1528"], "mitigations": ["M1027"],
+    "severity": "MEDIUM",
+    "description": "A secret that never expires and never rotates stays valid forever once leaked.",
+    "rule": "Finding for each ACTIVE secret with no time_of_expiry and no rotation schedule (no next_rotation_time and rotation not enabled).",
+    "remediation": "Configure automatic rotation (Vault > Secret > Rotation) or set a secret expiry rule, and rotate the value now if its age is unknown.",
+    "preventive_control": "Create secrets from a Terraform module that always sets rotation_config or secret_rules.",
+    "reads": "Collected vault_secret records."
+  },
+  "IA-5.2": {
+    "title": "Vault secret expired or about to expire",
+    "nist": ["IA-5"], "cis": [], "mitre": ["T1528"], "mitigations": ["M1027"],
+    "severity": "MEDIUM",
+    "description": "An expired secret breaks the workloads that use it; one about to expire needs rotation before it does.",
+    "rule": "Finding for each secret whose time_of_expiry is within warn_days (default 30). Already expired is HIGH.",
+    "remediation": "Create a new secret version, update consumers, then retire the old version.",
+    "settings": {"warn_days": 30},
+    "reads": "Collected vault_secret records."
+  },
+  "IA-5.3": {
+    "title": "Plaintext credentials in instance metadata or user_data",
+    "nist": ["IA-5(7)", "SC-28"], "cis": ["3.1"], "mitre": ["T1552.005", "T1552.001"], "mitigations": ["M1027", "M1047"],
+    "severity": "HIGH",
+    "description": "Instance metadata (including the cloud-init user_data script) is readable by every process on the instance and by anyone who can read the instance in OCI. Passwords, tokens and private keys placed there are exposed.",
+    "rule": "Lists instances in every compartment and region, decodes user_data (base64, gzip) and searches metadata and extended metadata for private keys, password/secret/token assignments, credentials in URLs and AWS access keys. ssh_authorized_keys is ignored. Values are never stored: the finding lists the metadata key and the pattern only.",
+    "remediation": "Move the secret to OCI Vault and have the instance read it at boot with its instance principal. Rotate the exposed credential: it is in the instance definition and in any image made from it.",
+    "preventive_control": "Lint cloud-init templates for secrets in CI before they reach Terraform.",
+    "reads": "Compute ListInstances in every compartment and region."
+  },
+  "IA-5.4": {
+    "title": "Plaintext credentials in Functions configuration",
+    "nist": ["IA-5(7)", "SC-28"], "cis": [], "mitre": ["T1552.001"], "mitigations": ["M1027"],
+    "severity": "HIGH",
+    "description": "Application and function configuration is plain text visible to anyone who can read the function. Credentials there leak through the console, the API and Terraform state.",
+    "rule": "Reads the configuration of every Functions application and function. Finding when a key looks like a credential (password, secret, token, api_key, private_key, credential, conn_str) and its value is not a Vault secret OCID, or when any value matches a credential pattern. Values are never stored.",
+    "remediation": "Store the value in OCI Vault, put the secret OCID in the configuration and read it at runtime with the function's resource principal. Rotate the exposed credential.",
+    "preventive_control": "Allow only *_SECRET_OCID style keys in function configuration via code review.",
+    "reads": "Functions ListApplications, GetApplication, ListFunctions and GetFunction in every compartment and region."
+  },
+  "AU-6.1": {
+    "title": "Audit log not exported to a SIEM or archive",
+    "nist": ["AU-6", "AU-6(4)", "AU-9(2)"], "cis": [], "mitre": ["T1562.008", "T1070"], "mitigations": ["M1029", "M1047"],
+    "severity": "MEDIUM",
+    "description": "OCI Audit keeps events inside the tenancy, where a tenancy administrator can reach them. Central review and tamper resistance need a copy outside the tenancy's control path, usually through a Connector Hub to a SIEM or a locked bucket.",
+    "rule": "Once per region: finding when no ACTIVE Connector Hub connector reads the _Audit (or _Audit_Include_Subcompartment) log group in that region.",
+    "remediation": "Create a Connector Hub connector with source Logging > _Audit_Include_Subcompartment (root compartment) and target Streaming (SIEM) or Object Storage (archive bucket with a locked retention rule).",
+    "preventive_control": "Deploy the audit connector from the landing-zone Terraform for every subscribed region.",
+    "reads": "Resource Search for serviceconnector resources; GetServiceConnector."
+  },
+  "AU-9.1": {
+    "title": "Log or evidence bucket without a locked retention rule",
+    "nist": ["AU-9", "AU-11", "SI-12"], "cis": [], "mitre": ["T1070", "T1485", "T1562.008"], "mitigations": ["M1029", "M1053"],
+    "severity": "MEDIUM",
+    "description": "Logs and evidence that can be deleted or overwritten cannot prove what happened. A locked retention rule makes the bucket write-once (WORM) for the retention period, even for administrators.",
+    "rule": "For buckets whose name matches name_regex (default audit|log|siem|archive|evidence): finding when the bucket has no retention rule, or (require_locked = true) no locked rule.",
+    "remediation": "Add a retention rule with the required duration (Bucket > Retention Rules) and lock it after the 14-day trial period.",
+    "preventive_control": "Create log buckets from a module that always adds a locked retention rule.",
+    "settings": {"name_regex": "(?i)(audit|log|siem|archive|evidence)", "require_locked": true},
+    "reads": "ObjectStorage ListRetentionRules for matching buckets."
+  },
+  "AU-11.1": {
+    "title": "Audit log retention shorter than required",
+    "nist": ["AU-11"], "cis": [], "mitre": ["T1070"], "mitigations": ["M1029"],
+    "severity": "MEDIUM",
+    "description": "OCI Audit retention is a tenancy setting (90 to 365 days). Investigations and many frameworks need at least a year online.",
+    "rule": "Finding when the tenancy Audit retention_period_days is below min_days (default 365).",
+    "remediation": "Governance & Administration > Tenancy details > Audit retention period: set it to 365 days. Keep longer history in an archive bucket (AU-6.1).",
+    "settings": {"min_days": 365},
+    "reads": "Audit GetConfiguration on the tenancy (home region)."
+  },
+  "AU-12.1": {
+    "title": "Load balancer without access logs",
+    "nist": ["AU-2", "AU-12"], "cis": [], "mitre": ["T1190"], "mitigations": ["M1047"],
+    "severity": "MEDIUM",
+    "description": "Access logs are the record of requests that reached an internet-facing application. Without them an exploitation attempt cannot be investigated.",
+    "rule": "Finding for each load balancer that has no ACTIVE service log with category access (only public load balancers when public_only is true, the default).",
+    "remediation": "Load balancer > Logs > enable Access log (and Error log) into a log group.",
+    "settings": {"public_only": true},
+    "reads": "Collected load_balancer records and the regional service log inventory."
+  },
+  "AU-12.2": {
+    "title": "Sensitive bucket without read-access logging",
+    "nist": ["AU-2", "AU-12"], "cis": ["4.17"], "mitre": ["T1530"], "mitigations": ["M1047"],
+    "severity": "LOW",
+    "description": "CIS 4.17 covers write logs. Exfiltration from a bucket is a read, and only a read log shows who downloaded what.",
+    "rule": "For buckets whose name matches name_regex: finding when no ACTIVE Object Storage service log with category read exists for the bucket.",
+    "remediation": "Logging > Enable service log > Object Storage > bucket > Read access events.",
+    "settings": {"name_regex": "(?i)(audit|evidence|backup|pii|confidential|secret|finance|hr)"},
+    "reads": "Collected object_storage_bucket records and the regional service log inventory."
+  },
+  "SI-4.1": {
+    "title": "Cloud Guard enabled but the root compartment is not a target",
+    "nist": ["SI-4", "CA-7"], "cis": ["4.14"], "mitre": ["T1578", "T1562.001"], "mitigations": ["M1047"],
+    "severity": "HIGH",
+    "description": "Cloud Guard only watches compartments that are under a target. A tenancy with Cloud Guard enabled but no root target leaves new compartments unmonitored.",
+    "rule": "When Cloud Guard is ENABLED: finding when no ACTIVE target has the root compartment as its target resource.",
+    "remediation": "Security > Cloud Guard > Targets: create a target for the root compartment with the Oracle-managed configuration and activity detector recipes.",
+    "reads": "CloudGuard GetConfiguration and ListTargets in the reporting region."
+  },
+  "SI-2.1": {
+    "title": "OKE cluster on an unsupported Kubernetes version",
+    "nist": ["SI-2", "CM-6"], "cis": [], "mitre": ["T1190", "T1611"], "mitigations": ["M1051"],
+    "severity": "HIGH",
+    "description": "OKE supports only the most recent Kubernetes minor versions. Older control planes stop receiving security fixes.",
+    "rule": "Finding for each cluster whose kubernetes_version is not in the region's list of supported versions (GetClusterOptions).",
+    "remediation": "Upgrade the control plane (Cluster > Upgrade), then the node pools, one minor version at a time.",
+    "preventive_control": "Subscribe to OKE version deprecation notices and schedule upgrades each quarter.",
+    "reads": "ContainerEngine GetClusterOptions per region."
+  },
+  "SI-7.1": {
+    "title": "OKE cluster does not verify image signatures",
+    "nist": ["SI-7", "CM-14"], "cis": [], "mitre": ["T1525", "T1610"], "mitigations": ["M1045"],
+    "severity": "MEDIUM",
+    "description": "Without an image verification policy the cluster runs any image that a user or a compromised pipeline points it at.",
+    "rule": "Finding for each cluster whose image_policy_config is missing or not enabled.",
+    "remediation": "Sign images with a Vault key (Container Registry image signing) and enable Cluster > Image verification policy with the signing key.",
+    "reads": "ContainerEngine GetCluster."
+  },
+  "RA-5.1": {
+    "title": "Compute instance not covered by Vulnerability Scanning",
+    "nist": ["RA-5", "SI-2"], "cis": [], "mitre": ["T1190", "T1068"], "mitigations": ["M1016", "M1051"],
+    "severity": "HIGH",
+    "description": "OCI Vulnerability Scanning only scans instances under a host scan target. Unscanned instances accumulate unpatched CVEs and open ports nobody sees.",
+    "rule": "Finding for each RUNNING instance that is not under an ACTIVE host scan target: the target's compartment (and its subcompartments) or the target's explicit instance list.",
+    "remediation": "Security > Scanning > Host targets: create a target for the compartment (root covers everything) with a host scan recipe. The Oracle Cloud Agent Vulnerability Scanning plugin must be enabled on the instance.",
+    "reads": "VulnerabilityScanning ListHostScanTargets in every compartment and region."
+  },
+  "CM-7.1": {
+    "title": "Database, admin or legacy service port open to the internet",
+    "nist": ["CM-7", "SC-7"], "cis": ["2.1", "2.2", "2.3", "2.4"], "mitre": ["T1190", "T1133", "T1046"], "mitigations": ["M1035", "M1037", "M1030"],
+    "severity": "HIGH",
+    "description": "CIS covers SSH and RDP. Database listeners, caches, search clusters, container and Kubernetes APIs and legacy protocols exposed to 0.0.0.0/0 are scanned continuously and exploited within hours.",
+    "rule": "Finding for each security list or NSG ingress rule from 0.0.0.0/0 or ::/0 (TCP or all protocols) whose port range includes a port in risky_ports (default: 21, 23, 135, 139, 445, 1433, 1521, 1522, 2375, 2376, 3306, 5432, 5601, 5900, 6379, 6443, 9200, 10250, 11211, 27017).",
+    "remediation": "Remove the rule or limit the source to the corporate CIDRs. Reach databases and admin APIs through private endpoints, the Bastion service or a VPN.",
+    "settings": {"risky_ports": [21, 23, 135, 139, 445, 1433, 1521, 1522, 2375, 2376, 3306, 5432, 5601, 5900, 6379, 6443, 9200, 10250, 11211, 27017]},
+    "reads": "Collected security_list and network_security_group records."
+  },
+  "SC-7.1": {
+    "title": "All ports open to the internet",
+    "nist": ["SC-7", "SC-7(5)", "AC-4"], "cis": ["2.1", "2.3"], "mitre": ["T1190", "T1046"], "mitigations": ["M1037"],
+    "severity": "CRITICAL",
+    "description": "An ingress rule that admits every port from anywhere removes the network boundary for everything behind it.",
+    "rule": "Finding for each ingress rule from 0.0.0.0/0 or ::/0 with protocol all, or TCP/UDP with the full 0-65535 (or 1-65535) port range.",
+    "remediation": "Replace the rule with the specific ports the service needs and restrict the source.",
+    "reads": "Collected security_list and network_security_group records."
+  },
+  "SC-7.2": {
+    "title": "Compute instance with a public IP",
+    "nist": ["SC-7", "AC-17"], "cis": [], "mitre": ["T1133", "T1190"], "mitigations": ["M1030", "M1035"],
+    "severity": "MEDIUM",
+    "description": "Instances should sit in private subnets behind a load balancer, NAT gateway or Bastion. A public IP exposes every port the security rules allow.",
+    "rule": "Finding for each instance with a public IP on any VNIC, unless its name matches allow_name_regex (empty by default).",
+    "remediation": "Move the instance to a private subnet, or remove the public IP from the VNIC. Use the Bastion service for administration.",
+    "settings": {"allow_name_regex": ""},
+    "reads": "Collected compute_instance records."
+  },
+  "SC-7.3": {
+    "title": "DB system in a public subnet",
+    "nist": ["SC-7", "AC-4"], "cis": ["2.8"], "mitre": ["T1190"], "mitigations": ["M1030"],
+    "severity": "HIGH",
+    "description": "Database servers belong in private subnets. A public subnet is one security rule away from exposing the listener.",
+    "rule": "Finding for each DB system whose client subnet allows public IPs.",
+    "remediation": "Recreate (or restore) the DB system into a private subnet and reach it through private endpoints, the Bastion service or a VPN.",
+    "reads": "Collected db_system records."
+  },
+  "SC-7.4": {
+    "title": "OKE cluster with a public Kubernetes API endpoint",
+    "nist": ["SC-7", "AC-17"], "cis": [], "mitre": ["T1190", "T1613"], "mitigations": ["M1035"],
+    "severity": "HIGH",
+    "description": "A public Kubernetes API is exposed to credential stuffing and API vulnerabilities from the whole internet.",
+    "rule": "Finding for each cluster whose API endpoint has a public IP.",
+    "remediation": "Use a private API endpoint subnet and reach it through Bastion or a VPN. If public access is unavoidable, restrict the endpoint NSG to known CIDRs.",
+    "reads": "Collected oke_cluster records."
+  },
+  "SC-7.5": {
+    "title": "Unrestricted egress to the internet",
+    "nist": ["SC-7(5)", "AC-4"], "cis": ["2.5"], "mitre": ["T1048", "T1537"], "mitigations": ["M1037"],
+    "severity": "LOW",
+    "description": "Allow-all egress lets malware reach command-and-control servers and lets data leave on any protocol. Deny by default applies to outbound traffic too.",
+    "rule": "Finding for each security list or NSG egress rule to 0.0.0.0/0 or ::/0 with protocol all.",
+    "remediation": "Limit egress to the ports the workload needs (for example 443) and use a Service Gateway for Oracle services.",
+    "reads": "Collected security_list and network_security_group records."
+  },
+  "SC-7.6": {
+    "title": "Public load balancer without a WAF policy",
+    "nist": ["SC-7", "SC-5", "SI-4"], "cis": [], "mitre": ["T1190", "T1499"], "mitigations": ["M1050", "M1037"],
+    "severity": "MEDIUM",
+    "description": "A Web Application Firewall blocks common exploit payloads and abusive request rates before they reach the application.",
+    "rule": "Finding for each public load balancer that no ACTIVE Web App Firewall (WAF) is attached to.",
+    "remediation": "Create a WAF policy with the protection rules and rate limiting, and attach a firewall for the load balancer (Identity & Security > Web Application Firewall).",
+    "reads": "Waf ListWebAppFirewalls in every compartment of the region."
+  },
+  "SC-8.1": {
+    "title": "Load balancer listener without TLS",
+    "nist": ["SC-8", "SC-8(1)"], "cis": ["3.3"], "mitre": ["T1040", "T1557"], "mitigations": ["M1041"],
+    "severity": "MEDIUM",
+    "description": "HTTP listeners send credentials and session cookies in clear text.",
+    "rule": "Finding for each load balancer with an HTTP listener that has no SSL configuration.",
+    "remediation": "Add an HTTPS listener with a certificate. Keep port 80 only for a rule set that redirects to HTTPS.",
+    "reads": "Collected load_balancer records."
+  },
+  "SC-8.2": {
+    "title": "Public Autonomous Database does not require mTLS",
+    "nist": ["SC-8", "SC-23"], "cis": ["2.8"], "mitre": ["T1040", "T1557"], "mitigations": ["M1041"],
+    "severity": "MEDIUM",
+    "description": "A public ADB endpoint that accepts TLS without a client wallet authenticates only with the database password.",
+    "rule": "Finding for each serverless ADB with a public endpoint and is_mtls_connection_required false.",
+    "remediation": "Require mutual TLS (Autonomous Database > Network > Mutual TLS authentication: Required), or move it to a private endpoint.",
+    "reads": "Collected autonomous_database records."
+  },
+  "SC-8.3": {
+    "title": "Load balancer allows TLS 1.0/1.1 or a weak cipher suite",
+    "nist": ["SC-8(1)", "SC-13"], "cis": [], "mitre": ["T1557", "T1040"], "mitigations": ["M1041"],
+    "severity": "HIGH",
+    "description": "TLS 1.0 and 1.1 are deprecated (RFC 8996) and the compatibility cipher suites allow CBC and SHA-1 ciphers.",
+    "rule": "Finding for each TLS listener (or TLS backend set) whose protocols include TLSv1 or TLSv1.1, or whose cipher suite is one of weak_suites.",
+    "remediation": "Set the listener SSL protocols to TLSv1.2 and TLSv1.3 and use the oci-default-http2-tls-13-ssl-cipher-suite-v1 or oci-modern-ssl-cipher-suite-v1 suite.",
+    "settings": {"weak_suites": ["oci-compatible-ssl-cipher-suite-v1", "oci-wider-compatible-ssl-cipher-suite-v1"]},
+    "reads": "LoadBalancer GetLoadBalancer."
+  },
+  "SC-12.1": {
+    "title": "Vault key protected by software instead of an HSM",
+    "nist": ["SC-12", "SC-13"], "cis": ["4.16"], "mitre": ["T1552.004"], "mitigations": ["M1041"],
+    "severity": "MEDIUM",
+    "description": "HSM-protected keys never leave the FIPS 140-2 Level 3 module. Software keys are processed outside it, which many regulated workloads do not permit.",
+    "rule": "Finding for each ENABLED Vault key whose protection_mode is SOFTWARE.",
+    "remediation": "Create an HSM-protected key, re-encrypt the resources that use the software key with it, then disable the software key.",
+    "reads": "Collected kms_key records."
+  },
+  "SC-28.1": {
+    "title": "Autonomous Database without a customer-managed key",
+    "nist": ["SC-28(1)", "SC-12"], "cis": ["5.1.2"], "mitre": ["T1530"], "mitigations": ["M1041"],
+    "severity": "MEDIUM",
+    "description": "With a customer-managed key you control rotation and can revoke access to the data by disabling the key.",
+    "rule": "Finding for each Autonomous Database without a kms_key_id (free tier excluded).",
+    "remediation": "Autonomous Database > More actions > Manage encryption key: use a Vault key.",
+    "reads": "Collected autonomous_database records."
+  },
+  "SC-28.2": {
+    "title": "DB system without a customer-managed key",
+    "nist": ["SC-28(1)", "SC-12"], "cis": ["5.2.1"], "mitre": ["T1530"], "mitigations": ["M1041"],
+    "severity": "MEDIUM",
+    "description": "Same as SC-28.1 for VM, bare metal and Exadata DB systems.",
+    "rule": "Finding for each DB system without a kms_key_id.",
+    "remediation": "Migrate the TDE master key to Vault (Database > More actions > Administer encryption key).",
+    "reads": "Collected db_system records."
+  },
+  "CP-9.1": {
+    "title": "Attached block volume without a backup policy",
+    "nist": ["CP-9", "CP-10"], "cis": [], "mitre": ["T1485", "T1490", "T1486"], "mitigations": ["M1053"],
+    "severity": "MEDIUM",
+    "description": "Without scheduled backups a deleted, corrupted or ransomware-encrypted volume cannot be restored.",
+    "rule": "Finding for each attached block volume with no backup policy assigned (unknown assignments are skipped).",
+    "remediation": "Block volume > Backup policy: assign Bronze, Silver, Gold or a custom policy (or assign it to the volume group).",
+    "reads": "Collected block_volume records."
+  },
+  "CP-9.2": {
+    "title": "Attached boot volume without a backup policy",
+    "nist": ["CP-9", "CP-10"], "cis": [], "mitre": ["T1485", "T1490", "T1486"], "mitigations": ["M1053"],
+    "severity": "LOW",
+    "description": "Boot volumes of long-lived servers contain configuration that is slow to rebuild.",
+    "rule": "Finding for each attached boot volume with no backup policy assigned.",
+    "remediation": "Boot volume > Backup policy: assign a policy, or rebuild servers from code and document that instead.",
+    "reads": "Collected boot_volume records."
+  },
+  "CP-9.3": {
+    "title": "Database without automatic backups",
+    "nist": ["CP-9"], "cis": [], "mitre": ["T1485", "T1490"], "mitigations": ["M1053"],
+    "severity": "HIGH",
+    "description": "DB system databases are backed up only when automatic backups are enabled.",
+    "rule": "Finding for each AVAILABLE database on a DB system whose db_backup_config.auto_backup_enabled is false.",
+    "remediation": "Database > Configure automatic backups: enable, choose the retention period and the backup window.",
+    "reads": "Database ListDatabases per DB system."
+  },
+  "CP-6.1": {
+    "title": "Critical bucket not replicated to another region",
+    "nist": ["CP-6", "CP-9"], "cis": ["5.1.3"], "mitre": ["T1485", "T1490"], "mitigations": ["M1053"],
+    "severity": "LOW",
+    "description": "Backups and evidence kept in a single region are lost with that region and are reachable by the same credentials.",
+    "rule": "For buckets whose name matches name_regex (default backup|archive|evidence|audit): finding when replication is not enabled.",
+    "remediation": "Bucket > Replication policy: replicate to a bucket in another region, ideally in a separate compartment with different administrators.",
+    "settings": {"name_regex": "(?i)(backup|archive|evidence|audit)"},
+    "reads": "Collected object_storage_bucket records."
+  },
+  "CP-10.1": {
+    "title": "Production Autonomous Database without Data Guard",
+    "nist": ["CP-10", "CP-6"], "cis": [], "mitre": ["T1485", "T1490"], "mitigations": ["M1053"],
+    "severity": "MEDIUM",
+    "description": "Autonomous Data Guard keeps a standby that can take over within minutes. Production databases should have one.",
+    "rule": "For databases tagged as production (tag tag_key in tag_values, freeform or any defined namespace): finding when Data Guard is not enabled.",
+    "remediation": "Autonomous Database > Disaster recovery > Add peer database (local or cross-region).",
+    "settings": {"tag_key": "Environment", "tag_values": ["prod", "production"]},
+    "reads": "Collected autonomous_database records."
+  }
+}

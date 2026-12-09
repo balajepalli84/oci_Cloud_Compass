@@ -17,7 +17,9 @@ def initialize(config, payload):
     if errors:
         raise ValueError("Invalid starter rules: " + "; ".join(errors))
 
-    config.put_new("rules.json", json.dumps(rules))
+    if not config.put_new("rules.json", json.dumps(rules)):
+        from .nist_rules.upgrade import install
+        install(config)
     if config.get_json("deployment.json") != deployment:
         config.put_json("deployment.json", deployment)
     return {"initialized": True}
