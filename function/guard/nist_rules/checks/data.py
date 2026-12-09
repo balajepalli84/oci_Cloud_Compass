@@ -15,7 +15,7 @@ PAR_WRITE = {"ObjectWrite", "ObjectReadWrite", "AnyObjectWrite", "AnyObjectReadW
 # ---------------------------------------------------------------- AC-3 data sharing
 @resource("AC-3.1", "object_storage_bucket")
 def check_ac_3_1(bucket, ctx):
-    """Report active PARs with excessive lifetime, write permission, or unrestricted bucket scope."""
+    """Report PARs whose remaining lifetime exceeds the configured limit."""
     if not bucket.get("active_par_count"):
         return None
     max_days = int(setting(ctx, "AC-3.1", "max_days"))
@@ -23,28 +23,20 @@ def check_ac_3_1(bucket, ctx):
     now = datetime.now(timezone.utc)
     for par in ctx.list_all(storage.list_preauthenticated_requests, bucket["namespace"], bucket["name"]):
         expires = parse_time(par.time_expires)
-        if expires and expires <= now:
+        if expires is None:
+            raise ValueError(f"Cannot assess PAR {par.name!r} on bucket {bucket['name']!r}: expiry unavailable")
+        if expires <= now + timedelta(days=max_days):
             continue
-        left = (expires - now).days if expires else None
         multi_object = (par.access_type or "").startswith("AnyObject")
         scope = ("prefix" if par.object_name else "whole bucket") if multi_object else "single object"
-        reasons = []
-        if expires is None:
-            reasons.append("has no verifiable expiry time")
-        elif expires > now + timedelta(days=max_days):
-            reasons.append(f"expires more than {max_days} days after this check")
-        if par.access_type in PAR_WRITE:
-            reasons.append("grants write access")
-        if scope == "whole bucket":
-            reasons.append("covers every object in the bucket")
-        if reasons:
-            yield Violation(f"Bucket {bucket['name']} PAR '{par.name}' {', '.join(reasons)}", check=par.id,
+        reason = f"expires more than {max_days} days after this check"
+        yield Violation(f"Bucket {bucket['name']} PAR '{par.name}' {reason}", check=par.id,
                             severity="HIGH" if par.access_type in PAR_WRITE else None,
                             details={"par": par.name, "access_type": par.access_type, "scope": scope,
-                                     "object_name": par.object_name, "matched_conditions": reasons,
-                                     "expires_at": expires.isoformat() if expires else None,
+                                     "object_name": par.object_name, "matched_conditions": [reason], "evaluation_basis": "remaining_lifetime",
+                                     "expires_at": expires.isoformat(),
                                      "checked_at": now.isoformat(), "max_days": max_days,
-                                     "expires_in_days": left})
+                                     "expires_in_days": (expires - now).days})
 
 
 @scan("AC-3.2", sharded=True)

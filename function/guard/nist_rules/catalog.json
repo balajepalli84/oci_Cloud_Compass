@@ -23,13 +23,13 @@
     "reads": "Collected iam_user records."
   },
   "AC-3.1": {
-    "verify": "Inspect each named pre-authenticated request. Check its target object, access type and expiry against the rule threshold before replacing it.",
-    "title": "Long-lived or write-capable pre-authenticated requests on buckets",
+    "verify": "Compare the recorded expiry and check timestamps. A finding requires more than the configured number of days between them.",
+    "title": "Pre-authenticated requests exceeding the expiry limit",
     "nist": ["AC-3", "AC-21"], "cis": ["5.1.1"], "mitre": ["T1530", "T1537"], "mitigations": ["M1022", "M1018"],
     "severity": "MEDIUM",
-    "description": "A pre-authenticated request (PAR) is a bearer URL: anyone holding it can read or write objects without signing in. PARs that last for months or grant write access behave like a public bucket that nobody sees.",
-    "rule": "An active PAR triggers this check if its expiry is missing or more than the configured limit away (default 30 days), it grants write access, or it covers the whole bucket. A nonempty object prefix limits scope. A short-lived, read-only PAR restricted to one object or prefix passes. Write access raises severity to HIGH.",
-    "remediation": "Delete PARs that are no longer needed (Bucket > Pre-Authenticated Requests). Reissue the ones still needed for a single object, read-only, with a short expiry.",
+    "description": "A pre-authenticated request (PAR) lets anyone holding its URL use the granted access until it expires. This check measures how much longer that access remains available.",
+    "rule": "Compare the expiry timestamp to the scan timestamp plus max_days (default 30 days). Only a later expiry opens a finding. At or below the limit, every access type and scope passes. Write access raises severity to HIGH only for a PAR over the limit. An unreadable expiry is a check error.",
+    "remediation": "Review the named PAR under Pre-Authenticated Requests in the bucket. If access is still needed, issue a replacement within the configured limit, switch the consumer to it, and revoke the old PAR.",
     "preventive_control": "Restrict PAR creation with a policy condition (request.permission != 'PAR_MANAGE') for everyone except a data-sharing group.",
     "settings": {"max_days": 30},
     "reads": "ObjectStorage ListPreauthenticatedRequests for buckets that report active PARs. Less than 24 hours remaining appears as 0 full days."

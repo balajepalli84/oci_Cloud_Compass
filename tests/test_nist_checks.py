@@ -116,7 +116,7 @@ def test_ac_2_2():
 def test_ac_3_1():
     store = NS(list_preauthenticated_requests=lambda ns, b: resp([
         NS(id="p1", name="old", access_type="ObjectRead", time_expires=NOW + timedelta(days=400), object_name="a"),
-        NS(id="p2", name="rw", access_type="AnyObjectReadWrite", time_expires=NOW + timedelta(days=2), object_name=None),
+        NS(id="p2", name="rw", access_type="AnyObjectReadWrite", time_expires=NOW + timedelta(days=31), object_name=None),
         NS(id="p3", name="ok", access_type="ObjectRead", time_expires=NOW + timedelta(days=2), object_name="b"),
         NS(id="p4", name="gone", access_type="AnyObjectReadWrite", time_expires=NOW - timedelta(days=1), object_name=None)]))
     found = run("AC-3.1", {"namespace": "ns", "active_par_count": 4}, Ctx({oci.object_storage.ObjectStorageClient: store}))
@@ -139,10 +139,9 @@ def test_par_prefix_and_expiry_boundary(monkeypatch):
                    Ctx({oci.object_storage.ObjectStorageClient: storage}))
     soon = NOW + timedelta(hours=1)
     assert not evaluate("AnyObjectRead", soon, "exports/")
-    write, = evaluate("AnyObjectWrite", soon, "exports/")
-    assert write.details["scope"] == "prefix" and write.details["matched_conditions"] == ["grants write access"]
-    wide, = evaluate("AnyObjectRead", soon, None)
-    assert wide.details["matched_conditions"] == ["covers every object in the bucket"]
+    assert not evaluate("AnyObjectWrite", soon, "exports/")
+    assert not evaluate("AnyObjectReadWrite", soon, None)
+    assert not evaluate("AnyObjectRead", soon, None)
     assert not evaluate("ObjectRead", NOW + timedelta(days=30), "item")
     assert evaluate("ObjectRead", NOW + timedelta(days=30, seconds=1), "item")
     assert not evaluate("AnyObjectWrite", NOW, None)

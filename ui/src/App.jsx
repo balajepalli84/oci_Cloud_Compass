@@ -482,9 +482,8 @@ function ParEvidence({ details }) {
       ? `${details.expires_in_days} full days remained at the scan` : "Unknown";
   return <div><p><b>Access at this scan</b> · {access} · {scope}{details.object_name && <> · {details.object_name}</>}</p>
     <p><b>Expiry</b> · {expiry}</p>
-    {details.matched_conditions?.length ? <p><b>Triggered by</b> · {details.matched_conditions.join(", ")}</p>
-      : multi && details.object_name && <p>This earlier check counted prefix access as whole-bucket access.
-        {access.includes("Write") ? " Write access independently triggers the rule." : " The prefix alone does not trigger the corrected rule."}</p>}
+    {details.matched_conditions?.length > 0 && <p><b>{details.evaluation_basis ? "Triggered by" : "Triggered at this earlier scan"}</b> · {details.matched_conditions.join(", ")}</p>}
+    {!details.evaluation_basis && <p>The earlier rule also checked write access and bucket scope. The current rule flags only PARs whose remaining lifetime exceeds the configured limit.</p>}
   </div>;
 }
 
