@@ -296,8 +296,10 @@ def _search_metadata(svc, continuation, include_ownership):
     live = getattr(svc.config_store, "ctx", None) is not None
     if live and continuation and hit and time.monotonic() - hit[0] < _FINDINGS_METADATA_TTL:
         return hit[1]
-    rules = rule_info(svc, {})
-    manual = read_manual_states(svc)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        rule_read = pool.submit(rule_info, svc, {})
+        manual = read_manual_states(svc)
+        rules = rule_read.result()
     trackers = {}
     if include_ownership:
         saved = svc.config_store.get_json(RESOURCE_TRACKERS) or {}
@@ -525,7 +527,8 @@ def rule_info(svc, fallback: dict[str, str]) -> dict[str, dict]:
     """Explanation of every rule, from the rules file in the config bucket (so findings from older scans get it too)."""
     info = {rid: {"remediation": rem} for rid, rem in fallback.items()}
     try:
-        doc = svc.config_store.get_json(svc.config_object) or {}
+        read = getattr(svc.config_store, "get_metadata_json", svc.config_store.get_json)
+        doc = read(svc.config_object) or {}
     except Exception:  # noqa: BLE001 - explanations are optional; never fail the page for them
         log.exception("could not read the rules file")
         return info
@@ -963,8 +966,12 @@ def read_manual_states(svc, *, allow_cache=False):
         if cached and time.monotonic() - cached[0] < _FINDINGS_METADATA_TTL:
             return cached[1]
     try:
-        raw = store.get(SUPPRESSIONS)
-        items = (json.loads(raw) if raw else {}).get("items", {})
+        if hasattr(store, "get_metadata_json"):
+            document = store.get_metadata_json(SUPPRESSIONS)
+        else:
+            raw = store.get(SUPPRESSIONS)
+            document = json.loads(raw) if raw else None
+        items = (document or {}).get("items", {})
         if live:
             if len(_manual_cache) >= 32:
                 _manual_cache.clear()

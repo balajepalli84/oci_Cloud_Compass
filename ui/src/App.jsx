@@ -214,11 +214,11 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
         <tbody>
           {shown.slice(start, start + PAGE_SIZE).map((p, k) => (
             <tr key={k} onClick={() => onRow && onRow(p.r)}>{cols.map((c, i) => <td key={c.key} title={String(c.get(p.r) ?? "")}>{c.render ? c.render(p.r) : <OcidText value={String(c.get(p.r) ?? "")} />}</td>)}</tr>))}
-          {!shown.length && <tr><td colSpan={cols.length} className="mute">{searching ? "Matches will appear here as history is searched." : loading ? "More history is loading…" : more ? "No matches in the loaded pages." : empty}</td></tr>}
+          {!shown.length && <tr><td colSpan={cols.length} className="mute">{findingsPaging && !historyError && (loading || searching) ? <Pending key={scope}>Searching findings…</Pending> : searching ? "Matches will appear here as history is searched." : loading && !historyError ? "More history is loading…" : more ? "No matches in the loaded pages." : empty}</td></tr>}
         </tbody>
       </table></div>
       <div className="foot">
-        <span role="status" className="table-search-status">{searching ? "Searching history…" : loading ? "Loading records…" : ""}</span>
+        <span role="status" className="table-search-status">{findingsPaging && (loading || searching) && !historyError ? (shown.length > 0 && <Pending key={scope} announce={false}>Loading findings…</Pending>) : searching ? "Searching history…" : loading && !historyError ? "Loading records…" : ""}</span>
         {!findingsPaging && !loading && !more && !historyError && <span>{shown.length ? `${start + 1}–${Math.min(start + PAGE_SIZE, shown.length)} of ${shown.length.toLocaleString()}` : "0 rows"}</span>}
         {(findingsPaging || pageCount > 1 || more || historyButtons) && <div className="table-pagination" role="group" aria-label={findingsPaging ? "Findings pages" : "Table pages"}>
           {findingsPaging && <button className="btn ghost" disabled={visiblePage === 1} onClick={() => setPage(1)}>First page</button>}
@@ -1353,7 +1353,7 @@ export default function App() {
       const data = await adminApi("GET", "resource-trackers");
       if (request === trackerRequest.current) setTrackers(data.items);
     } catch (e) {
-      if (request === trackerRequest.current) setErr(`Trackers: ${e.message}`);
+      if (request === trackerRequest.current) { trackerRequest.current = 0; setErr(`Trackers: ${e.message}`); }
     }
   };
   const trackerChanged = (id, tracker) => {
@@ -1392,10 +1392,12 @@ export default function App() {
       if (value) setProg((p) => ({ ...p, [name]: info }));
       if (info.state === "error") setErr(`${name}: ${info.error}`);
     }, { only: names, stream: !quiet, current, findingLimit, findingSearch: search });
-    const tracking = names.includes("findings") && adminSettings()?.enabled ? loadTrackers() : undefined;
-    return Promise.all([data, tracking]).finally(() => {
+    const tracking = names.includes("findings") && adminSettings()?.enabled &&
+      (trackerRequest.current === 0 || automatic) ? loadTrackers() : undefined;
+    const records = data.finally(() => {
       names.filter(current).forEach((name) => loadingParts.current.delete(name));
     });
+    return Promise.all([records, tracking]);
   };
   const loadOlderFindings = useCallback((count) => {
     if (loadingParts.current.has("findings") || findingBackfill.current || !prog.findings?.loadMore) return;
@@ -1480,7 +1482,7 @@ export default function App() {
   const matches = (f, s, except) => (!s.cis || overview?.cis_scan?.outcomes?.[f.rule_id] === s.cis) && DIMS.every((d) => d.key === except || !s[d.key] || d.get(f) === s[d.key]);
   const anySel = Object.values(sel).some(Boolean);
   const snapshotFindings = live && tab === "findings" && fromOverview && canLoadFindingByKey();
-  const searchTransition = tab === "findings" && !suppressedFindingsOnly && !snapshotFindings && Boolean(searchKey || parts.findings?.meta.findingSearch) &&
+  const searchTransition = status.findings !== "error" && tab === "findings" && !suppressedFindingsOnly && !snapshotFindings && Boolean(searchKey || parts.findings?.meta.findingSearch) &&
     (parts.findings?.meta.days !== days || (parts.findings?.meta.findingSearch ? JSON.stringify(parts.findings.meta.findingSearch) : "") !== searchKey);
   const findingsRows = snapshotFindings ? (overviewModel?.findings || []).map((f) => ({ ...f, snapshot: true, tracker: trackers?.[f.resource_id] })) : shown.findings;
   const scopedFindings = findingsRows.filter((f) =>

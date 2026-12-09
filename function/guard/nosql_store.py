@@ -75,6 +75,7 @@ class NoSqlStore:
         self.current_findings_ready = current_findings_ready
         self.write_region, self.regional_prefixes = None, ()
         self.audit_write = None
+        self._metadata_documents = {}
 
     @property
     def client(self):
@@ -195,6 +196,24 @@ class NoSqlStore:
         region = self._region(name)
         row, _ = self._row(table, self._id(name), region=region)
         return (self._content(table, row, region), row["versionid"]) if row else (None, None)
+
+    def get_metadata_json(self, name):
+        """Validate the live manifest on each read; reuse immutable chunks for the same version."""
+        table, region = self._table(name), self._region(name)
+        row, _ = self._row(table, self._id(name), region=region)
+        if not row:
+            self._metadata_documents.pop(name, None)
+            return None
+        version = row.get("versionid")
+        cached = self._metadata_documents.get(name)
+        if version and cached and cached[0] == version:
+            return json.loads(cached[1])
+        raw = self._content(table, row, region)
+        if version:
+            if len(self._metadata_documents) >= 2 and name not in self._metadata_documents:
+                self._metadata_documents.clear()
+            self._metadata_documents[name] = (version, raw)
+        return json.loads(raw)
 
     def get_json(self, name):
         raw = self.get(name)
