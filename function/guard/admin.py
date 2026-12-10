@@ -952,6 +952,17 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         if method == "POST" and route == "privileged-activity":
             from . import high_risk_items as risk
             rid = payload.get("id")
+            if payload.get("direction") == "grant-history":
+                from .alert_hub import grant_history_prefix
+                if not isinstance(rid, str) or not 0 < len(rid) <= 2048:
+                    return _j(400, {"error": "Invalid profile ID."})
+                prefix = grant_history_prefix(rid)
+                store = svc.store.select(prefix) if hasattr(svc.store, "select") else svc.store
+                try:
+                    rows, following = store.document_page(prefix, payload.get("next"), 20)
+                except ValueError:
+                    return _j(400, {"error": "Invalid history page."})
+                return _j(200, {"rows": rows, "next": following})
             profile = pa.profiles(svc.store).get(rid)
             if not profile and isinstance(rid,str) and rid.startswith("audit-"):
                 profile = risk.inventory(svc).get(rid)

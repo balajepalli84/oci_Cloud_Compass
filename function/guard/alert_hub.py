@@ -81,23 +81,45 @@ def acknowledge(store, subject, ids):
 
 def access_diff(before, after, rule, run):
     def grants(item):
-        return sorted((g["source"],g["access"]) for g in item["grants"] if g["source"] != "client-secret-review")
+        result = {}
+        for grant in item["grants"]:
+            if grant["source"] == "client-secret-review":
+                continue
+            for statement in set(grant.get("policy_statements") or [""]):
+                key = (grant["source"], grant["access"], statement)
+                result[key] = {k: grant[k] for k in ("access", "source", "source_label", "policy_name", "policy_id", "group_ocid", "role_id") if grant.get(k)}
+                if statement:
+                    result[key]["statement"] = statement
+        return result
     old = {i["id"]:i for i in before}
     events = []
     for rid in sorted(old.keys() | after.keys()):
         previous, current = old.get(rid), after.get(rid)
-        if grants(current or {"grants":[]}) == grants(previous or {"grants":[]}):
+        before_grants = grants(previous or {"grants":[]})
+        after_grants = grants(current or {"grants":[]})
+        if before_grants.keys() == after_grants.keys():
             continue
         what = "Access changed" if previous and current else "Access detected" if current else "Access removed"
         item = current or previous
         if item["kind"] not in ("User","Group","Policy","Confidential application"):
             continue
-        events.append({"id":rule+"|"+run+"|"+rid,"message":f"{what} · {item['kind']} · {item['name']}"})
+        events.append({"id":rule+"|"+run+"|"+rid,"message":f"{what} · {item['kind']} · {item['name']}",
+                       "added": [after_grants[k] for k in sorted(after_grants.keys() - before_grants.keys())],
+                       "removed": [before_grants[k] for k in sorted(before_grants.keys() - after_grants.keys())]})
     return events
+
+
+def grant_history_prefix(identity):
+    return "risk-events/grant-history/" + hashlib.sha256(identity.encode()).hexdigest() + "/"
 
 
 def flush_access(store, snapshot):
     for event in snapshot.get("notifications",[]):
+        if "added" in event:
+            rule, run, rid = event["id"].split("|", 2)
+            key = grant_history_prefix(rid) + hashlib.sha256(event["id"].encode()).hexdigest() + ".json"
+            store.put_new(key, json.dumps({"id": event["id"], "at": snapshot["published"], "rule": rule,
+                                           "run": run, "added": event["added"], "removed": event["removed"]}))
         publish(store,"privileged-access",event["id"],"Privileged access changed",event["message"],snapshot["published"], links=[["profile", event["id"].split("|",2)[-1]]])
 
 def privileged_audit(store, event, record):

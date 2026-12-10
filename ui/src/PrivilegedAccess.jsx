@@ -47,6 +47,30 @@ function History({api,profile,direction,query}) {
     {result.next && <ActionButton className="btn ghost" working="Loading…" onClick={more}>Older activity</ActionButton>}</div>;
 }
 
+function GrantHistory({api, profile}) {
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  async function load(next) {
+    setError("");
+    try {
+      const page = await api("POST", "privileged-activity", {id:profile.id, direction:"grant-history", next});
+      setResult(previous => ({rows:[...(next ? previous.rows : []), ...page.rows], next:page.next}));
+    } catch (e) { setError(e.message); }
+  }
+  return <details onToggle={e=>{if(e.currentTarget.open && !result && !error) load();}}>
+    <summary>Grant change history</summary>
+    {error ? <p role="alert">{error} <button className="btn ghost" onClick={()=>load(result?.next)}>Retry</button></p>
+      : !result ? <p>Loading changes…</p> : !result.rows.length && <p>No grant differences recorded for this profile. Older scans may only have a general alert.</p>}
+    {result && [...result.rows].sort((a,b)=>b.at.localeCompare(a.at)).map(change=><div key={change.id}>
+      <p><strong>Detected {dateText(change.at)}</strong> · {change.rule} · Scan {change.run}</p>
+      {["added","removed"].map(kind=>change[kind]?.length > 0 && <div key={kind}><strong>{kind==="added"?"Added":"Removed"}</strong>
+        <ul>{change[kind].map((g,i)=><li key={i}><OcidText value={g.access}/> · <OcidText value={g.source_label || g.source}/>
+          {g.policy_name && <span> · {g.policy_name}</span>}{g.statement && <div><code>{g.statement}</code></div>}</li>)}</ul></div>)}
+    </div>)}
+    {result?.next && <ActionButton className="btn ghost" onClick={()=>load(result.next)}>More changes</ActionButton>}
+  </details>;
+}
+
 function locationLabel(p) {
   const cross=p.grants.some(g=>g.source==="Cross-tenancy IAM policy" || g.access==="Cross-tenancy policy changed" || (p.kind==="Policy" && /^\s*(admit|endorse)\s/i.test(g.access)));
   return cross ? "Cross-tenancy access" : p.domain || p.region || "Tenancy";
@@ -246,6 +270,8 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
     </dl> : <p><OcidText value={[locationLabel(selected),selected.region,selected.compartment].filter((v,i,a)=>v && a.indexOf(v)===i).join(" · ")}/></p>}
     <p>Created {dateText(selected.created)} · Last updated {dateText(selected.last_updated)}
       {selected.priority && <> · <span className={"badge "+selected.priority}>{priorityName(selected.priority)}</span></>}</p>
+    {selected.last_checked && <p className="mute">Last checked by scan · {dateText(selected.last_checked)}</p>}
+    {selected.last_checked && <GrantHistory key={selected.id} api={api} profile={selected}/>}
     {selected.actor && <p>Changed by <OcidText value={selected.actor}/></p>}
     {selected.kind==="Confidential application" && <div className="card"><strong>Client secret</strong><p>{secretRisk(selected) || "Rotated within 90 days"}</p>
       {selected.secret_rotation && <p>Last confirmed rotation · {dateText(selected.secret_rotation.rotated_at)} · OCI Audit</p>}</div>}
