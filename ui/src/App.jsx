@@ -1292,8 +1292,8 @@ export default function App() {
     let active = true;
     const refresh = () => loadOverviewSnapshot().then((snapshot) => {
       if (active) { setOverview(snapshot); setOverviewError(""); }
-    }).catch(() => {
-      if (active) setOverviewError("The findings snapshot is temporarily unavailable.");
+    }).catch((error) => {
+      if (active) setOverviewError(`Could not load the findings snapshot. ${error.message} Select Refresh to retry.`);
     });
     refresh();
     const timer = setInterval(refresh, 120000);

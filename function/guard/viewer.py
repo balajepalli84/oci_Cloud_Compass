@@ -1123,6 +1123,27 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
             try:
                 snapshot = svc.store.get_json(OVERVIEW_SNAPSHOT)
                 if snapshot is not None:
+                    if q.get("paged") == ["1"]:
+                        version = snapshot["built_at"]
+                        if "version" in q and q["version"] != [version]:
+                            return 409, "application/json", json.dumps({"error": "Overview snapshot changed."})
+                        offset = (q.get("offset") or ["0"])[0]
+                        rows = snapshot["findings"]
+                        if not offset.isdecimal() or len(offset) > 10 or int(offset) > len(rows):
+                            return 400, "application/json", json.dumps({"error": "Invalid overview offset."})
+                        offset = int(offset)
+                        # Bound the wire size even when resource names and finding keys are long.
+                        page = []
+                        size = 0
+                        for row in rows[offset:offset + 2000]:
+                            size += len(json.dumps(row).encode())
+                            if page and size > 1_500_000:
+                                break
+                            page.append(row)
+                        end = offset + len(page)
+                        snapshot = {**snapshot, "findings": page, "next": end if end < len(rows) else None}
+                        if offset:
+                            snapshot["rules"] = {}
                     visible = apply_suppressions(svc, snapshot)["findings"]
                     return 200, "application/json", json.dumps({
                         **snapshot, "cis_scan": svc.store.get_json(CIS_SCAN_SNAPSHOT) or snapshot.get("cis_scan"), "findings": [

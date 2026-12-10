@@ -209,6 +209,7 @@ async function getPart(qs, current, timeout) {
     if (!r.ok) {
       let why = ""; try { why = (await r.json()).error || ""; } catch { /* body is not JSON */ }
       const error = new Error(`API returned ${r.status}${why ? ": " + why : ""}`);
+      error.status = r.status;
       error.invalidCursor = r.status === 400 && why === "Invalid cursor.";
       throw error;
     }
@@ -323,8 +324,25 @@ export async function loadSuppressedFindings(days,view="SUPPRESSED") {
   return data.current.map((f) => historyFinding(f, data.rules, data.manual));
 }
 
-export function loadOverviewSnapshot() {
-  return getPart(new URLSearchParams({ part: "overview" }));
+export async function loadOverviewSnapshot() {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const query = new URLSearchParams({ part: "overview", paged: "1" });
+    const snapshot = await getPart(query);
+    query.set("version", snapshot.built_at);
+    try {
+      let offset = snapshot.next;
+      while (offset != null) {
+        query.set("offset", String(offset));
+        const page = await getPart(query);
+        if (page.next != null && page.next <= offset) throw new Error("Overview pagination did not advance.");
+        snapshot.findings.push(...page.findings);
+        offset = page.next;
+      }
+      return snapshot;
+    } catch (error) {
+      if (attempt || error.status !== 409) throw error;
+    }
+  }
 }
 
 export function canLoadFindingByKey() {
