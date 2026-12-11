@@ -105,14 +105,14 @@ resource "oci_functions_function" "viewer" {
   memory_in_mbs      = var.viewer_memory_mb
   timeout_in_seconds = var.viewer_timeout_seconds
   config = merge(local.common_config, local.admin_config, {
-    FN_ROLE               = "api"
-    COMPASS_OIDC_DOMAIN   = local.admin_login_domain
-    COMPASS_OIDC_AUDIENCE = local.admin_client_id
-    COMPASS_DOMAIN_WIDE   = tostring(local.admin_domain_access)
-    COMPASS_ADMIN_GROUP = try(oci_identity_domains_group.compass_admins[0].display_name, "")
+    FN_ROLE                = "api"
+    COMPASS_OIDC_DOMAIN    = local.admin_login_domain
+    COMPASS_OIDC_AUDIENCE  = local.admin_client_id
+    COMPASS_DOMAIN_WIDE    = tostring(local.admin_domain_access)
+    COMPASS_ADMIN_GROUP    = try(oci_identity_domains_group.compass_admins[0].display_name, "")
     COMPASS_ADMIN_GROUP_ID = try(oci_identity_domains_group.compass_admins[0].id, "")
-    USE_AUDIT             = "false"
-    FINOPS_SHARED_SESSION = tostring(local.admin_domain_access && (var.finops_web_bucket != "" || local.focus_reader))
+    USE_AUDIT              = "false"
+    FINOPS_SHARED_SESSION  = tostring(local.admin_domain_access && (var.finops_web_bucket != "" || local.focus_reader))
     },
     local.use_nosql ? { NOSQL_CURRENT_FINDINGS_READY = tostring(var.nosql_current_findings_ready) } : {},
   local.v3_read_env)
@@ -151,8 +151,8 @@ resource "oci_functions_function" "admin" {
     COMPASS_OIDC_DOMAIN          = local.admin_login_domain
     COMPASS_OIDC_AUDIENCE        = local.admin_client_id
     COMPASS_DOMAIN_WIDE          = tostring(local.admin_domain_access)
-    COMPASS_ADMIN_GROUP = try(oci_identity_domains_group.compass_admins[0].display_name, "")
-    COMPASS_ADMIN_GROUP_ID = try(oci_identity_domains_group.compass_admins[0].id, "")
+    COMPASS_ADMIN_GROUP          = try(oci_identity_domains_group.compass_admins[0].display_name, "")
+    COMPASS_ADMIN_GROUP_ID       = try(oci_identity_domains_group.compass_admins[0].id, "")
     FINOPS_NAMESPACE             = local.namespace
     FINOPS_WEB_BUCKET            = local.focus_reader ? oci_objectstorage_bucket.finops_cache[0].name : (local.admin_domain_access ? var.finops_web_bucket : "")
     FINOPS_MANAGED_CACHE         = local.focus_reader ? "1" : ""

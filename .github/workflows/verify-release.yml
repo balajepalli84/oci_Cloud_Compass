@@ -37,6 +37,7 @@ jobs:
           echo "c0ed7bc32ee52ae255af9982c8c88a7a4c610485cf1d55feeb037eab75fa082c  $archive" | sha256sum -c -
           unzip -q "$archive" -d "$RUNNER_TEMP/compass-terraform"
           export TF_DATA_DIR="$RUNNER_TEMP/compass-providers"
+          "$RUNNER_TEMP/compass-terraform/terraform" fmt -check -recursive
           "$RUNNER_TEMP/compass-terraform/terraform" init -backend=false -input=false -lockfile=readonly
           "$RUNNER_TEMP/compass-terraform/terraform" validate
       - name: Verify release checksum and sources
