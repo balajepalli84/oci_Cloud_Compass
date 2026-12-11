@@ -166,7 +166,7 @@ resource "oci_functions_function" "admin" {
     FINOPS_CHILD_BUDGETS         = "1"
     USE_AUDIT                    = "false"
     AUDIT_ALERTS_ENABLED         = tostring(var.enable_admin_audit_alerts && local.audit_connector_enabled)
-    AUDIT_ALERT_REGIONS          = join(",", sort(tolist(var.admin_audit_regions)))
+    AUDIT_ALERT_REGIONS          = join(",", sort(tolist(local.audit_region_filter)))
     AUDIT_BUCKET                 = local.data_names.audit
     ORCHESTRATOR_FUNCTION_ID     = oci_functions_function.orchestrator[0].id
     ORCHESTRATOR_INVOKE_ENDPOINT = oci_functions_function.orchestrator[0].invoke_endpoint

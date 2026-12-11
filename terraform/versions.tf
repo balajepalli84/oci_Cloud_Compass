@@ -2,7 +2,8 @@ terraform {
   required_version = "~> 1.5.7"
   required_providers {
     oci = {
-      source = "oracle/oci" # needs a provider recent enough for oci_resource_scheduler_schedule
+      source  = "oracle/oci"
+      version = "= 9.15.0" # Resource Manager can initialize without the packaged lock file.
     }
   }
 }

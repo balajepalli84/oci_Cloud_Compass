@@ -1,15 +1,16 @@
 """Build the public Resource Manager ZIP from the verified checkout."""
+import argparse
 import hashlib
+import json
 import re
 import subprocess
-import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(revision, destination):
+def build(revision, destination, *, home_region_only=False):
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("Expected a verified release commit SHA")
     files = subprocess.check_output(
@@ -22,7 +23,17 @@ def build(revision, destination):
         for name in files:
             path = ROOT / name
             data = path.read_bytes()
-            if path.name == "bundled_release.tf":
+            if home_region_only and path.name == "regional_providers.tf.json":
+                data = json.dumps({"locals": {
+                    "relay_catalog": [], "relay_applications": {}, "relay_buckets": {},
+                    "relay_functions": {}, "relay_connectors": {},
+                }}).encode()
+            elif home_region_only and path.name == "schema.yaml":
+                data = data.replace(b"\r\n", b"\n")
+                data = data.replace(b"title: OCI Cloud Compass\n", b"title: OCI Cloud Compass (home-region Audit)\n")
+                data = data.replace(b"  - title: Regional Audit coverage (optional)",
+                                    b"  - title: Regional Audit coverage (home region only)\n    visible: false")
+            elif path.name == "bundled_release.tf":
                 text = data.decode()
                 start = text.index("  bundled_release_path")
                 end = text.index("  bundled_release_name", start)
@@ -43,4 +54,10 @@ def build(revision, destination):
 
 
 if __name__ == "__main__":
-    build(sys.argv[1], Path(sys.argv[2]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("revision")
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--home-region-only", action="store_true",
+                        help="Package a fresh install with Audit collection in the tenancy home region only")
+    args = parser.parse_args()
+    build(args.revision, args.destination, home_region_only=args.home_region_only)
