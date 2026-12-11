@@ -38,22 +38,31 @@ def connector_config(svc):
     return config, dep.get("region") or svc.ctx.default_region
 
 
-def _regions(svc, home_region):
+def _regions(svc, home_region, connectors):
     subscribed = getattr(svc.ctx, "subscribed_regions", None)
     regions = set(subscribed()) if subscribed else {home_region}
     allowed = getattr(svc, "audit_alert_regions", None)
+    if getattr(svc, "relay_registry", None):
+        return sorted(regions.intersection(connectors))
     return sorted(regions & allowed if allowed else regions)
 
 
 def _connectors(svc, config, home_region):
     registry = svc.config_store.get_json(REGIONAL_CONNECTORS) or {}
+    registry = dict(registry)
+    store = getattr(svc, "relay_registry", None)
+    if store:
+        for marker in store.list("connectors/"):
+            parts = marker.split("/")
+            if len(parts) == 3 and parts[2].startswith("ocid1.serviceconnector."):
+                registry[parts[1]] = parts[2]
     return {**registry, **(config.get("regional_ids") or {}), home_region: config["id"]}
 
 
 def coverage(svc):
     config, home = connector_config(svc)
     connectors = _connectors(svc, config, home)
-    return {"regions": [region for region in _regions(svc, home) if connectors.get(region)]}
+    return {"regions": [region for region in _regions(svc, home, connectors) if connectors.get(region)]}
 
 
 def preview(svc, payload, *, selected_type=None) -> dict:
@@ -68,8 +77,8 @@ def preview(svc, payload, *, selected_type=None) -> dict:
     end = datetime.now(timezone.utc).replace(microsecond=0)
     start = end - timedelta(hours=1)
     log_group = "_Audit_Include_Subcompartment" if compartment == svc.ctx.tenancy_id else "_Audit"
-    regions = _regions(svc, home_region)
     connectors = _connectors(svc, config, home_region)
+    regions = _regions(svc, home_region, connectors)
     if selected_type:
         regions = [region for region in regions if connectors.get(region)]
     if not regions:
@@ -165,7 +174,7 @@ def ensure_delivery(svc, name):
         raise AuditAlertError("Invalid Audit event name.")
     home_config, home_region = connector_config(svc)
     connectors = _connectors(svc, home_config, home_region)
-    regions = [region for region in _regions(svc, home_region) if connectors.get(region)]
+    regions = [region for region in _regions(svc, home_region, connectors) if connectors.get(region)]
     if not regions:
         raise AuditAlertError("No Audit connectors are registered in the subscribed regions.", 409)
 

@@ -40,7 +40,20 @@ jobs:
           "$RUNNER_TEMP/compass-terraform/terraform" fmt -check -recursive
           "$RUNNER_TEMP/compass-terraform/terraform" init -backend=false -input=false -lockfile=readonly
           "$RUNNER_TEMP/compass-terraform/terraform" validate
-      - name: Test both Resource Manager deployment packages
+      - name: Validate the regional add-on with the verified local application
+        run: |
+          set -eu
+          tf="$RUNNER_TEMP/compass-terraform/terraform"
+          "$tf" fmt -check regional-addon
+          python scripts/build_orm_stack.py "$GITHUB_SHA" "$RUNNER_TEMP/relay.zip" --regional-addon
+          mkdir "$RUNNER_TEMP/relay"
+          unzip -q "$RUNNER_TEMP/relay.zip" -d "$RUNNER_TEMP/relay"
+          cd "$RUNNER_TEMP/relay"
+          ln -s "$GITHUB_WORKSPACE/release" application
+          echo 'module "compass_package" { source = "./application" }' > application_override.tf
+          "$tf" init -backend=false -input=false -lockfile=readonly
+          "$tf" validate
+      - name: Test Resource Manager deployment packages
         run: python -m unittest discover -s tests -p test_orm_packages.py
       - name: Verify release checksum and sources
         run: |
@@ -143,4 +156,6 @@ jobs:
           python scripts/build_orm_stack.py "$COMPASS_RELEASE" "$package"
           home_package="$RUNNER_TEMP/compass-stack-home-region.zip"
           python scripts/build_orm_stack.py "$COMPASS_RELEASE" "$home_package" --home-region-only
-          gh release create "$tag" "$package" "$home_package" --verify-tag --latest --title "Compass ${COMPASS_RELEASE:0:12}" --notes "Resource Manager stacks for multi-region or home-region-only Audit, both with a pinned application build."
+          relay_package="$RUNNER_TEMP/compass-regional-audit.zip"
+          python scripts/build_orm_stack.py "$COMPASS_RELEASE" "$relay_package" --regional-addon
+          gh release create "$tag" "$package" "$home_package" "$relay_package" --verify-tag --latest --title "Compass ${COMPASS_RELEASE:0:12}" --notes "Deploy the home core, then add one regional Audit relay per stack. The original multi-region stack remains available for existing deployments."
