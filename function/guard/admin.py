@@ -1222,6 +1222,12 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             doc, _ = _read(svc)
             if route == "status" and method == "GET":
                 overview = status.overview(svc, doc)
+                if os.environ.get("VALIDATOR_REPORT_BUCKET"):
+                    from compass_finops.validator import read_report
+                    try:
+                        overview["validator"] = read_report()[0]
+                    except Exception as exc:
+                        overview["validator"] = {"readError": _why(exc)}
                 overview["cis_scan"] = svc.store.get_json("overview/cis-scan.json")
                 if getattr(svc, "audit_alerts_enabled", False):
                     from .audit_alerts import live_connector

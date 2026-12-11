@@ -5,6 +5,21 @@ from urllib.parse import urlsplit
 import pytest
 
 
+@pytest.mark.parametrize("recovers", [True, False])
+def test_validator_rechecks_failed_layer_and_records_both_outcomes(recovers):
+    with patch.dict("sys.modules", {"fdk": Mock()}):
+        from compass_finops import validator
+    check = Mock(side_effect=[ValueError("invalid cache"), None if recovers else TimeoutError("read timed out")])
+    errors = []
+    with patch.object(validator.time, "sleep"):
+        validator.probe("Rolling cache", check, "2026-12-11T12:30:00+00:00", errors)
+    assert check.call_count == 2
+    assert errors[0]["recovered"] is recovers
+    assert "invalid cache" in errors[0]["first"]
+    if not recovers:
+        assert "read timed out" in errors[0]["error"]
+
+
 @pytest.mark.parametrize("window", [7, 14, 30])
 def test_preset_serves_last_saved_window_before_reading_billing_rows(window, monkeypatch):
     with patch.dict("sys.modules", {"fdk": Mock()}):

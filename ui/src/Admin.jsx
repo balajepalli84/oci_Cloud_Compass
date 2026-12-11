@@ -1401,6 +1401,17 @@ export default function Admin({ Badge, Drawer, category, categoryLabel, onCatego
   return (<UI.Provider value={{ Badge, Drawer }}>
     <div className="adminbar"><AuditReport job={reportJob} category={category} categoryLabel={categoryLabel} /></div>
     <ScanOverview status={st} error={stErr} dirty={dirty} onRun={runEverything} onRefresh={loadStatus} />
+    {st?.validator && <Expander label="Validator errors">
+      {st.validator.readError ? <p className="err">{st.validator.readError}</p> : <>
+        <p>{st.validator.lastRun ? "Last checked " + when(st.validator.lastRun) : "Waiting for the first hourly check."}</p>
+        {Date.now() - Date.parse(st.validator.lastRun) > 90 * 60000 && <p className="err">The hourly validator report is overdue.</p>}
+        {st.validator.lastRun && !st.validator.errors?.length && <p>No cache errors recorded.</p>}
+        {(st.validator.errors || []).map(issue => <div className="fail" key={issue.at + issue.layer}>
+          <b>{issue.layer}</b> &middot; {when(issue.at)} &middot; {issue.recovered ? "Recovered on retry" : "Failed after retry"}
+          <div>{issue.first}</div>{issue.error && issue.error !== issue.first && <div>Retry returned {issue.error}</div>}
+        </div>)}
+      </>}
+    </Expander>}
     {catalog.audit_alert_setup && <AuditCoverage api={adminApi} />}
     {msg && <div className="okmsg">{msg}</div>}
     {warn && <div className="err">{warn}</div>}

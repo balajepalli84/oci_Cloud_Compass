@@ -154,6 +154,7 @@ resource "oci_functions_function" "admin" {
     COMPASS_ADMIN_GROUP          = try(oci_identity_domains_group.compass_admins[0].display_name, "")
     COMPASS_ADMIN_GROUP_ID       = try(oci_identity_domains_group.compass_admins[0].id, "")
     FINOPS_NAMESPACE             = local.namespace
+    VALIDATOR_REPORT_BUCKET      = local.focus_reader ? oci_objectstorage_bucket.validator_reports[0].name : ""
     FINOPS_WEB_BUCKET            = local.focus_reader ? oci_objectstorage_bucket.finops_cache[0].name : (local.admin_domain_access ? var.finops_web_bucket : "")
     FINOPS_MANAGED_CACHE         = local.focus_reader ? "1" : ""
     FINOPS_PREFER_PRICED_FEED    = local.focus_reader ? "recent" : ""
