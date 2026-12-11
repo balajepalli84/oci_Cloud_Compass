@@ -57,6 +57,8 @@ class Rollout:
         payload = json.loads(result.stdout) if result.stdout.strip() else {}
         if args[2] == "get-job-tf-plan":
             return payload  # --file - streams the Terraform JSON document itself.
+        if args[:3] == ("resource-manager", "stack", "get"):
+            return payload  # Retain the ETag for a conditional configuration update.
         # OCI omits data on successful empty list responses (objects can return only prefixes).
         if args[2] == "list":
             return payload.get("data", [])
@@ -86,17 +88,32 @@ class Rollout:
                           self.s["compartment"], "--all")
         matches = [r for r in matches if r["lifecycle-state"] != "DELETED"]
         expected = self.tags(region)
+        variables = {"tenancy_ocid": self.s["tenancy"], "region": self.s["region"],
+                     "target_region": region, "core_registry_bucket": self.s["bucket"]}
+        child_zip = str(Path(__file__).resolve().with_name(self.s["child_zip"]))
         if matches:
             if len(matches) != 1 or matches[0]["lifecycle-state"] != "ACTIVE":
                 raise RuntimeError("Ambiguous or unavailable child stack: " + name)
             row = matches[0]
-            if any((row.get("freeform-tags") or {}).get(k) != v for k, v in expected.items()):
-                raise RuntimeError("Child stack ownership or release differs; inspect " + row["id"])
+            snapshot = self.rm("stack", "get", "--stack-id", row["id"])
+            current = snapshot["data"]
+            tags = current.get("freeform-tags") or {}
+            if (current["lifecycle-state"] != "ACTIVE" or current["compartment-id"] != self.s["compartment"]
+                    or tags.get("compass-rollout") != self.owner or tags.get("compass-relay-region") != region
+                    or any(current["variables"].get(k) != v for k, v in variables.items())):
+                raise RuntimeError("Child stack ownership or deployment settings differ; inspect " + row["id"])
+            if tags.get("compass-release") != self.s["release"]:
+                if not re.fullmatch(r"[0-9a-f]{40}", tags.get("compass-release", "")):
+                    raise RuntimeError("Child stack lacks a release pin; inspect " + row["id"])
+                if any(j["lifecycle-state"] in ACTIVE for j in self.rm("job", "list", "--stack-id", row["id"], "--all")):
+                    raise RuntimeError("Child job still active; retry the rollout after it finishes: " + row["id"])
+                print(region + ": updating the existing child configuration before planning", flush=True)
+                self.rm("stack", "update", "--stack-id", row["id"], "--if-match", snapshot["etag"],
+                        "--config-source", child_zip, "--freeform-tags", json.dumps({**tags, **expected}),
+                        "--wait-for-state", "ACTIVE", "--max-wait-seconds", "600", "--force")
             return row["id"]
-        variables = {"tenancy_ocid": self.s["tenancy"], "region": self.s["region"],
-                     "target_region": region, "core_registry_bucket": self.s["bucket"]}
         row = self.rm("stack", "create", "--compartment-id", self.s["compartment"], "--display-name", name,
-                      "--config-source", str(Path(__file__).resolve().with_name(self.s["child_zip"])),
+                      "--config-source", child_zip,
                       "--terraform-version", "1.5.x", "--variables", json.dumps(variables),
                       "--freeform-tags", json.dumps(expected), "--wait-for-state", "ACTIVE",
                       "--max-wait-seconds", "600")

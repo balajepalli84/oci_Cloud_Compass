@@ -37,11 +37,20 @@ class SimulatedResourceManager(Rollout):
                     if "--display-name" not in arg or s["display-name"] == arg["--display-name"]]
         if (kind, action) == ("stack", "create"):
             import json
-            region = json.loads(arg["--variables"])["target_region"]
+            variables = json.loads(arg["--variables"])
+            region = variables["target_region"]
             assert region not in self.stacks
             self.stacks[region] = {"id": region, "display-name": arg["--display-name"],
+                                   "variables": variables, "compartment-id": arg["--compartment-id"],
                                    "freeform-tags": self.tags(region), "lifecycle-state": "ACTIVE"}
             return self.stacks[region]
+        if (kind, action) == ("stack", "get"):
+            return {"data": self.stacks[arg["--stack-id"]], "etag": "current"}
+        if (kind, action) == ("stack", "update"):
+            import json
+            assert arg["--if-match"] == "current" and "--variables" not in args
+            self.stacks[arg["--stack-id"]]["freeform-tags"] = json.loads(arg["--freeform-tags"])
+            return self.stacks[arg["--stack-id"]]
         if action == "list":
             return [j for j in self.jobs.values() if j["stack"] == arg["--stack-id"]]
         if action == "get-job-logs-content":
@@ -76,6 +85,26 @@ class SimulatedResourceManager(Rollout):
 
 
 class RegionalRolloutTests(unittest.TestCase):
+    def test_old_release_resumes_on_existing_stack(self):
+        rollout = SimulatedResourceManager(["a"])
+        rollout.stack("a")
+        tags = rollout.stacks["a"]["freeform-tags"]
+        tags.update({"compass-release": "a" * 40, "team": "billing"})
+        rollout.run()
+        self.assertEqual(rollout.applied, ["a"])
+        self.assertEqual(rollout.stacks["a"]["freeform-tags"], {**rollout.tags("a"), "team": "billing"})
+
+    def test_old_release_cannot_adopt_another_owner_or_target(self):
+        for field in ("compass-rollout", "compass-relay-region", "target_region"):
+            rollout = SimulatedResourceManager(["a"])
+            rollout.stack("a")
+            st = rollout.stacks["a"]
+            st["freeform-tags"]["compass-release"] = "b" * 40
+            (st["variables"] if field == "target_region" else st["freeform-tags"])[field] = "other"
+            with self.assertRaisesRegex(RuntimeError, "ownership or deployment settings"):
+                rollout.run()
+            self.assertFalse(rollout.jobs)
+
     def test_35_regions_are_sequential_and_idempotent(self):
         regions = ["region-{:02d}".format(i) for i in range(35)]
         rollout = SimulatedResourceManager(regions)
