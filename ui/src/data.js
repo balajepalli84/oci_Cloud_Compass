@@ -202,10 +202,12 @@ export async function apiAvailable() {
   if (window.location.protocol === "file:") return false;
   try { const r = await fetchViewerRead(apiUrl("api/health")); health = r.ok ? await r.json() : {}; return r.ok && health.ok === true; } catch { return false; }
 }
-async function getPart(qs, current, timeout) {
-  const signal = timeout ? AbortSignal.timeout(timeout) : undefined;
+async function getPart(qs, current, timeout, signal = timeout ? AbortSignal.timeout(timeout) : undefined) {
   try {
     const r = await fetchViewerRead(apiUrl(`api/data?${qs}`), current, signal);
+    if (r.status === 401 || (r.redirected && r.headers.get("Content-Type")?.includes("text/html"))) {
+      throw new Error("Sign in again to load Compass data.");
+    }
     if (!r.ok) {
       let why = ""; try { why = (await r.json()).error || ""; } catch { /* body is not JSON */ }
       const error = new Error(`API returned ${r.status}${why ? ": " + why : ""}`);
@@ -213,9 +215,32 @@ async function getPart(qs, current, timeout) {
       error.invalidCursor = r.status === 400 && why === "Invalid cursor.";
       throw error;
     }
+    if (r.headers.get("Content-Type")?.includes("text/html")) {
+      throw new Error("Compass received a web page instead of data.");
+    }
     return await r.json();
   } catch (error) {
     if (signal?.aborted) throw new Error("Findings took too long to load. Select Refresh to retry.");
+    throw error;
+  }
+}
+
+export async function loadResourceHistoryPage(id, part, previous, signal) {
+  const timeout = AbortSignal.timeout(25000);
+  const requestSignal = AbortSignal.any([timeout, signal]);
+  const qs = new URLSearchParams({ part, by: "resource", value: id, days: "all", limit: 25,
+    cursor: previous?.next ?? 0, after: previous?.after || "" });
+  try {
+    const [result, settings] = await Promise.all([
+      getPart(qs, undefined, undefined, requestSignal),
+      part === "activity" && (previous?.settings || getPart("part=activity-settings", undefined, undefined, requestSignal)),
+    ]);
+    if (result.next !== null && (!result.after || previous?.after === result.after)) {
+      throw new Error("History could not advance.");
+    }
+    return { ...result, rows: [...(previous?.rows || []), ...result.rows], settings };
+  } catch (error) {
+    if (timeout.aborted) throw new Error("Resource history took too long to load.");
     throw error;
   }
 }

@@ -8,7 +8,8 @@ from .paging import Plan, page
 def plans(prefix: str, id_column: str, indexes: dict[str, str]) -> dict[str, Plan]:
     """`indexes` maps a filter name to its index column, e.g. {"service": "service"}."""
     order = ("rtime", "rkey", id_column)
-    out = {"time": Plan(f"{prefix}_time", (), order), "facet": Plan(f"{prefix}_facet", ("facets[]",), order)}
+    out = {"time": Plan(f"{prefix}_time", (), order), "facet": Plan(f"{prefix}_facet", ("facets[]",), order),
+           "resource": Plan(None, ("rkey",), ("rtime", id_column))}
     out.update({by: Plan(f"{prefix}_{suffix}", (column,), order) for by, (suffix, column) in indexes.items()})
     return out
 
@@ -23,6 +24,8 @@ class Timeline:
         equal = {}
         if by == "facet":
             equal["facet"] = value or facets.pop(0)
+        elif by == "resource":
+            equal["rkey"] = keys.rkey(value)
         elif by != "time":
             column = plan.equal[0]
             equal[column] = keys.short(value) if column.endswith("_key") else value   # OCIDs are hashed in keys

@@ -6,7 +6,7 @@ import ActivityEvidence from "./ActivityEvidence.jsx";
 import ActivityTimeline from "./ActivityTimeline.jsx";
 import ChangeValue from "./ChangeValue.jsx";
 import TimelineBrowser, { TimelinePicker } from "./TimelineBrowser.jsx";
-import { loadTimelineWindow, supportsIndexedHistory } from "./data.js";
+import { foldActivity, foldChanges, loadResourceHistoryPage, loadTimelineWindow, supportsIndexedHistory } from "./data.js";
 import ResourceOcid, { OcidText, shortOcid } from "./ResourceOcid.jsx";
 import Admin, { adminApi } from "./Admin.jsx";
 import { sampleModel } from "./sample.js";
@@ -678,8 +678,62 @@ function TimelineEntry({ e }) {
     </div>
   );
 }
-function ResourceDrawer({ r, tracker, onClose, openFinding, onTrackerChanged }) {
-  const timeline = useMemo(() => pairTimeline(r), [r]);
+const RESOURCE_HISTORY_PARTS = ["activity", "changes"];
+
+function ResourceTimeline({ resource, loadHistory, changeOverrides }) {
+  const [pages, setPages] = useState({});
+  const request = useRef(null);
+  const load = useCallback((parts, previous, signal) => {
+    setPages(current => ({ ...current, ...Object.fromEntries(parts.map(part => [part,
+      { ...current[part], loading: true, error: null }])) }));
+    return Promise.all(parts.map(async part => {
+      try {
+        const data = await loadResourceHistoryPage(resource.id, part, previous[part]?.data, signal);
+        if (!signal.aborted) setPages(current => ({ ...current, [part]: { data } }));
+      } catch (error) {
+        if (!signal.aborted) setPages(current => ({ ...current, [part]: { data: current[part]?.data, error: error.message } }));
+      }
+    }));
+  }, [resource.id]);
+  useEffect(() => {
+    if (!loadHistory) return;
+    const controller = new AbortController();
+    request.current = controller;
+    load(RESOURCE_HISTORY_PARTS, {}, controller.signal);
+    return () => { controller.abort(); request.current = null; };
+  }, [load, loadHistory]);
+
+  const timeline = useMemo(() => {
+    if (!loadHistory) return pairTimeline(resource);
+    const settings = pages.activity?.data?.settings;
+    const ignored = new Set(currentIgnoredFields(
+      [...(settings?.ignore_fields || []), ...Object.values(settings?.categories || {}).flat()], settings?.transitions || {}));
+    const activity = foldActivity(pages.activity?.data?.rows || [])
+      .map(row => categorizeActivity(row, ignored)).filter(row => !row.ignored);
+    const changes = foldChanges(pages.changes?.data?.rows || [])
+      .filter(change => !(changeOverrides[change.change_id] ?? change.suppressed));
+    return pairTimeline({ activity, changes });
+  }, [loadHistory, resource, pages, changeOverrides]);
+  const busy = loadHistory && RESOURCE_HISTORY_PARTS.some(part => !pages[part] || pages[part].loading);
+  const failed = RESOURCE_HISTORY_PARTS.filter(part => pages[part]?.error);
+  const more = RESOURCE_HISTORY_PARTS.filter(part => pages[part]?.data?.next != null);
+  const errors = [...new Set(failed.map(part => pages[part].error))];
+  const loadParts = parts => request.current && load(parts, pages, request.current.signal);
+  return <>
+    <div className="sec">{resource.resource_type === "iam_policy" ? "Policy history" : "Timeline"}{(!busy || timeline.length > 0) && ` (${timeline.length})`}</div>
+    <div className="tl">{timeline.map((e, i) => <TimelineEntry key={(e.a?.event_id || e.c?.change_id) + i} e={e} />)}</div>
+    {busy && <Pending>Loading resource history…</Pending>}
+    {errors.length > 0 && <div className="row">
+      <span role="alert">{errors.join(" ")}</span>
+      <button className="btn ghost sm" disabled={busy} onClick={() => loadParts(failed)}>Retry history</button>
+    </div>}
+    {!busy && !failed.length && !timeline.length && !more.length && <div className="mute">No recorded activity or changes.</div>}
+    {!busy && !failed.length && more.length > 0 &&
+      <button className="btn ghost sm" onClick={() => loadParts(more)}>Load older history</button>}
+  </>;
+}
+
+function ResourceDrawer({ r, tracker, onClose, openFinding, onTrackerChanged, loadHistory, changeOverrides }) {
   return (
     <Drawer onClose={onClose} dismissOutside wide>
       <h2>{!r.name || r.name === r.id ? "Resource details" : <OcidText value={r.name} />}</h2>
@@ -699,9 +753,7 @@ function ResourceDrawer({ r, tracker, onClose, openFinding, onTrackerChanged }) 
             </div></td>
           </tr>))}</tbody></table>
       ) : <div className="mute">No findings in the loaded period.</div>}
-      <div className="sec">{r.resource_type === "iam_policy" ? "Policy history" : "Timeline"} ({timeline.length})</div>
-      <div className="tl">{timeline.map((e, i) => <TimelineEntry key={(e.a?.event_id || e.c?.change_id) + i} e={e} />)}</div>
-      {!timeline.length && <div className="mute">No recorded activity or changes.</div>}
+      <ResourceTimeline key={r.id} resource={r} loadHistory={loadHistory} changeOverrides={changeOverrides} />
     </Drawer>
   );
 }
@@ -1768,6 +1820,7 @@ export default function App() {
       onChanged={(k, item) => { setSupp((x) => ({ ...x, [k]: item })); setFinding((cur) => (cur && cur.key === k ? manual(cur, item) : cur)); }}
       onTrackerChanged={trackers && trackerChanged} onRefresh={refreshFindings} />}
     {resource && <ResourceDrawer r={resourceForDrawer} tracker={trackers?.[resource.id]} onClose={() => setResource(null)}
+      loadHistory={live && supportsIndexedHistory()} changeOverrides={changeOverrides}
       openFinding={(f, initialAction) => { setResource(null); setFinding({ ...f, initialAction }); }} onTrackerChanged={trackers && trackerChanged} />}
     {change && <ChangeDrawer c={change} onClose={() => setChange(null)} openResource={openResourceById} onSuppress={live && adminSettings()?.enabled ? toggleChangeSuppression : null} />}
     {drawerActivity && <ActivityDrawer a={drawerActivity} original={originalActivity} openResource={openResourceById} linkedChange={linkedActivityChange}

@@ -52,7 +52,7 @@ INDEX_ORDER = {name: (*columns, *PRIMARY_KEYS[table])
 
 @dataclass(frozen=True)
 class Plan:
-    index: str
+    index: str | None
     equal: tuple[str, ...]          # columns after tid, compared with "=" (facets[] with "=any")
     order: tuple[str, ...]          # sort columns after the equal ones; must end with the primary key
     descending: bool = False
@@ -81,8 +81,10 @@ def page(db, table: str, plan: Plan, tid: str, equal: dict, *, filters=(), curso
         where.append(clause)
         binds.update(values)
     direction = " DESC" if plan.descending else ""
-    sort = ("tid", *plan.order) if plan.multikey else INDEX_ORDER[plan.index]
-    sql = (f"SELECT /*+ FORCE_INDEX({table} {plan.index}) */ {columns} FROM {table} t "
+    sort = ("tid", *plan.equal, *plan.order) if plan.index is None else (
+        ("tid", *plan.order) if plan.multikey else INDEX_ORDER[plan.index])
+    hint = f"/*+ FORCE_INDEX({table} {plan.index}) */ " if plan.index else ""
+    sql = (f"SELECT {hint}{columns} FROM {table} t "
            f"WHERE {' AND '.join(where)} ORDER BY {', '.join(f't.{c}{direction}' for c in sort)} LIMIT {limit + 1}")
     # The distributed merge can otherwise prefetch megabytes per shard for
     # a single screen. Wider reads suit residual text searches and full sorts.
