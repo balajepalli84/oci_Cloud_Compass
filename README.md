@@ -68,6 +68,8 @@ Resource Manager supplies the tenancy and deployment region. Terraform reads the
 
 ## Update an existing stack
 
+For a partially applied ZIP-backed home core, edit the same stack and upload the updated **compass-stack-home-region.zip**. In **Configure variables → Vault for Compass secrets**, select the existing vault compartment, vault, and enabled AES encryption key to reuse them. To create a Default vault and key, leave the vault and key empty. Preserve the other variables. Save with **Run apply** unchecked, then run a fresh Plan. For a failed vault creation, the reuse plan should omit both the new vault and key while still creating the required Compass secrets. Review any replacements before applying. For a stack that already owns a working vault and key, keep its original selection unless you intend to migrate its secrets.
+
 1. Open the **existing** Resource Manager stack. Its Git source should track the **release** branch with working directory **terraform**. Keep its state and saved variables, including any custom compartment, prefix or region settings.
 2. Run a fresh **Plan**. Check the source revision, IAM changes and any resource replacements or deletions. Apply using the reviewed plan.
 3. Open the portal from `admin_url`, verify sign-in and check the changed feature. Keep the previous working release revision for recovery.

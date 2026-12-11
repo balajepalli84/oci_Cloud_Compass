@@ -10,6 +10,11 @@ variableGroups:
       - activate_ingestion
       - enable_focus_ingestion
       - notification_emails
+  - title: Vault for Compass secrets
+    variables:
+      - admin_vault_compartment_id
+      - admin_vault_id
+      - admin_key_id
   - title: Regional Audit coverage (optional)
     variables:
       - admin_audit_regions
@@ -24,9 +29,7 @@ variableGroups:
       - admin_default_domain_url
       - admin_domain_wide_access
       - admin_group_name
-      - admin_key_id
       - admin_session_hours
-      - admin_vault_id
       - audit_lock_time
       - audit_retention_days
       - code_object
@@ -119,6 +122,26 @@ variableGroups:
       - worker_detached_timeout_seconds
       - worker_memory_mb
 variables:
+  admin_vault_compartment_id:
+    type: oci:identity:compartment:id
+    title: Compartment containing the existing vault
+    description: To reuse a vault, select its compartment first. For a new vault, leave the vault and key fields empty.
+    required: false
+  admin_vault_id:
+    type: oci:kms:vault:id
+    title: Existing vault (leave empty to create a new vault)
+    description: Choose an active vault in the home region. Leaving both vault and key empty creates a Default vault and a software-protected AES key in the Compass compartment.
+    dependsOn:
+      compartmentId: ${admin_vault_compartment_id}
+    required: false
+  admin_key_id:
+    type: oci:kms:key:id
+    title: Existing AES encryption key
+    description: When reusing a vault, choose an enabled AES master encryption key belonging to it.
+    dependsOn:
+      compartmentId: ${admin_vault_compartment_id}
+      vaultId: ${admin_vault_id}
+    required: false
   compartment_ocid:
     type: oci:identity:compartment:id
     title: Compass compartment
