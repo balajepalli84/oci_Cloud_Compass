@@ -1,3 +1,4 @@
+import io
 import json
 import sys
 import tempfile
@@ -26,6 +27,24 @@ class ResourceManagerPackages(unittest.TestCase):
                 self.assertEqual(root.count("{ oci = oci.target }"), 3)
                 self.assertIn(revision.encode(), archive.read("compass_package.tf"))
 
+    def test_rollout_embeds_exact_child_and_only_one_home_provider(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = Path(tmp) / "rollout.zip"
+            revision = "c" * 40
+            build(revision, package, regional_rollout=True)
+            with ZipFile(package) as parent:
+                self.assertEqual(set(parent.namelist()), {"main.tf", "schema.yaml", "relay.zip",
+                                                         ".terraform.lock.hcl", "rollout.py", "release.json", "relay-previous.zip"})
+                self.assertEqual(parent.read("main.tf").count(b'provider "oci"'), 1)
+                self.assertEqual(json.loads(parent.read("release.json"))["revision"], revision)
+                metadata = json.loads(parent.read("release.json"))
+                for child_config in metadata["children"].values():
+                    with ZipFile(io.BytesIO(parent.read(child_config["zip"]))) as pinned_child:
+                        self.assertIn(child_config["revision"].encode(), pinned_child.read("compass_package.tf"))
+                with ZipFile(io.BytesIO(parent.read("relay.zip"))) as child:
+                    self.assertIn(revision.encode(), child.read("compass_package.tf"))
+                    self.assertEqual(child.read("main.tf").count(b'provider "oci"'), 2)
+
     def test_home_package_omits_remote_providers_and_preserves_application(self):
         with tempfile.TemporaryDirectory() as tmp:
             standard, home = (Path(tmp) / name for name in ("standard.zip", "home.zip"))
@@ -34,7 +53,7 @@ class ResourceManagerPackages(unittest.TestCase):
             build(revision, home, home_region_only=True)
             with ZipFile(standard) as full, ZipFile(home) as scoped:
                 self.assertEqual(set(scoped.namelist()) - set(full.namelist()), {"regional_deploy_url.tf"})
-                self.assertIn(revision.encode(), scoped.read("regional_deploy_url.tf"))
+                self.assertIn((revision + "/compass-regional-rollout.zip").encode(), scoped.read("regional_deploy_url.tf"))
                 differences = {name for name in full.namelist() if full.read(name) != scoped.read(name)}
                 self.assertEqual(differences, {"regional_providers.tf.json", "schema.yaml"})
                 catalog = json.loads(full.read("regional_providers.tf.json"))

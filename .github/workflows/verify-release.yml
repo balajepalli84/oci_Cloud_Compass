@@ -53,6 +53,17 @@ jobs:
           echo 'module "compass_package" { source = "./application" }' > application_override.tf
           "$tf" init -backend=false -input=false -lockfile=readonly
           "$tf" validate
+      - name: Validate the all-region rollout and exercise sequential recovery
+        run: |
+          set -eu
+          tf="$RUNNER_TEMP/compass-terraform/terraform"
+          "$tf" fmt -check regional-rollout
+          python scripts/build_orm_stack.py "$GITHUB_SHA" "$RUNNER_TEMP/rollout.zip" --regional-rollout
+          mkdir "$RUNNER_TEMP/rollout"
+          unzip -q "$RUNNER_TEMP/rollout.zip" -d "$RUNNER_TEMP/rollout"
+          "$tf" -chdir="$RUNNER_TEMP/rollout" init -backend=false -input=false -lockfile=readonly
+          "$tf" -chdir="$RUNNER_TEMP/rollout" validate
+          python -m unittest discover -s tests -p test_regional_rollout.py
       - name: Test Resource Manager deployment packages
         run: python -m unittest discover -s tests -p test_orm_packages.py
       - name: Verify release checksum and sources
@@ -158,4 +169,6 @@ jobs:
           python scripts/build_orm_stack.py "$COMPASS_RELEASE" "$home_package" --home-region-only
           relay_package="$RUNNER_TEMP/compass-regional-audit.zip"
           python scripts/build_orm_stack.py "$COMPASS_RELEASE" "$relay_package" --regional-addon
-          gh release create "$tag" "$package" "$home_package" "$relay_package" --verify-tag --latest --title "Compass ${COMPASS_RELEASE:0:12}" --notes "Deploy the home core, then add one regional Audit relay per stack. The original multi-region stack remains available for existing deployments."
+          rollout_package="$RUNNER_TEMP/compass-regional-rollout.zip"
+          python scripts/build_orm_stack.py "$COMPASS_RELEASE" "$rollout_package" --regional-rollout
+          gh release create "$tag" "$package" "$home_package" "$relay_package" "$rollout_package" --verify-tag --latest --title "Compass ${COMPASS_RELEASE:0:12}" --notes "Deploy the home core, then add one regional Audit relay per stack. The original multi-region stack remains available for existing deployments."

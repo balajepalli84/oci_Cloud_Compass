@@ -1,0 +1,24 @@
+title: Compass regional Audit rollout
+description: Apply once in the home region to add Audit relays in every READY non-home subscription. Regional jobs run sequentially.
+schemaVersion: "1.1.0"
+locale: en
+variableGroups:
+  - title: Regional Audit rollout
+    variables: [core_registry_bucket, target_regions]
+  - title: Resource Manager settings
+    visible: false
+    variables: [tenancy_ocid, region, oci_config_profile]
+variables:
+  core_registry_bucket:
+    type: string
+    title: Home core registry bucket
+    default: compass-audit-registry
+    required: true
+  region_identifier:
+    type: string
+    visible: false
+  target_regions:
+    type: list
+    valueType: region_identifier
+    title: Limit to specific regions (optional)
+    description: Leave empty to include all READY non-home subscribed regions.
