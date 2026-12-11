@@ -40,6 +40,8 @@ jobs:
           "$RUNNER_TEMP/compass-terraform/terraform" fmt -check -recursive
           "$RUNNER_TEMP/compass-terraform/terraform" init -backend=false -input=false -lockfile=readonly
           "$RUNNER_TEMP/compass-terraform/terraform" validate
+      - name: Test both Resource Manager deployment packages
+        run: python -m unittest discover -s tests -p test_orm_packages.py
       - name: Verify release checksum and sources
         run: |
           set -eu
@@ -139,4 +141,6 @@ jobs:
           git push origin "$COMPASS_RELEASE:refs/tags/$tag"
           package="$RUNNER_TEMP/compass-stack.zip"
           python scripts/build_orm_stack.py "$COMPASS_RELEASE" "$package"
-          gh release create "$tag" "$package" --verify-tag --latest --title "Compass ${COMPASS_RELEASE:0:12}" --notes "Public Resource Manager stack with a pinned application build."
+          home_package="$RUNNER_TEMP/compass-stack-home-region.zip"
+          python scripts/build_orm_stack.py "$COMPASS_RELEASE" "$home_package" --home-region-only
+          gh release create "$tag" "$package" "$home_package" --verify-tag --latest --title "Compass ${COMPASS_RELEASE:0:12}" --notes "Resource Manager stacks for multi-region or home-region-only Audit, both with a pinned application build."

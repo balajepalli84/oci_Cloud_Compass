@@ -19,6 +19,8 @@ Deploy the prebuilt Compass application through OCI Resource Manager. The stack 
 
 [Deploy Compass in OCI Resource Manager](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/balajepalli84/oci_Cloud_Compass/releases/latest/download/compass-stack.zip)
 
+For a fresh stack that needs Audit collection only in the tenancy home region, use [Deploy Compass with home-region Audit](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/balajepalli84/oci_Cloud_Compass/releases/latest/download/compass-stack-home-region.zip). This package omits the remote Audit relays and their Terraform provider instances. Open Resource Manager in the tenancy home region for FOCUS and scheduled Audit ingestion. Keep existing multi-region stacks on the multi-region package to preserve deployed relays.
+
 The link opens the stack package with Terraform and the Console form at its root. Select Terraform **1.5.x** and leave the working directory at the root. Confirm the target compartment and enter the Identity Domain URL. Create the stack, run Plan, then Apply the reviewed plan. Terraform initialization fetches the verified application from its public GitHub release tag. Enable ingestion after checking the portal.
 
 For a ZIP-backed stack update, replace the configuration on the existing stack with the latest **compass-stack.zip** release asset, then Plan and Apply. The Git-backed alternative below tracks the release branch directly.

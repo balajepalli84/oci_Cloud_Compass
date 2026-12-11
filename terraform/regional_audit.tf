@@ -1,7 +1,8 @@
 # Subscription discovery happens at Plan. Apply in the tenancy home region.
 locals {
-  ready_audit_regions = toset([for r in data.oci_identity_region_subscriptions.compass.region_subscriptions : r.region_name if r.status == "READY" && !r.is_home_region])
-  audit_regions       = local.audit_connector_enabled ? (length(var.admin_audit_regions) > 0 ? setintersection(local.ready_audit_regions, var.admin_audit_regions) : local.ready_audit_regions) : toset([])
+  ready_audit_regions = toset([for r in data.oci_identity_region_subscriptions.compass.region_subscriptions : r.region_name if r.state == "READY" && !r.is_home_region])
+  audit_region_filter = length(local.relay_catalog) == 0 ? setunion([local.home_region], compact(var.admin_audit_regions)) : var.admin_audit_regions
+  audit_regions       = local.audit_connector_enabled ? (length(local.audit_region_filter) > 0 ? setintersection(local.ready_audit_regions, local.audit_region_filter) : local.ready_audit_regions) : toset([])
   relay_settings = {
     prefix            = local.prefix
     compartment_id    = var.compartment_ocid
