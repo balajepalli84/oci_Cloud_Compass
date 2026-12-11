@@ -51,7 +51,7 @@ resource "oci_functions_function" "cache_validator" {
 }
 locals {
   validator_principal = local.focus_reader ? "request.principal.type = 'fnfunc', request.principal.id = '${oci_functions_function.cache_validator[0].id}'" : ""
-  validator_report    = "target.bucket.name = '${oci_objectstorage_bucket.validator_reports[0].name}', target.object.name = 'validator/finops-health.json'"
+  validator_report    = local.focus_reader ? "target.bucket.name = '${oci_objectstorage_bucket.validator_reports[0].name}', target.object.name = 'validator/finops-health.json'" : ""
 }
 
 resource "oci_identity_policy" "cache_validator" {
