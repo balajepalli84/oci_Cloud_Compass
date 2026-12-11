@@ -80,6 +80,8 @@ def _services(role: str) -> Services:
         svc.v3 = V3Sink.from_env(env)            # None unless V3_TABLE_PREFIX and V3_TENANT are set
     if role == "admin":
         svc.audit_alerts_enabled = env.get("AUDIT_ALERTS_ENABLED", "false").lower() == "true"
+        if env.get("AUDIT_RELAY_REGISTRY_BUCKET"):
+            svc.relay_registry = ObjectStore(ctx, ns, env["AUDIT_RELAY_REGISTRY_BUCKET"])
         svc.audit_alert_regions = {region.strip() for region in env.get("AUDIT_ALERT_REGIONS", "").split(",") if region.strip()}
     if role == "admin" and env.get("CUSTOM_FUNCTION_ID") and env.get("CUSTOM_POLICY_MANAGEMENT", "false").lower() == "true":
         from . import custom

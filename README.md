@@ -17,13 +17,14 @@ Deploy the prebuilt Compass application through OCI Resource Manager. The stack 
 
 ## Deploy from public GitHub without a token
 
-[Deploy Compass in OCI Resource Manager](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/balajepalli84/oci_Cloud_Compass/releases/latest/download/compass-stack.zip)
+For a new tenancy, use Terraform 1.5.x and keep the working directory at the ZIP root. Open Resource Manager in the tenancy home region for both stages.
 
-For a fresh stack that needs Audit collection only in the tenancy home region, use [Deploy Compass with home-region Audit](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/balajepalli84/oci_Cloud_Compass/releases/latest/download/compass-stack-home-region.zip). This package omits the remote Audit relays and their Terraform provider instances. Open Resource Manager in the tenancy home region for FOCUS and scheduled Audit ingestion. Keep existing multi-region stacks on the multi-region package to preserve deployed relays.
+1. [Deploy the Compass home core](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/balajepalli84/oci_Cloud_Compass/releases/latest/download/compass-stack-home-region.zip). Select the deployment compartment and identity domain. Enable scheduled scans and Audit ingestion, and enable FOCUS if needed. Plan and apply. Copy the stack output `regional_audit_registry_bucket`.
+2. Open the core output `regional_audit_deploy_url` for the matching add-on, and choose a target from `regional_audit_ready_regions`. Alternatively use **compass-regional-audit.zip** from the [same GitHub release](https://github.com/balajepalli84/oci_Cloud_Compass/releases) as the core. For a core installed from the current release, [add a regional Audit relay](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/balajepalli84/oci_Cloud_Compass/releases/latest/download/compass-regional-audit.zip). Keep the Console in the home region. Enter one READY non-home target region and the core registry bucket from step 1. Name the stack for its target region, review the plan and apply. The stack creates a private regional network, NAT gateway, Functions application, relay, connector, scoped policies and a home registration. Regional quotas and costs apply.
+3. Confirm the regional connector is ACTIVE and match a watched Audit event to the same event ID and source region in Compass Activity. Repeat step 2 for each additional region. Each plan configures only its home and target providers. Keep one stack per core and source region. Destroy its regional stacks before destroying a core.
+4. For an earlier home-only installation, update the **existing home stack** with the home ZIP and apply to create the registry. For upgrades, use matching core and relay release assets. Apply the core first and then update each existing regional stack with its original target region.
 
-The link opens the stack package with Terraform and the Console form at its root. Select Terraform **1.5.x** and leave the working directory at the root. Confirm the target compartment and enter the Identity Domain URL. Create the stack, run Plan, then Apply the reviewed plan. Terraform initialization fetches the verified application from its public GitHub release tag. Enable ingestion after checking the portal.
-
-For a ZIP-backed stack update, replace the configuration on the existing stack with the latest **compass-stack.zip** release asset, then Plan and Apply. The Git-backed alternative below tracks the release branch directly.
+Existing single-stack multi-region deployments should keep using [the original multi-region ZIP](https://github.com/balajepalli84/oci_Cloud_Compass/releases/latest/download/compass-stack.zip) to preserve relay ownership. The multi-region coverage instructions below apply to that package.
 
 ## Before you deploy
 

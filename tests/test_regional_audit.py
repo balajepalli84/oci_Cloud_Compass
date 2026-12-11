@@ -35,6 +35,18 @@ def test_coverage_preserves_existing_connectors():
     assert audit_alerts._connectors(svc, config, "iad") == {"iad": "home", "phx": "terraform", "sjc": "manual"}
 
 
+def test_independent_relay_registration_and_removal():
+    svc = SimpleNamespace(config_store=Mock(), relay_registry=Mock(), ctx=Mock(), audit_alert_regions={"iad"})
+    svc.ctx.subscribed_regions.return_value = ["iad", "phx", "sjc"]
+    svc.config_store.get_json.return_value = {}
+    svc.relay_registry.list.return_value = ["connectors/phx/ocid1.serviceconnector.test", "connectors/bad"]
+    connectors = audit_alerts._connectors(svc, {"id": "home"}, "iad")
+    assert connectors["phx"] == "ocid1.serviceconnector.test"
+    assert audit_alerts._regions(svc, "iad", connectors) == ["iad", "phx"]
+    svc.relay_registry.list.return_value = []
+    assert audit_alerts._connectors(svc, {"id": "home"}, "iad") == {"iad": "home"}
+
+
 def test_admin_can_extend_the_regional_filter_with_domain_events():
     condition = ("data.eventName='UpdatePolicy' or data.additionalDetails.eventId='admin.app.create.success'"
                  " or data.request.path='*AppClientSecretRegenerator*'")
