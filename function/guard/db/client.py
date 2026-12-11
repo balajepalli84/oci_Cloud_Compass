@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from borneo import (Consistency, GetRequest, NoSQLHandle, NoSQLHandleConfig, PrepareRequest, PutOption,
                     PutRequest, QueryRequest, TableRequest, TimeToLive, WriteMultipleRequest)
+from borneo.exception import InvalidAuthorizationException
 
 _TYPES = ((bool, "BOOLEAN"), (int, "LONG"), (float, "DOUBLE"), (str, "STRING"))
 
@@ -38,10 +39,11 @@ class Put:
 
 
 class Db:
-    def __init__(self, handle: NoSQLHandle, prefix: str):
+    def __init__(self, handle: NoSQLHandle, prefix: str, fresh_handle=None):
         if not prefix.replace("_", "").isalnum():
             raise ValueError("Invalid table prefix.")
         self.handle, self.prefix = handle, prefix
+        self._fresh_handle = fresh_handle
         self._prepared: dict[str, object] = {}
 
     def table(self, name: str) -> str:
@@ -64,6 +66,21 @@ class Db:
             rows.extend(_plain(row) for row in self.handle.query(request).get_results())
             if request.is_done():
                 return rows
+
+    def query_with_auth_retry(self, sql: str, binds: dict) -> list[dict]:
+        try:
+            return self.query(sql, binds)
+        except InvalidAuthorizationException as error:
+            if self._fresh_handle is None or not str(error).startswith("NotAuthenticated"):
+                raise
+        # Restart the read with a new signer and prepared statement so no rows from
+        # an interrupted query are duplicated and the signing cache is bypassed.
+        logging.getLogger(__name__).warning("Retrying a NoSQL read after a rejected request signature")
+        handle = self._fresh_handle()
+        try:
+            return Db(handle, self.prefix).query(sql, binds)
+        finally:
+            handle.close()
 
     def get(self, table: str, key: dict) -> tuple[dict | None, bytes | None]:
         result = self.handle.get(GetRequest().set_table_name(table).set_key(key)
@@ -121,21 +138,24 @@ def connect(prefix: str, *, endpoint: str | None = None, region: str | None = No
     """Local store when an http endpoint is given, otherwise OCI with resource principals inside a
     function or the OCI config file elsewhere."""
     endpoint = endpoint or os.environ.get("COMPASS_NOSQL_ENDPOINT")
-    if endpoint and endpoint.startswith("http://"):
-        from borneo.kv import StoreAccessTokenProvider
-        config = NoSQLHandleConfig(endpoint).set_authorization_provider(StoreAccessTokenProvider())
-    else:
-        from borneo.iam import SignatureProvider
-        if os.environ.get("OCI_RESOURCE_PRINCIPAL_VERSION"):
-            auth = SignatureProvider.create_with_resource_principal()
+    local = endpoint and endpoint.startswith("http://")
+    resource_principal = not local and bool(os.environ.get("OCI_RESOURCE_PRINCIPAL_VERSION"))
+
+    def open_handle():
+        if local:
+            from borneo.kv import StoreAccessTokenProvider
+            config = NoSQLHandleConfig(endpoint).set_authorization_provider(StoreAccessTokenProvider())
         else:
-            auth = SignatureProvider(profile_name=profile)
-        config = NoSQLHandleConfig(endpoint or region).set_authorization_provider(auth)
-        if compartment:
-            config.set_default_compartment(compartment)
-    # Functions mounts its runtime read-only. The SDK's default file logger
-    # tries to create a logs directory alongside the interpreter.
-    config.set_logger(logging.getLogger("guard.nosql"))
-    if timeout_ms is not None:
-        config.set_timeout(timeout_ms)
-    return Db(NoSQLHandle(config), prefix)
+            from borneo.iam import SignatureProvider
+            auth = (SignatureProvider.create_with_resource_principal() if resource_principal
+                    else SignatureProvider(profile_name=profile))
+            config = NoSQLHandleConfig(endpoint or region).set_authorization_provider(auth)
+            if compartment:
+                config.set_default_compartment(compartment)
+        # The SDK's default file logger tries to write in the read-only Functions runtime.
+        config.set_logger(logging.getLogger("guard.nosql"))
+        if timeout_ms is not None:
+            config.set_timeout(timeout_ms)
+        return NoSQLHandle(config)
+
+    return Db(open_handle(), prefix, fresh_handle=open_handle if resource_principal else None)

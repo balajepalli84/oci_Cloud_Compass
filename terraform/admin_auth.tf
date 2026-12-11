@@ -17,7 +17,7 @@ locals {
   admin_discovery     = "${trimsuffix(local.admin_login_domain, ":443")}/.well-known/openid-configuration"
   admin_host          = local.admin_enabled ? oci_apigateway_gateway.viewer[0].hostname : ""
   admin_paths         = ["/admin/", "/admin", "/admin/api/health", "/admin/api/data", "/admin/api/admin/rules", "/admin/api/admin/versions", "/admin/api/admin/whoami"]
-  admin_api_routes = { "/api/admin/{route}" = ["GET", "POST", "PUT"] }
+  admin_api_routes    = { "/api/admin/{route}" = ["GET", "POST", "PUT"] }
 
   admin_original_client_id      = local.admin_create_app ? oci_identity_domains_app.admin[0].name : var.admin_client_id
   admin_original_secret_id      = local.admin_create_app ? oci_vault_secret.admin_client[0].id : var.admin_client_secret_id

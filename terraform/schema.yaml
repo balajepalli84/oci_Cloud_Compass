@@ -9,6 +9,7 @@ variableGroups:
       - admin_domain_url
       - activate_ingestion
       - enable_focus_ingestion
+      - notification_emails
   - title: Regional Audit coverage (optional)
     variables:
       - admin_audit_regions
@@ -84,7 +85,6 @@ variableGroups:
       - nosql_keep_frozen_schema
       - nosql_regional_writes
       - nosql_replica_regions
-      - notification_emails
       - notification_slack_urls
       - oci_config_profile
       - orchestrator_detached_timeout_seconds
@@ -140,8 +140,16 @@ variables:
   enable_focus_ingestion:
     type: boolean
     title: Enable priced Cost Explorer FOCUS feed
-    description: For commercial tenancies with access to the internal Cost Explorer feed. Start scheduled scans and Audit ingestion to also start hourly billing imports.
+    description: For entitled commercial tenancies. With scheduled ingestion active, Compass imports billing hourly and saves Cost dashboard views daily at 12:00 UTC.
     default: false
+  notification_email_address:
+    type: string
+    visible: false
+  notification_emails:
+    type: list
+    valueType: notification_email_address
+    title: Notification email addresses
+    description: Each recipient must confirm the OCI Notifications subscription to receive findings and Function failure alerts.
   activate_ingestion:
     type: boolean
     title: Start scheduled scans and Audit ingestion

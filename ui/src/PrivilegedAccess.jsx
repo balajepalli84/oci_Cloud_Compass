@@ -95,6 +95,7 @@ function grantDescription(p,g) {
 function RelatedFindings({api,profile,descriptions}) {
   const [expanded,setExpanded]=useState(false);
   const [rows,setRows]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState("");
+  const [attempt,setAttempt]=useState(0);
   const ids=JSON.stringify([...new Set([profile.resource_id || profile.id,...(profile.aliases || [])].filter(Boolean))]);
   useEffect(()=>{
     if (!expanded) return;
@@ -111,13 +112,19 @@ function RelatedFindings({api,profile,descriptions}) {
         after=result.next;
       } while (after && active);
     }
-    Promise.all(JSON.parse(ids).map(load)).catch(e=>{if(active)setError(e.message);})
-      .finally(()=>{if(active)setLoading(false);});
+    Promise.allSettled(JSON.parse(ids).map(load)).then(results=>{
+      if (!active) return;
+      const failed=results.find(result=>result.status==="rejected");
+      if (failed) setError(failed.reason.message);
+      setLoading(false);
+    });
     return ()=>{active=false;};
-  },[api,expanded,ids]);
+  },[api,expanded,ids,attempt]);
   return <details onToggle={e=>setExpanded(e.currentTarget.open)}><summary>Related findings</summary>
     <p className="mute">Matches this item and its known identifiers to findings reported by configuration rules.</p>
-    {loading && <p role="status">Loading findings…</p>}{error && <p role="alert">{error}</p>}
+    {loading && <p role="status">Loading findings…</p>}
+    {error && <p role="alert">{rows.length ? "Some related findings may be missing. " : ""}{error}{" "}
+      <button className="btn ghost" onClick={()=>setAttempt(value=>value+1)}>Retry</button></p>}
     {!rows.length && !loading && !error && <p>No findings for this item.</p>}
     {rows.map(f=><p key={f.key}><b>{f.metadata.rule_id}</b> {f.metadata.rule_name} · {f.status}
       {descriptions[f.metadata.rule_id] && <small className="mute" style={{display:"block"}}>{descriptions[f.metadata.rule_id]}</small>}

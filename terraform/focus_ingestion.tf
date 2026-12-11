@@ -15,8 +15,8 @@ resource "oci_functions_function" "focus" {
   count              = var.enable_focus_ingestion ? 1 : 0
   application_id     = oci_functions_application.app.id
   display_name       = "focus-ingest"
-  memory_in_mbs      = 512
-  timeout_in_seconds = 240
+  memory_in_mbs      = 2048
+  timeout_in_seconds = 300
   config = {
     FN_ROLE                = "focus_ingest"
     FINOPS_FOCUS_NAMESPACE = "axvl7chrr9th"
