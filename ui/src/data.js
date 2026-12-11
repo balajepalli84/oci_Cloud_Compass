@@ -205,7 +205,8 @@ export async function apiAvailable() {
 async function getPart(qs, current, timeout, signal = timeout ? AbortSignal.timeout(timeout) : undefined) {
   try {
     const r = await fetchViewerRead(apiUrl(`api/data?${qs}`), current, signal);
-    if (r.status === 401 || (r.redirected && r.headers.get("Content-Type")?.includes("text/html"))) {
+    const html = r.headers?.get("Content-Type")?.includes("text/html");
+    if (r.status === 401 || (r.redirected && html)) {
       throw new Error("Sign in again to load Compass data.");
     }
     if (!r.ok) {
@@ -215,7 +216,7 @@ async function getPart(qs, current, timeout, signal = timeout ? AbortSignal.time
       error.invalidCursor = r.status === 400 && why === "Invalid cursor.";
       throw error;
     }
-    if (r.headers.get("Content-Type")?.includes("text/html")) {
+    if (html) {
       throw new Error("Compass received a web page instead of data.");
     }
     return await r.json();
