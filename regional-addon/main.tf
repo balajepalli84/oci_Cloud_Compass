@@ -80,6 +80,15 @@ resource "oci_identity_policy" "code" {
   statements     = ["Allow any-user to read objects in ${local.compartment} where all {request.principal.type = 'fnapp', request.principal.id = '${module.foundation.application_id}', target.bucket.name = '${module.foundation.bucket}'}"]
 }
 
+# A successful IAM write in the home region can precede enforcement in the target region.
+resource "terraform_data" "archive_policy_propagation" {
+  triggers_replace = [oci_identity_policy.code.id, oci_identity_policy.code.statements]
+
+  provisioner "local-exec" {
+    command = startswith(abspath(path.root), "/") ? "sleep 180" : "powershell -NoProfile -Command Start-Sleep -Seconds 180"
+  }
+}
+
 module "relay" {
   source       = "./modules/audit_relay"
   providers    = { oci = oci.target }
@@ -88,7 +97,7 @@ module "relay" {
   bucket       = module.foundation.bucket
   archive_name = module.foundation.archive_name
   version_id   = module.foundation.version_id
-  depends_on   = [oci_identity_policy.code]
+  depends_on   = [terraform_data.archive_policy_propagation]
 }
 
 resource "oci_identity_policy" "delivery" {
