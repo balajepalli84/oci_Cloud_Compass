@@ -784,11 +784,16 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                     row["domain_compartment_path"] = path
         return _j(200, {"items":[dict({k:v for k,v in row.items() if k not in ("credentials","credential_note")},version=risk.review_version(row)) for row in rows]})
     if method == "POST" and route == "access-findings":
+        from borneo.exception import InvalidAuthorizationException
         from .viewer import apply_suppressions
         rid, after = payload.get("id"), payload.get("after", "")
         if not isinstance(rid, str) or not 0 < len(rid) <= 2048 or not isinstance(after, str) or not re.fullmatch(r"(?:[a-f0-9]{12})?", after):
             return _j(400, {"error": "Invalid resource or findings cursor."})
-        rows, cursor = svc.store.resource_findings(rid, after)
+        try:
+            rows, cursor = svc.store.resource_findings(rid, after)
+        except InvalidAuthorizationException:
+            log.exception("NoSQL rejected the Related findings lookup")
+            return _j(503, {"error": "Compass could not authenticate to the findings database. Try again."})
         return _j(200, {**apply_suppressions(svc, {"findings": rows}), "next": cursor})
     if method=="POST" and route=="access-credentials":
         from .privileged_access import profiles
@@ -1062,6 +1067,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         if user == "unknown (the gateway did not pass the user)":
             return _j(401, {"error": "Sign in to view billing data."})
         from compass_finops.func import InvalidRequest, RollingCacheUnavailable, dashboard_data
+        from oci.exceptions import ServiceError
         candidates = {str(k).lower(): v for k, v in (headers or {}).items()}
         filters = candidates.get("x-finops-filters") or candidates.get("fn-http-h-x-finops-filters") or ""
         if isinstance(filters, list):
@@ -1070,8 +1076,15 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             return _j(200, dashboard_data(parsed_url, filters))
         except InvalidRequest as error:
             return _j(400, {"error": str(error)})
-        except RollingCacheUnavailable:
-            return _j(503, {"error": "Recent cost data is temporarily unavailable."})
+        except RollingCacheUnavailable as error:
+            log.warning("FinOps rolling cache unavailable: %s", error)
+            return _j(503, {"error": "Recent cost data is temporarily unavailable.", "detail": str(error)})
+        except ServiceError as error:
+            log.exception("FinOps OCI request failed")
+            detail = f"OCI {error.operation_name} returned HTTP {error.status} ({error.code})."
+            if error.request_id:
+                detail += f" Request ID {error.request_id}."
+            return _j(502, {"error": "FinOps could not load billing data.", "detail": detail})
         except Exception:
             log.exception("authenticated FinOps request failed")
             return _j(502, {"error": "FinOps could not load billing data."})

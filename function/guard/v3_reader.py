@@ -103,7 +103,7 @@ class V3FindingStore:
 
     def resource_findings(self, resource_id, after=""):
         repo = self._repos.findings
-        rows = repo.db.query(
+        rows = repo.db.query_with_auth_retry(
             f"SELECT * FROM {repo.table} t WHERE t.tid = $tid AND t.rkey = $rid "
             f"AND t.fid > $after AND {INVENTORY_FILTER} ORDER BY t.tid, t.rkey, t.fid LIMIT 51",
             {"tid": self._tid, "rid": keys.rkey(resource_id), "after": after})

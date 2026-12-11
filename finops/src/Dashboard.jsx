@@ -593,7 +593,11 @@ export default function Dashboard({ savedKey, FilterPresets, onActivity, native 
           throw Error('That selection is too large. Select fewer values and try again.');
         }
         const body = await reply.json().catch(() => null);
-        if (!reply.ok || !body) throw Error(body?.error || 'The dashboard could not be loaded.');
+        if (!reply.ok || !body) {
+          const reason = [body?.error || body?.message, body?.detail].filter(value => typeof value === 'string');
+          const requestId = reply.headers.get('opc-request-id');
+          throw Error([`HTTP ${reply.status}`, ...reason, requestId && `Request ID ${requestId}`].filter(Boolean).join(' · '));
+        }
         if (!abort.signal.aborted) {
           if (!native && snapshotKey && body.snapshotAsOf) {
             const snapshots = browserSnapshots.current;
@@ -801,9 +805,14 @@ export default function Dashboard({ savedKey, FilterPresets, onActivity, native 
         </div>
         {loading && <p role="status" className="loading"><span className="spinner" aria-hidden="true"/>
           <span>Loading spend and forecast</span><span className="elapsed" aria-hidden="true">{seconds}s</span></p>}
-        {message && <p className="error" role="alert">{message} {native && message.startsWith('Your Oracle') &&
+        {message && failedFilters && <details className="error"><summary>Cost data could not be loaded · View error details</summary><p>{message}</p></details>}
+        {message && !failedFilters && <p className="error" role="alert">{message} {native && message.startsWith('Your Oracle') &&
           <a href={new URL('./', document.baseURI).href}>Sign in again</a>}</p>}
         {showingResult && <>
+          {result.snapshotAsOf && <p className="coverage" role="status">
+            Saved dashboard for {result.snapshotFrom || renderedFilters.from} through {result.snapshotTo || renderedFilters.to}.
+            {' '}Built {new Date(result.snapshotAsOf).toLocaleString()}.
+          </p>}
           {result.tagCoverage && (!result.tagCoverage.known || result.tagCoverage.unknown > 0) &&
             <p className="coverage" role="status">{result.tagCoverage.known
               ? 'Some charges in this range lack defined-tag data. The charts include only charges with a recorded matching tag.'

@@ -154,12 +154,14 @@ resource "oci_functions_function" "admin" {
     COMPASS_ADMIN_GROUP = try(oci_identity_domains_group.compass_admins[0].display_name, "")
     COMPASS_ADMIN_GROUP_ID = try(oci_identity_domains_group.compass_admins[0].id, "")
     FINOPS_NAMESPACE             = local.namespace
-    FINOPS_WEB_BUCKET            = local.admin_domain_access ? var.finops_web_bucket : ""
+    FINOPS_WEB_BUCKET            = local.focus_reader ? oci_objectstorage_bucket.finops_cache[0].name : (local.admin_domain_access ? var.finops_web_bucket : "")
+    FINOPS_MANAGED_CACHE         = local.focus_reader ? "1" : ""
+    FINOPS_PREFER_PRICED_FEED    = local.focus_reader ? "recent" : ""
     FINOPS_COMPARTMENT           = local.finops_data_compartment
     FINOPS_IMPORT_CACHE          = "1"
     FINOPS_TABLE_NAME            = local.focus_reader ? local.focus_table : var.finops_table_name
     FINOPS_PERIOD_PREFIX         = local.focus_reader ? "priced:" : ""
-    FINOPS_CHARGE_STORAGE        = local.focus_reader ? "nosql" : var.finops_charge_storage
+    FINOPS_CHARGE_STORAGE        = local.focus_reader ? "rolling" : var.finops_charge_storage
     FINOPS_CHILD_BUDGETS         = "1"
     USE_AUDIT                    = "false"
     AUDIT_ALERTS_ENABLED         = tostring(var.enable_admin_audit_alerts && local.audit_connector_enabled)

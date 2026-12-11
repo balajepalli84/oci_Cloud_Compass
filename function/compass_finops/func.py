@@ -72,6 +72,7 @@ class SnapshotCache:
         self.ttl = ttl
         self.retry_after = retry_after
         self.refresh_after = 0
+        self.last_error = ""
         self.lock = Lock()
 
     def read(self, load):
@@ -80,10 +81,14 @@ class SnapshotCache:
                 return self.value
             try:
                 self.value = load()
-            except (oci.exceptions.ServiceError, ValueError, OSError):
+            except (oci.exceptions.ServiceError, ValueError, OSError) as error:
+                self.last_error = (f"OCI {error.operation_name} returned HTTP {error.status} ({error.code})."
+                                   if isinstance(error, oci.exceptions.ServiceError)
+                                   else f"Reading the saved data failed ({type(error).__name__}).")
                 LOG.exception("Could not refresh %s", self.name)
                 self.refresh_after = time.monotonic() + self.retry_after
             else:
+                self.last_error = ""
                 self.refresh_after = time.monotonic() + self.ttl
             return self.value
 
@@ -196,15 +201,17 @@ def poll_reports(probe=False):
     return result
 
 
-def import_revisions(days):
+def import_revisions(days, period_prefix=None):
     if os.environ.get("FINOPS_IMPORT_CACHE") != "1":
         return {}
     _, db = clients()
+    if period_prefix is None:
+        period_prefix = os.environ.get("FINOPS_PERIOD_PREFIX", "")
     query = oci.nosql.models.QueryDetails(
         compartment_id=os.environ["FINOPS_COMPARTMENT"], consistency="ABSOLUTE",
         statement=f"DECLARE $p STRING; $lo STRING; $hi STRING; SELECT fileKey, latest, payload FROM {TABLE} "
                   "WHERE period = $p AND fileKey >= $lo AND fileKey <= $hi",
-        variables={"$p": os.environ.get("FINOPS_PERIOD_PREFIX", "") + "cache-days",
+        variables={"$p": period_prefix + "cache-days",
                    "$lo": days[0], "$hi": days[-1]})
     revisions = {}
     page = None
@@ -217,14 +224,14 @@ def import_revisions(days):
             return revisions
 
 
-def query_day(day, revision=None):
+def query_day(day, revision=None, *, period_prefix=None):
     day = date.fromisoformat(day).isoformat()
-    key = day if revision is None else (day, revision)
+    key = (period_prefix, day, revision)
     with DAY_CACHE_LOCK:
         cached = DAY_CACHE.get(key)
         if cached is not None and time.monotonic() - cached[0] < 90:
             return cached[1]
-    blocks, latest = query_charge_blocks(day)
+    blocks, latest = query_charge_blocks(day, period_prefix=period_prefix)
     rows = list(chain.from_iterable(map(unpack, blocks)))
     with DAY_CACHE_LOCK:
         if key not in DAY_CACHE and len(DAY_CACHE) >= 32:
@@ -241,14 +248,16 @@ def save_hourly(db, identity, hourly, latest, period_prefix=""):
         write_row(db, {"period":period, "fileKey":identity, "chunk":-1, "payload":"", "latest":latest})
 
 
-def query_period(period, metadata_only=False):
+def query_period(period, metadata_only=False, *, period_prefix=None):
     _, db = clients()
     columns = "fileKey, chunk, latest" if metadata_only else "fileKey, chunk, payload, latest"
+    if period_prefix is None:
+        period_prefix = os.environ.get("FINOPS_PERIOD_PREFIX", "")
     query = oci.nosql.models.QueryDetails(
         compartment_id=os.environ["FINOPS_COMPARTMENT"],
         statement=f"DECLARE $period STRING; SELECT {columns} FROM {TABLE} WHERE period = $period"
                   + (" AND chunk = -1" if metadata_only else ""),
-        variables={"$period":os.environ.get("FINOPS_PERIOD_PREFIX", "") + period},
+        variables={"$period":period_prefix + period},
         consistency="ABSOLUTE",
     )
     page = None
@@ -269,16 +278,16 @@ def query_period(period, metadata_only=False):
     return payloads, complete, latest
 
 
-def query_charge_blocks(day):
-    payloads, complete, latest = query_period(date.fromisoformat(day).isoformat())
+def query_charge_blocks(day, *, period_prefix=None):
+    payloads, complete, latest = query_period(date.fromisoformat(day).isoformat(), period_prefix=period_prefix)
     return [payload for identity, payload in payloads if identity in complete], latest
 
 
-def hourly_spend(day, query, paths, budgets):
-    _, expected, latest = query_period(day, metadata_only=True)
+def hourly_spend(day, query, paths, budgets, *, period_prefix=None):
+    _, expected, latest = query_period(day, metadata_only=True, period_prefix=period_prefix)
     if not expected:
         return None
-    blocks, complete, _ = query_period("hour:" + day)
+    blocks, complete, _ = query_period("hour:" + day, period_prefix=period_prefix)
     if not expected.issubset(complete):
         return None
     by_hour = defaultdict(list)
@@ -325,7 +334,7 @@ def get_budgets(child_snapshots=None):
             rows = read_budget_snapshot(item.raw.read().decode("utf-8-sig"))
         modified = response.headers.get("last-modified")
         return {"rows": rows, "asOf": parsedate_to_datetime(modified).isoformat() if modified else None}
-    parent = BUDGET_CACHE.read(load)
+    parent = {"rows": [], "asOf": None} if os.environ.get("FINOPS_MANAGED_CACHE") == "1" else BUDGET_CACHE.read(load)
     if child_snapshots is None:
         if os.environ.get("FINOPS_CHILD_BUDGETS") != "1":
             return parent
@@ -402,8 +411,15 @@ def refresh_compartment_lookup():
         return get_compartment_paths(), {}
     store, _ = clients()
     namespace, bucket = os.environ["FINOPS_NAMESPACE"], os.environ["FINOPS_WEB_BUCKET"]
-    current, etag = read_compartment_lookup(store, namespace, bucket)
-    if "paths" not in current or not etag:
+    try:
+        current, etag = read_compartment_lookup(store, namespace, bucket)
+    except oci.exceptions.ServiceError as error:
+        primary_tenant = os.environ.get("FINOPS_PRIMARY_TENANCY")
+        if error.status != 404 or primary_tenant not in targets:
+            raise
+        current = {"tenancy": primary_tenant, "paths": {targets[primary_tenant]: []}, "childTenancies": {}}
+        etag = None
+    if "paths" not in current:
         raise ValueError("The primary compartment lookup or its ETag is missing")
     identity = oci.identity.IdentityClient({}, signer=oci.auth.signers.get_resource_principals_signer(),
                                           timeout=(5, 15))
@@ -441,9 +457,9 @@ def refresh_compartment_lookup():
             children[tenant] = {**children.get(tenant, {}), **lookup}
         refreshed[tenant] = len(lookup) - 1
     result = current | {"paths": primary, "childTenancies": children}
-    if result != current:
+    if result != current or not etag:
         store.put_object(namespace, bucket, COMPARTMENT_LOOKUP, json.dumps(result, separators=(",", ":")).encode(),
-                         content_type="application/json", if_match=etag)
+                         content_type="application/json", **({"if_match": etag} if etag else {"if_none_match": "*"}))
     return result, refreshed
 
 
@@ -525,9 +541,12 @@ def read_rolling_week(week, with_timestamp=False):
             raise ValueError("Invalid rolling charge cache")
         return info
 
-    info = ROLLING_CACHE[week % ROLLING_SLOTS].read(load)
+    slot = ROLLING_CACHE[week % ROLLING_SLOTS]
+    info = slot.read(load)
     if info is None or info["week"] != week:
-        raise RollingCacheUnavailable(f"Missing rolling cache for week {week}")
+        start = date.fromordinal(week * 7 + 1)
+        detail = slot.last_error or "The stored partition does not cover this week."
+        raise RollingCacheUnavailable(f"The saved cost data for the week of {start.isoformat()} could not be loaded. {detail}")
     return (info["days"], info.get("generatedAt", "")) if with_timestamp else info["days"]
 
 
@@ -591,14 +610,21 @@ def dashboard_snapshot(query, days):
             raise ValueError("Missing dashboard snapshot timezone")
         return saved, stamp.astimezone(UTC)
 
-    cached = DASHBOARD_CACHE[len(days)].read(load)
+    slot = DASHBOARD_CACHE[len(days)]
+    cached = slot.read(load)
     if cached is None:
+        if os.environ.get("FINOPS_MANAGED_CACHE") == "1":
+            raise RollingCacheUnavailable(f"The daily cache job has not published a readable {len(days)}-day dashboard. "
+                                          + slot.last_error)
         return None
     saved, stamp = cached
-    if (saved.get("from") != days[0] or saved.get("to") != days[-1]
-            or stamp.date() != today or stamp > datetime.now(UTC)):
+    saved_end = stamp.date()
+    saved_start = saved_end - timedelta(days=len(days) - 1)
+    if (saved.get("from") != saved_start.isoformat() or saved.get("to") != saved_end.isoformat()
+            or stamp > datetime.now(UTC)):
         return None
-    return saved["result"] | {"snapshotAsOf": stamp.isoformat()}
+    return saved["result"] | {"snapshotAsOf": stamp.isoformat(), "snapshotFrom": saved["from"],
+                              "snapshotTo": saved["to"]}
 
 
 def refresh_dashboard_snapshots(ctx):
@@ -606,28 +632,45 @@ def refresh_dashboard_snapshots(ctx):
     end = now.date()
     start = end - timedelta(days=ROLLING_DAYS - 1)
     days = select_days(start.isoformat(), end.isoformat())
+    refreshed_paths, refreshed_budgets = {}, {}
     try:
-        paths, _ = refresh_compartment_lookup()
+        paths, refreshed_paths = refresh_compartment_lookup()
     except (oci.exceptions.ServiceError, ValueError):
         LOG.exception("Compartment refresh failed; using the last published lookup")
         paths = get_compartment_paths()
     try:
-        child_snapshots, _ = refresh_child_budgets()
+        child_snapshots, refreshed_budgets = refresh_child_budgets()
     except (oci.exceptions.ServiceError, ValueError):
         LOG.exception("Child budget refresh failed; using the last published budgets")
         child_snapshots = None
+    missing = []
+    for label, setting, refreshed in [
+        ("compartment paths", "FINOPS_COMPARTMENT_TENANCIES", refreshed_paths),
+        ("budgets", "FINOPS_BUDGET_TENANCIES", refreshed_budgets),
+    ]:
+        for tenant in sorted(set(json.loads(os.environ.get(setting, "{}"))) - refreshed.keys()):
+            missing.append(f"{label} for {tenant}")
+
+    def completed(rolling_days):
+        if missing:
+            raise RuntimeError("Cost snapshots were saved, but the following lookups failed to refresh: "
+                               + ", ".join(missing))
+        return json_reply(ctx, {"written": list(SNAPSHOT_WINDOWS), "rollingDays": rolling_days,
+                                "generatedAt": now.isoformat()})
+
     if os.environ.get("FINOPS_CHARGE_STORAGE") == "nosql":
         write_dashboard_presets(now, paths, load_charge_days, child_snapshots=child_snapshots)
         write_service_anomalies(end, paths, load_charge_days)
-        return json_reply(ctx, {"written": list(SNAPSHOT_WINDOWS), "rollingDays": 0, "generatedAt": now.isoformat()})
+        return completed(0)
     tomorrow = (end + timedelta(days=1)).isoformat()
     recent = set(days[-max(SNAPSHOT_WINDOWS):])
     preset_inputs = {}
     store, _ = clients()
     namespace, bucket = os.environ["FINOPS_NAMESPACE"], os.environ["FINOPS_WEB_BUCKET"]
+    priced_days = import_revisions(days, "priced:") if os.environ.get("FINOPS_PREFER_PRICED_FEED") else {}
 
     def build_day(day):
-        blocks, latest = query_charge_blocks(day)
+        blocks, latest = query_charge_blocks(day, period_prefix="priced:" if day in priced_days else None)
         return compact_charge_blocks(blocks), latest
 
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -646,7 +689,7 @@ def refresh_dashboard_snapshots(ctx):
     write_dashboard_presets(now, paths, lambda window: {day: charge_view(preset_inputs[day]) for day in window},
                             child_snapshots=child_snapshots)
     write_service_anomalies(now.date(), paths, lambda window: {day: charge_view(preset_inputs[day]) for day in window})
-    return json_reply(ctx, {"written": list(SNAPSHOT_WINDOWS), "rollingDays": len(days), "generatedAt": now.isoformat()})
+    return completed(len(days))
 
 
 def write_service_anomalies(today, paths, read_days):
@@ -687,11 +730,17 @@ def write_dashboard_presets(now, paths, read_days, *, child_snapshots=None):
     namespace, bucket = os.environ["FINOPS_NAMESPACE"], os.environ["FINOPS_WEB_BUCKET"]
     end = now.date()
     budgets = get_budgets(child_snapshots)
+    presets = {}
     for count in SNAPSHOT_WINDOWS:
         window = select_days((end - timedelta(days=count - 1)).isoformat(), end.isoformat())
         daily = read_days(window)
         payload = {"from": window[0], "to": window[-1], "generatedAt": now.isoformat(),
                    "result": dashboard(window, {}, daily, budgets, paths)}
+        if not payload["result"]["availableDays"]:
+            raise RollingCacheUnavailable(f"No billing reports were available for the {count}-day preset. "
+                                          "Previously saved dashboard presets were retained.")
+        presets[count] = payload
+    for count, payload in presets.items():
         store.put_object(namespace, bucket,
                          f"{SNAPSHOT_PREFIX}/{count}.json", json.dumps(payload, separators=(",", ":")).encode(),
                          content_type="application/json")
@@ -756,25 +805,39 @@ def daily_cost_spike():
 
 def dashboard_data(url, filter_header):
     query, days = parse_filters(url, filter_header)
+    direct = os.environ.get("FINOPS_PERIOD_PREFIX") == "priced:" and os.environ.get("FINOPS_MANAGED_CACHE") != "1"
+    if os.environ.get("FINOPS_WEB_BUCKET") and not direct:
+        cached = dashboard_snapshot(query, days)
+        if cached is not None:
+            return cached
     revisions = import_revisions(days)
-    token = json.dumps(sorted(revisions.items()), separators=(",", ":"))
+    priced_mode = os.environ.get("FINOPS_PREFER_PRICED_FEED")
+    priced = import_revisions(days, "priced:") if priced_mode in ("1", "recent") else {}
+    if priced_mode == "recent" and priced:
+        # Keep multi-day requests bounded by serving the latest imported billing day
+        # directly. Other days use the rolling cache until priced projections exist.
+        newest = max(priced)
+        priced = {newest: priced[newest]}
+        revisions = {}
+    token = json.dumps(sorted((revisions | {day: (*revision, "priced:") for day, revision in priced.items()}).items()),
+                       separators=(",", ":"))
     if query.pop("importRevisionOnly", "") == "1":
         return {"importRevision": token}
     def result(value):
         return {**value, "importRevision": token} if os.environ.get("FINOPS_IMPORT_CACHE") == "1" else value
-    direct = os.environ.get("FINOPS_PERIOD_PREFIX") == "priced:"
-    cached = None if direct else dashboard_snapshot(query, days)
-    if cached is not None and all(stamp < cached.get("snapshotAsOf","") for stamp, _ in revisions.values()):
-        return result(cached)
     advanced_lookup = query.get("resourceOcid") or query.get("tagNamespace")
     budgets = {"rows": [], "asOf": None} if advanced_lookup or direct else get_budgets()
     paths = {} if direct else get_compartment_paths()
     if len(days) == 1 and query.get("hourly") == "1":
-        hourly = hourly_spend(days[0], query, paths, budgets)
+        hourly = hourly_spend(days[0], query, paths, budgets, period_prefix="priced:" if days[0] in priced else None)
         if hourly:
             return result(hourly)
-    daily = (load_dashboard_days(days, datetime.now(UTC).date(), revisions) if revisions
-             else load_dashboard_days(days, datetime.now(UTC).date()))
+    standard = [day for day in days if day not in priced]
+    standard_revisions = {day: revisions[day] for day in standard if day in revisions}
+    daily = load_dashboard_days(standard, datetime.now(UTC).date(), standard_revisions) if standard else {}
+    if priced:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            daily.update(zip(priced, pool.map(lambda day: query_day(day, priced[day], period_prefix="priced:"), priced)))
     return result(dashboard(days, query, daily, budgets, paths))
 
 
@@ -867,6 +930,8 @@ def handler(ctx, data: io.BytesIO = None):
         return api(ctx)
     except oci.exceptions.ServiceError as error:
         LOG.exception("FinOps OCI operation failed")
+        if mode == "CACHE":
+            raise
         if is_ingest:
             return json_reply(ctx, {"error": "OCI operation failed", "status": error.status,
                                     "code": error.code, "operation": error.operation_name}, 500)
@@ -875,9 +940,13 @@ def handler(ctx, data: io.BytesIO = None):
         return json_reply(ctx, {"error": str(error)}, 400)
     except RollingCacheUnavailable:
         LOG.exception("Rolling charge cache unavailable")
+        if mode == "CACHE":
+            raise
         return json_reply(ctx, {"error": "Some cached cost data is temporarily unavailable. Try again shortly."}, 503)
     except Exception as error:
         LOG.exception("FinOps request failed")
+        if mode == "CACHE":
+            raise
         if is_ingest:
             return json_reply(ctx, {"error": "Ingestion failed", "type": type(error).__name__}, 500)
         return json_reply(ctx, {"error": "The cost service could not complete this request."}, 500)

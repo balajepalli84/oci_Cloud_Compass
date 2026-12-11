@@ -39,6 +39,9 @@ def handler(ctx, data: io.BytesIO = None):
         except ValueError:
             payload = {}
         # Connector Hub delivers a JSON list of log entries; the other roles take an object.
+        if os.environ.get("FN_ROLE") == "finops_cache":
+            from compass_finops.func import handler as cache_handler
+            return cache_handler(ctx, io.BytesIO(raw))
         if os.environ.get("FN_ROLE") == "focus_ingest":
             from compass_finops.func import poll_reports
             result = poll_reports(probe=isinstance(payload, dict) and payload.get("operation") == "probe-focus")

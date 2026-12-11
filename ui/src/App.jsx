@@ -7,7 +7,7 @@ import ActivityTimeline from "./ActivityTimeline.jsx";
 import ChangeValue from "./ChangeValue.jsx";
 import TimelineBrowser, { TimelinePicker } from "./TimelineBrowser.jsx";
 import { loadTimelineWindow, supportsIndexedHistory } from "./data.js";
-import ResourceOcid, { OcidText } from "./ResourceOcid.jsx";
+import ResourceOcid, { OcidText, shortOcid } from "./ResourceOcid.jsx";
 import Admin, { adminApi } from "./Admin.jsx";
 import { sampleModel } from "./sample.js";
 import ActionButton, { Pending } from "./ActionButton.jsx";
@@ -891,7 +891,7 @@ const RESOURCE_COLS = [
   { key: "name", label: "Resource", w: 18, get: (r) => r.name || r.id,
     render: (r) => r.name && r.name !== r.id ? <OcidText value={r.name} /> : "Unnamed resource" },
   { key: "type", label: "Type", w: 12, get: (r) => r.resource_type },
-  { key: "ocid", label: "OCID", w: 11, get: (r) => r.id, render: (r) => <ResourceOcid id={r.id} region={r.region} short showName={false} /> },
+  { key: "ocid", label: "OCID", w: 11, get: (r) => r.id, render: (r) => <span className="mono">{shortOcid(r.id)}</span> },
   { key: "comp", label: "Compartment", w: 16, get: (r) => compLabel(r.compartment_path) },
   { key: "region", label: "Region", w: 9, get: (r) => r.region },
   { key: "worst", label: "Severity", w: 9, get: (r) => (r.worst >= 0 ? sevName(r.worst) : "none"), sort: (r) => r.worst, render: (r) => (r.worst >= 0 ? <Badge v={sevName(r.worst)} /> : <span className="mute">none</span>) },
