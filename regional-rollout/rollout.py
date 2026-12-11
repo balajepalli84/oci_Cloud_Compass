@@ -19,6 +19,29 @@ def additive_plan(log):
     return "No changes. Your infrastructure matches the configuration." in log
 
 
+def failed_relay_plan(plan):
+    """Allow one failed relay replacement alongside ordinary first-deploy additions."""
+    if not str(plan.get("format_version", "")).startswith("1."):
+        return False
+    replacements = []
+    for resource in plan.get("resource_changes", []):
+        change = resource.get("change", {})
+        actions = change.get("actions")
+        if actions in (["create"], ["no-op"], ["read"]):
+            continue
+        if (resource.get("address") != "module.relay.oci_functions_function.relay"
+                or resource.get("action_reason") != "replace_because_tainted"
+                or actions != ["delete", "create"]
+                or (change.get("before") or {}).get("state") != "FAILED"):
+            return False
+        replacements.append(resource["address"])
+    return len(replacements) == 1
+
+
+class ChildJobFailed(RuntimeError):
+    pass
+
+
 class Rollout:
     def __init__(self, settings):
         self.s = settings
@@ -32,6 +55,8 @@ class Rollout:
         result = subprocess.run(cmd, stdout=subprocess.PIPE, check=True,
                                 env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         payload = json.loads(result.stdout) if result.stdout.strip() else {}
+        if args[2] == "get-job-tf-plan":
+            return payload  # --file - streams the Terraform JSON document itself.
         # OCI omits data on successful empty list responses (objects can return only prefixes).
         if args[2] == "list":
             return payload.get("data", [])
@@ -83,8 +108,10 @@ class Rollout:
             job = self.rm("job", "get", "--job-id", job_id)
             state = job["lifecycle-state"]
             if state not in ACTIVE:
+                if state == "FAILED":
+                    raise ChildJobFailed("{} ended {}. Open its Resource Manager logs and reapply the rollout after resolving the error.".format(job_id, state))
                 if state != "SUCCEEDED":
-                    raise RuntimeError("{} ended {}. Open its Resource Manager logs and reapply the rollout after resolving the error.".format(job_id, state))
+                    raise RuntimeError("{} ended {}.".format(job_id, state))
                 return
             time.sleep(20)
 
@@ -99,15 +126,27 @@ class Rollout:
         if region in self.registrations():
             return
         tags = json.dumps(self.tags(region))
-        plan = self.rm("job", "create-plan-job", "--stack-id", stack,
-                       "--display-name", "Compass plan " + region, "--freeform-tags", tags)
-        self.wait(plan["id"])
-        log = self.rm("job", "get-job-logs-content", "--job-id", plan["id"])
-        if not additive_plan(log):
-            raise RuntimeError("Child plan has changes, deletions, or no recognizable summary. Review " + plan["id"])
-        apply = self.rm("job", "create-apply-job", "--stack-id", stack, "--execution-plan-strategy",
-                        "FROM_PLAN_JOB_ID", "--execution-plan-job-id", plan["id"], "--display-name", "Compass apply " + region, "--freeform-tags", tags)
-        self.wait(apply["id"])
+        for attempt in range(2):
+            plan = self.rm("job", "create-plan-job", "--stack-id", stack,
+                           "--display-name", "Compass plan " + region, "--freeform-tags", tags)
+            self.wait(plan["id"])
+            log = self.rm("job", "get-job-logs-content", "--job-id", plan["id"])
+            recovering = attempt or not additive_plan(log)
+            if recovering:
+                details = self.rm("job", "get-job-tf-plan", "--job-id", plan["id"],
+                                  "--tf-plan-format", "JSON", "--file", "-")
+                if not failed_relay_plan(details):
+                    raise RuntimeError("Automatic recovery cannot apply this child plan. Review " + plan["id"])
+                print(region + ": replacing the failed audit relay and completing its registration", flush=True)
+            apply = self.rm("job", "create-apply-job", "--stack-id", stack, "--execution-plan-strategy",
+                            "FROM_PLAN_JOB_ID", "--execution-plan-job-id", plan["id"], "--display-name", "Compass apply " + region, "--freeform-tags", tags)
+            try:
+                self.wait(apply["id"])
+                break
+            except ChildJobFailed:
+                if recovering:
+                    raise
+                print(region + ": checking a fresh plan for a recoverable failed relay", flush=True)
         if region not in self.registrations():
             raise RuntimeError("Apply succeeded but the home registry lacks a connector for " + region)
 

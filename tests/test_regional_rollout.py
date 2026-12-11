@@ -4,7 +4,13 @@ from pathlib import Path
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "regional-rollout"))
-from rollout import Rollout, additive_plan
+from rollout import Rollout, additive_plan, failed_relay_plan
+
+
+def relay_replacement(state="FAILED"):
+    return {"address": "module.relay.oci_functions_function.relay",
+            "action_reason": "replace_because_tainted",
+            "change": {"actions": ["delete", "create"], "before": {"state": state}}}
 
 
 class SimulatedResourceManager(Rollout):
@@ -18,6 +24,7 @@ class SimulatedResourceManager(Rollout):
         self.registered = set()
         self.applied = []
         self.fail_next = None
+        self.details = {}
         self.log = "Plan: 15 to add, 0 to change, 0 to destroy."
 
     def registrations(self):
@@ -39,6 +46,8 @@ class SimulatedResourceManager(Rollout):
             return [j for j in self.jobs.values() if j["stack"] == arg["--stack-id"]]
         if action == "get-job-logs-content":
             return self.log
+        if action == "get-job-tf-plan":
+            return self.details
         if action == "get":
             job = self.jobs[arg["--job-id"]]
             if job["lifecycle-state"] == "IN_PROGRESS":
@@ -79,12 +88,36 @@ class RegionalRolloutTests(unittest.TestCase):
     def test_partial_failure_resumes_same_stack(self):
         rollout = SimulatedResourceManager(["a", "b", "c"])
         rollout.fail_next = "b"
-        with self.assertRaisesRegex(RuntimeError, "FAILED"):
+        with self.assertRaisesRegex(RuntimeError, "Review"):
             rollout.run()
         self.assertEqual(rollout.applied, ["a"])
         rollout.run()
         self.assertEqual(rollout.applied, ["a", "b", "c"])
         self.assertEqual(len(rollout.stacks), 3)
+
+    def test_failed_relay_recovers_then_moves_to_next_region(self):
+        rollout = SimulatedResourceManager(["a", "b"])
+        rollout.fail_next = "a"
+        rollout.details = {"format_version": "1.2", "resource_changes": [relay_replacement()]}
+        rollout.run()
+        self.assertEqual(rollout.applied, ["a", "b"])
+        self.assertEqual(len(rollout.jobs), 6)
+
+    def test_existing_failed_relay_plan_can_resume(self):
+        rollout = SimulatedResourceManager(["a"])
+        rollout.log = "Plan: 5 to add, 0 to change, 1 to destroy."
+        rollout.details = {"format_version": "1.2", "resource_changes": [relay_replacement()]}
+        rollout.run()
+        self.assertEqual(rollout.applied, ["a"])
+
+    def test_recovery_refuses_other_changes(self):
+        def allowed(*changes):
+            return failed_relay_plan({"format_version": "1.2", "resource_changes": changes})
+        self.assertFalse(allowed(relay_replacement("ACTIVE")))
+        self.assertFalse(allowed(dict(relay_replacement(), address="module.other")))
+        self.assertFalse(allowed(dict(relay_replacement(), action_reason="replace_by_request")))
+        self.assertFalse(allowed(relay_replacement(), {"change": {"actions": ["update"]}}))
+        self.assertFalse(allowed(relay_replacement(), {"change": {"actions": ["delete"]}}))
 
     def test_interrupted_apply_is_rejoined_before_another_region(self):
         rollout = SimulatedResourceManager(["b"])
