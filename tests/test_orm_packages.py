@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -44,6 +45,23 @@ class ResourceManagerPackages(unittest.TestCase):
                 with ZipFile(io.BytesIO(parent.read("relay.zip"))) as child:
                     self.assertIn(revision.encode(), child.read("compass_package.tf"))
                     self.assertEqual(child.read("main.tf").count(b'provider "oci"'), 2)
+
+    def test_home_preflight_covers_every_core_function_and_top_level_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = Path(tmp) / "home.zip"
+            build("a" * 40, package, home_region_only=True)
+            with ZipFile(package) as archive:
+                files = [archive.read(p).decode() for p in archive.namelist()
+                         if "/" not in p and p.endswith(".tf")]
+                declarations = "\n".join(files)
+                guard = archive.read("capacity_preflight.tf").decode()
+                functions = re.findall(r'resource "oci_functions_function" "(\w+)"', declarations)
+                tables = re.findall(r'resource "oci_nosql_table" "(\w+)"', declarations)
+                for name in functions:
+                    self.assertIn(f"oci_functions_function.{name}[*].display_name", guard)
+                for name in set(tables) - {"v3_child", "v3_grandchild"}:
+                    self.assertRegex(guard, rf"oci_nosql_table\.{name}\b")
+                self.assertIn("condition     = length(local.shortages) == 0", guard)
 
     def test_home_package_omits_remote_providers_and_preserves_application(self):
         with tempfile.TemporaryDirectory() as tmp:
