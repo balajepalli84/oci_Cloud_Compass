@@ -107,6 +107,12 @@ resource "oci_kms_vault" "admin" {
   display_name   = "${local.prefix}-admin"
   vault_type     = "DEFAULT"
   freeform_tags  = var.freeform_tags
+  lifecycle {
+    precondition {
+      condition     = var.admin_key_id == ""
+      error_message = "Select the existing vault that owns the selected AES key, or clear both fields to create a new vault and key."
+    }
+  }
 }
 
 resource "oci_kms_key" "admin" {

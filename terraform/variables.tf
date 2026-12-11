@@ -367,13 +367,21 @@ variable "admin_client_secret_version" {
   description = "Only when admin_create_app = false: version number of that secret."
 }
 
+variable "admin_vault_compartment_id" {
+  type        = string
+  default     = null
+  description = "Resource Manager uses this compartment to list existing vaults and keys. Compass secrets remain in the deployment compartment."
+}
+
 variable "admin_vault_id" {
+  nullable    = false
   type        = string
   default     = ""
   description = "Optional existing Vault for the client secret. Empty creates a small DEFAULT vault with one software-protected key."
 }
 
 variable "admin_key_id" {
+  nullable    = false
   type        = string
   default     = ""
   description = "Optional existing key in admin_vault_id to encrypt the secret. Required when admin_vault_id is set."
