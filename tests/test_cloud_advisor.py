@@ -41,10 +41,12 @@ def test_catalog_controls_are_independent_and_preserve_old_settings():
     assert advisor.save_enabled(store, False)
     assert advisor.save_enabled(store, False, "cis-2.1")
     enabled = {r["id"]: r["enabled"] for r in advisor.rules(store)}
-    assert not enabled[advisor.RULE] and not enabled["cis-2.1"] and enabled["cis-2.2"]
+    assert not enabled[advisor.RULE] and enabled["nosql-read-limit"]
+    assert all(not advisor.CATALOG[key].get("cis") and not advisor.CATALOG[key].get("configuration_rule") for key in enabled)
     assert all(r["why"] and r["action"] and r["category"] for r in advisor.rules(store))
-    checks = [r["check"] for r in advisor.rules(store)]
-    assert len(set(checks)) == len(checks)
+    for field in ("title", "check", "why", "action"):
+        texts = [r[field] for r in advisor.rules(store)]
+        assert len(set(texts)) == len(texts)
 
 
 def test_native_resource_page_scopes_the_query_and_preserves_cursor(monkeypatch):
@@ -116,19 +118,54 @@ def test_all_findings_skip_disabled_rules_and_preserve_native_pages(monkeypatch)
     assert len({(r["rule_id"],r["key"]) for r in rows}) == len(rows)
 
 
-def test_security_page_filters_manual_status_and_retains_snapshot_cursor(monkeypatch):
+def test_configuration_owns_matching_condition_on_same_resource(monkeypatch):
+    from guard import advisory_view, advisory_inventory, viewer
+    svc = Obj(store=MemoryStore(), config_store=MemoryStore())
+    svc.store.put_json(viewer.OVERVIEW_SNAPSHOT, {"findings":[
+        {"rule_id":"NIST-CP-6.1","resource_id":"critical"},
+        {"rule_id":"CIS-5.1.3","resource_id":"other"}]})
+    def read(store, rule, cursor):
+        assert not advisor.CATALOG[rule].get("configuration_rule")
+        return {"items":[{"id":"critical"},{"id":"other"}], "errors":["internal detail"]}
+    monkeypatch.setattr(advisory_inventory, "read", read)
+    assert advisory_view.page(svc, "security", "") == {"items":[]}
+    cursor, items = "", []
+    while cursor is not None:
+        page = advisory_view.page(svc, "native", cursor)
+        assert "errors" not in page
+        items.extend(page["items"])
+        cursor = page["next"]
+    replication = next(r for r,v in advisor.CATALOG.items() if v.get("overlap_rule"))
+    assert [r["id"] for r in items if r["rule_id"] == replication] == ["other"]
+    assert any(r["id"] == "critical" for r in items)
+
+
+def test_scan_diagnostics_report_errors_and_pending_inventory():
     from guard import advisory_view, viewer
+    svc = Obj(store=MemoryStore(), config_store=MemoryStore())
+    svc.store.put_json(viewer.CIS_SCAN_SNAPSHOT, {"unassessed":[{"rule_id":"CIS-1.7","reason":"MFA unavailable"}]})
+    svc.store.put_json(advisor.SNAPSHOT, {"started":"today", "items":[], "errors":["Region unavailable"]})
+    issues = advisory_view.diagnostics(svc)["issues"]
+    assert any("MFA unavailable" in issue for issue in issues)
+    assert any("Region unavailable" in issue for issue in issues)
+    assert any("Waiting for the first inventory" in issue for issue in issues)
+    assert "errors" not in advisory_view.page(svc, "certificates", "")
+
+
+def test_suppression_is_persistent_independent_and_idempotent():
     import pytest
-    svc = Obj(store=MemoryStore(), config_store=MemoryStore(), config_object="rules.json")
-    svc.store.put_json(viewer.OVERVIEW_SNAPSHOT, {"built_at":"v1","findings":[
-        {"key":key,"status":"OPEN","rule_id":"CIS-2.1","resource_id":"rid"} for key in ("hidden","one","two")]})
-    svc.config_store.put_json("suppressions.json",{"items":{"hidden":{"state":"SUPPRESSED"}}})
-    monkeypatch.setattr(advisory_view, "PAGE_SIZE", 2)
-    first = advisory_view.page(svc, "security", "")
-    assert [row["key"] for row in first["items"]] == ["one"]
-    assert [row["key"] for row in advisory_view.page(svc,"security",first["next"])["items"]] == ["two"]
-    with pytest.raises(ValueError):
-        advisory_view.page(svc, "security", "v0|2")
+    from guard import advisory_view as view
+    store = MemoryStore()
+    cmd = dict(rule=advisor.RULE, resource="example", state="Suppressed", reason="Approved exception")
+    key, _, record, _ = view.review(store, cmd, "reviewer")
+    assert view.review(store, cmd, "reviewer")[1:3] == (record,record)
+    second = view.review(store, {**cmd,"rule":"nosql-read-limit"}, "reviewer")[0]
+    assert store.get_json(view.SUPPRESSIONS)[key]["by"] == "reviewer"
+    view.review(store, {**cmd,"state":"Active"}, "reviewer")
+    assert list(store.get_json(view.SUPPRESSIONS)) == [second]
+    for payload in ([], {**cmd,"rule":"cis-2.1"}, {**cmd,"reason":" "}):
+        with pytest.raises(ValueError):
+            view.review(store, payload, "reviewer")
 
 
 def test_access_links_use_exact_resource_grant_and_actor_ids(monkeypatch):

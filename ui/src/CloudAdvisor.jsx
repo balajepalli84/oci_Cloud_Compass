@@ -6,16 +6,22 @@ import { RelatedFindings } from "./PrivilegedAccess.jsx";
 import { ResourceTracker } from "./Operations.jsx";
 import catalog from "../../function/guard/advisory_catalog.json";
 
-const byId = new Map(catalog.map(rule => [rule.id, rule]));
-const sources = ["certificates", "security", "native"];
+export const advisoryRules = catalog.filter(rule=>!rule.cis && !rule.configuration_rule);
+const byId = new Map(advisoryRules.map(rule => [rule.id, rule]));
+const sources = ["certificates", "native"];
 const savingsLabel = "Estimated monthly savings";
+
+const categories = ["All", "Cost", "Operational excellence", "Performance", "Availability", "Service limits"];
+const ruleName = rule => rule.category + " - " + rule.title;
+const compartment = row => row.compartment?.trim() || row.compartment_id || "Root";
 
 function guidance(rule) {
   const base = "https://docs.oracle.com/en-us/iaas/Content/";
   if (rule.id === "lb-direct-certificate") return base + "Balance/Tasks/managingcertificates.htm";
   if (rule.source === "OCI Limits") return base + "General/service-limits/overview.htm";
-  if (rule.cis) return base + "Security/Reference/configuration_security.htm";
+
   return base + "CloudAdvisor/Concepts/" + ({Cost:"recommendations-costmanagement.htm",
+    Availability:"recommendations-highavailability.htm", "Operational excellence":"recommendations-costmanagement.htm",
     Performance:"recommendations-performance.htm"}[rule.category] || "view-recommendations.htm");
 }
 
@@ -23,6 +29,19 @@ export function AdvisoryRules({ api, RuleRow }) {
   const [rules, setRules] = useState([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [issues,setIssues] = useState(null);
+  const [diagnosticError,setDiagnosticError] = useState("");
+  const [showDiagnostics,setShowDiagnostics] = useState(false);
+  const [refresh,setRefresh] = useState(0);
+  useEffect(()=>{
+    if (!showDiagnostics) return;
+    const controller = new AbortController();
+    setDiagnosticError(""); setIssues(null);
+    api("GET","advisory-rules?diagnostics=1",undefined,controller.signal)
+      .then(data=>{if(!controller.signal.aborted)setIssues(data.issues);})
+      .catch(e=>{if(!controller.signal.aborted)setDiagnosticError(e.message);});
+    return ()=>controller.abort();
+  },[api,refresh,showDiagnostics]);
   useEffect(() => {
     let active = true;
     api("GET", "advisory-rules").then(data => { if (active) setRules(data.rules); })
@@ -33,17 +52,23 @@ export function AdvisoryRules({ api, RuleRow }) {
     setSaving(true); setError("");
     try {
       const data = await api("PUT", "advisory-rules", {id:rule.id, enabled:!rule.enabled});
-      setRules(data.rules);
+      setRules(data.rules); setRefresh(n=>n+1);
     } catch (e) { setError(e.message); }
     finally { setSaving(false); }
   }
   return <div>{error && <p role="alert">{error}</p>}
     {!rules.length && !error && <Pending>Loading advisory rules…</Pending>}
-    <div className="rulelist">{rules.map(state => {
-      const rule = byId.get(state.id) || state;
-      return <RuleRow key={rule.id} id={rule.id} name={rule.title} kind="Advisory" on={state.enabled}
+    <details onToggle={e=>setShowDiagnostics(e.currentTarget.open)}><summary>Scan diagnostics{issues ? " ("+issues.length+")" : ""}</summary>
+      {diagnosticError ? <p role="alert">{diagnosticError}</p> : issues === null ? <Pending>Checking scan reports…</Pending> :
+        issues.length ? <ul>{issues.map(message=><li key={message}>{message}</li>)}</ul> : <p>No scan issues reported.</p>}
+      <button className="btn ghost sm" onClick={()=>setRefresh(n=>n+1)}>Refresh diagnostics</button>
+    </details>
+    <div className="rulelist">{rules.filter(state=>byId.has(state.id)).map(state => {
+      const rule = byId.get(state.id);
+      return <RuleRow key={rule.id} id={rule.id} name={ruleName(rule)} kind="Advisory" on={state.enabled}
         onToggle={()=>toggle(state)} disabled={saving} toggleTitle={state.enabled ? "Disable advisory rule" : "Enable advisory rule"}>
-        <p>{rule.check || rule.title}</p><p>{rule.why}</p>
+        <dl className="grant-policy"><dt>What it checks</dt><dd>{rule.check}</dd>
+          <dt>Why it matters</dt><dd>{rule.why}</dd><dt>Recommended action</dt><dd>{rule.action}</dd></dl>
       </RuleRow>;
     })}</div></div>;
 }
@@ -53,12 +78,12 @@ function typeOf(row) {
 }
 
 const columns = [
-  {key:"name",label:"Name",w:18,get:r=>r.name},
+  {key:"name",label:"Name",w:25,get:r=>ruleName(byId.get(r.rule_id))},
+  {key:"resource",label:"Resource",w:18,get:r=>r.name || r.id},
   {key:"ocid",label:"OCID",w:12,get:r=>r.id,render:r=><ResourceOcid short showName={false} id={r.id} region={r.region}/>},
-  {key:"rule",label:"Advisory rule",w:25,get:r=>byId.get(r.rule_id)?.title || r.rule_id},
   {key:"type",label:"Resource type",w:11,get:typeOf},
-  {key:"compartment",label:"Compartment",w:12,get:r=>r.compartment,
-    render:r=>r.compartment?.startsWith("ocid1.") ? <ResourceOcid id={r.compartment} short region={r.region}/> : r.compartment || "—"},
+  {key:"compartment",label:"Compartment",w:12,get:compartment,
+    render:r=>compartment(r).startsWith("ocid1.") ? <ResourceOcid id={compartment(r)} short region={r.region}/> : compartment(r)},
   {key:"region",label:"Region",w:11,get:r=>r.region},
   {key:"savings",label:"Monthly savings",w:11,get:r=>r.facts?.[savingsLabel] || "",render:r=>r.facts?.[savingsLabel] || "—"}
 ];
@@ -98,7 +123,19 @@ function PrivilegedLinks({api, id, actors}) {
 }
 
 function AdvisoryDetail({row, api, Drawer, ResourceTimeline, indexed, changeOverrides, onActivity, onChange,
-  trackers, onTrackerChanged, onResource, onClose}) {
+  trackers, onTrackerChanged, onResource, review, onReviewed, onClose}) {
+  const [editing,setEditing] = useState(false);
+  const [reason,setReason] = useState("");
+  const [saving,setSaving] = useState(false);
+  const [reviewError,setReviewError] = useState("");
+  async function saveReview() {
+    setSaving(true);setReviewError("");
+    try {
+      const result=await api("POST","advisory-findings",{rule:row.rule_id,resource:row.id || row.keyId,
+        state:review ? "Active" : "Suppressed",reason:reason.trim()});
+      onReviewed(result.key,result.review);onClose();
+    } catch (error) {setReviewError(error.message);setSaving(false);}
+  }
   const rule = byId.get(row.rule_id);
   const [actors,setActors] = useState("[]");
   const resource = useMemo(()=>({id:row.id, name:row.name, resource_type:typeOf(row), region:row.region}),[row]);
@@ -106,12 +143,21 @@ function AdvisoryDetail({row, api, Drawer, ResourceTimeline, indexed, changeOver
   const facts = Object.entries(row.facts || {}).filter(([label])=>label!==savingsLabel);
   const evidence = row.evidence && row.evidence !== rule.why && !row.evidence.startsWith("OCI Cloud Advisor reports a pending recommendation");
   return <Drawer wide dismissOutside onClose={onClose}>
-    <h2>{row.name}</h2><p className="mute">{[typeOf(row),row.region].filter(Boolean).join(" · ")}</p>
+    <h2>{ruleName(rule)}</h2><p className="mute">{[row.name,typeOf(row),row.region].filter(Boolean).join(" · ")}</p>
     <div className="resource-ocid-line"><ResourceOcid id={row.id} name={row.name} region={row.region}/></div>
     {hasOcid && indexed && onResource && <button className="btn ghost sm" onClick={()=>{onClose();onResource(row.id);}}>View in Resources</button>}
-    <div className="sec">Advisory finding</div><strong>{rule.title}</strong><p>{rule.check}</p>
+    <div className="sec">Advisory finding</div><p>{rule.check}</p>
+    <div className="row"><strong>{review ? "Suppressed" : "Active"}</strong>
+      {!editing && <button className="btn ghost sm" onClick={()=>review ? saveReview() : setEditing(true)} disabled={saving}>
+        {review ? "Restore to active" : "Suppress finding"}</button>}</div>
+    {review && <p>{review.reason} · {review.by} · {new Date(review.at).toLocaleString()}</p>}
+    {editing && <form onSubmit={e=>{e.preventDefault();saveReview();}}>
+      <label>Suppression reason <input required maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} /></label>
+      <button className="btn" disabled={saving || !reason.trim()}>Save suppression</button>
+      <button type="button" className="btn ghost" disabled={saving} onClick={()=>setEditing(false)}>Cancel</button></form>}
+    {reviewError && <p role="alert">{reviewError}</p>}
     <dl className="grant-policy">
-      {row.compartment && <><dt>Compartment</dt><dd><ResourceOcid id={row.compartment_id || row.compartment} name={row.compartment} region={row.region}/></dd></>}
+      <dt>Compartment</dt><dd>{row.compartment_id || row.compartment?.startsWith("ocid1.") ? <ResourceOcid id={row.compartment_id || row.compartment} name={row.compartment} region={row.region}/> : compartment(row)}</dd>
       <dt>Source</dt><dd>{rule.source}</dd>
       {row.observed && <><dt>Last observed</dt><dd>{new Date(row.observed).toLocaleString()}</dd></>}
       {row.facts?.[savingsLabel] && <><dt>Estimated monthly savings</dt><dd>{row.facts[savingsLabel]} · OCI Cloud Advisor estimate</dd></>}
@@ -138,7 +184,10 @@ export function CloudAdvisor({api, Table, search="", savedView, ...detailProps})
   const [id,setId] = useState("");
   const [ruleStates,setRuleStates] = useState(null);
   const [rows,setRows] = useState([]);
-  const [errors,setErrors] = useState([]);
+  const [category,setCategory] = useState("All");
+  const [status,setStatus] = useState("Active");
+  const [reviews,setReviews] = useState(null);
+  const [failed,setFailed] = useState(false);
   const [unavailable,setUnavailable] = useState([]);
   const [busy,setBusy] = useState(true);
   const [attempt,setAttempt] = useState(0);
@@ -146,8 +195,7 @@ export function CloudAdvisor({api, Table, search="", savedView, ...detailProps})
   useEffect(()=>{
     const controller = new AbortController();
     const {signal} = controller;
-    setRows([]); setErrors([]); setUnavailable([]); setBusy(true);
-    const warn = messages => {if (!signal.aborted) setErrors(old=>[...new Set([...old,...messages])]);};
+    setRows([]); setReviews(null); setFailed(false); setUnavailable([]); setBusy(true);
     async function load(source) {
       let cursor = "";
       const visited = new Set();
@@ -164,29 +212,56 @@ export function CloudAdvisor({api, Table, search="", savedView, ...detailProps})
           setId(previous=>enabled.has(previous) ? previous : "");
         }
         if (data.unavailable?.length) setUnavailable(old=>old.concat(data.unavailable));
-        const entries = data.items.filter(r=>byId.has(r.rule_id)).map(r=>({...r,key:JSON.stringify([r.rule_id,r.key || r.id])}));
+        const entries = data.items.filter(r=>byId.has(r.rule_id)).map(r=>({...r,keyId:r.key,key:r.rule_id+"|"+(r.id || r.key)}));
         setRows(old=>old.concat(entries));
-        if (data.errors?.length) warn(data.errors);
+
         cursor = data.next || "";
       } while (cursor && !signal.aborted);
     }
-    Promise.all(sources.map(source=>load(source).catch(e=>warn([source+" · "+e.message]))))
-      .then(()=>{if (!signal.aborted) setBusy(false);});
+    const readReviews = api("GET","advisory-findings?reviews=1",undefined,signal)
+      .then(data=>{
+        if (!data.items || typeof data.items !== "object" || Array.isArray(data.items)) throw Error("Unable to read advisory reviews.");
+        if (!signal.aborted) setReviews(data.items);
+      });
+    Promise.allSettled([...sources.map(load),readReviews]).then(results=>{
+      if (!signal.aborted) {setFailed(results.some(result=>result.status==="rejected"));setBusy(false);}
+    });
     return ()=>controller.abort();
   },[api,attempt]);
-  const listed = useMemo(()=>id ? rows.filter(r=>r.rule_id===id) : rows,[id,rows]);
-  const options = [{value:"",label:"All advisory rules"},...catalog.filter(r=>!ruleStates || ruleStates.has(r.id))
-    .map(r=>({value:r.id,label:r.title,keywords:[r.id,r.category,r.cis || ""].join(" ")})).sort((a,b)=>a.label.localeCompare(b.label))];
-  const view = savedView && {...savedView,values:{...savedView.values,advisoryRule:id},apply:v=>{
-    setId(byId.has(v.advisoryRule) && (!ruleStates || ruleStates.has(v.advisoryRule)) ? v.advisoryRule : "");savedView.apply(v);
+  const listed = useMemo(()=>{
+    const unique = new Map();
+    if (reviews) for (const row of rows) {
+      if (category !== "All" && byId.get(row.rule_id).category !== category) continue;
+      if (id && row.rule_id !== id) continue;
+      if (Boolean(reviews[row.key]) === (status === "Suppressed")) unique.set(row.key,row);
+    }
+    return [...unique.values()];
+  },[rows,reviews,category,id,status]);
+  const options = [{value:"",label:"All advisory rules"},...advisoryRules
+    .filter(r=>(category==="All" || r.category===category) && (!ruleStates || ruleStates.has(r.id)))
+    .map(r=>({value:r.id,label:ruleName(r),keywords:r.id})).sort((a,b)=>a.label.localeCompare(b.label))];
+  const view = savedView && {...savedView,values:{...savedView.values,advisoryRule:id,advisoryCategory:category,advisoryStatus:status},apply:v=>{
+    const group=categories.includes(v.advisoryCategory) ? v.advisoryCategory : "All";
+    const rule=byId.get(v.advisoryRule);
+    setCategory(group);setStatus(v.advisoryStatus==="Suppressed" ? "Suppressed" : "Active");
+    setId(rule && (group==="All" || rule.category===group) && (!ruleStates || ruleStates.has(rule.id)) ? rule.id : "");
+    savedView.apply(v);
   }};
+  function reviewed(key,review) {
+    setReviews(old=>{const updated={...old};if(review) updated[key]=review;else delete updated[key];return updated;});
+  }
   return <section><h2>Cloud Advisor</h2>
+    <div className="view-toggle" role="group" aria-label="Advisory category">{categories.map(group=>
+      <button key={group} aria-pressed={category===group} onClick={()=>{setCategory(group);setId("");}}>{group}</button>)}</div>
     <div className="advisor-filters"><TimelinePicker label="Advisory rule" value={id} options={options} onChange={setId} searchPlaceholder="Search advisory rules…"/>
       {busy && <Pending>Loading advisory findings…</Pending>}</div>
-    {errors.length > 0 && <details className="err"><summary>Some advisory data is unavailable ({errors.length})</summary>
-      <ul>{errors.map(e=><li key={e}>{e}</li>)}</ul><button className="btn ghost sm" onClick={()=>setAttempt(n=>n+1)}>Retry</button></details>}
-    <Table savedView={view} cols={columns} rows={listed} q={search} exportName={errors.length ? "Cloud Advisor – available findings" : "Cloud Advisor"} onRow={setDetail}
-      scope={id} loading={busy} empty={busy ? "Loading findings…" : unavailable.includes(id) ? "OCI Cloud Advisor did not supply this recommendation for the tenancy." : errors.length ? "No matches in the available results." : "No matching advisory findings."}/>
-    {detail && <AdvisoryDetail key={detail.key} row={detail} api={api} {...detailProps} onClose={()=>setDetail(null)}/>}
+    <div className="view-toggle" role="group" aria-label="Advisory status">{["Active","Suppressed"].map(value=>
+      <button key={value} aria-pressed={status===value} onClick={()=>setStatus(value)}>{value}</button>)}</div>
+    {failed && <p role="alert">Some findings could not be loaded. <button className="btn ghost sm" onClick={()=>setAttempt(n=>n+1)}>Retry</button></p>}
+    <Table savedView={view} cols={columns} rows={listed} q={search} exportName="Cloud Advisor" onRow={setDetail}
+      scope={JSON.stringify([category,id,status])} loading={busy} historyError={failed}
+      empty={busy ? "Loading findings…" : failed ? "Search is incomplete." : unavailable.includes(id) ? "OCI Cloud Advisor did not supply this recommendation for the tenancy." : "No matching "+status.toLowerCase()+" advisory findings."}/>
+    {detail && <AdvisoryDetail key={detail.key} row={detail} api={api} {...detailProps} review={reviews?.[detail.key]}
+      onReviewed={reviewed} onClose={()=>setDetail(null)}/>}
   </section>;
 }

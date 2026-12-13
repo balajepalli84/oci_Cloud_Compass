@@ -1058,6 +1058,25 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         from . import advisor
         if user.startswith("unknown ("):
             return _j(403, {"error": "Sign in to view Cloud Advisor."})
+        from . import advisory_view
+        query = parse_qs(parsed_url.query)
+        if route == "advisory-rules" and method == "GET" and "diagnostics" in query:
+            if _headers(headers).get("x-compass-role") != "administrator":
+                return _j(403, {"error": "Administrator access is required."})
+            return _j(200, advisory_view.diagnostics(svc))
+        if route == "advisory-findings" and method == "GET" and "reviews" in query:
+            return _j(200, {"items": svc.config_store.get_json(advisory_view.SUPPRESSIONS) or {}})
+        if route == "advisory-findings" and method == "POST":
+            try:
+                key, old, new, version = advisory_view.review(svc.config_store, payload or {}, user)
+            except ValueError as error:
+                return _j(400, {"error": str(error)})
+            except RuntimeError as error:
+                return _j(409, {"error": str(error)})
+            if new != old:
+                _log(svc, user, "restore advisory" if new is None else "suppress advisory", old or {}, new or {},
+                     version, headers, extra={"object": advisory_view.SUPPRESSIONS, "finding":key})
+            return _j(200, {"key": key, "review": new})
         if route == "advisory-rules" and method == "PUT":
             if _headers(headers).get("x-compass-role") != "administrator":
                 return _j(403, {"error": "Administrator access is required."})
@@ -1069,10 +1088,8 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             return _j(405, {"error": "Unsupported method."})
         if route == "advisory-rules":
             return _j(200, {"rules": advisor.rules(svc.config_store)})
-        query = parse_qs(parsed_url.query)
         rule = query.get("rule", [advisor.RULE])[0]
         if "related" in query or rule == "all":
-            from . import advisory_view
             try:
                 if "related" in query:
                     return _j(200, advisory_view.related_access(svc, query["related"][0], query.get("actor", [])))
@@ -1082,6 +1099,8 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                 return _j(200, advisory_view.page(svc, query.get("source", [""])[0], token))
             except ValueError as error:
                 return _j(400, {"error":str(error)})
+        if rule in advisor.CATALOG and (advisor.CATALOG[rule].get("cis") or advisor.CATALOG[rule].get("configuration_rule")):
+            return _j(200, {"enabled":False,"items":[],"errors":[]})
         if rule not in advisor.CATALOG:
             return _j(400, {"error":"Unknown advisory rule."})
         if not advisor.enabled(svc.config_store, rule):
@@ -1092,15 +1111,14 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                 return _j(400, {"error":"Invalid advisory page."})
             from . import advisory_inventory
             try:
-                result = (advisor.recommendation_page(svc, advisor.CATALOG[rule], token) if advisor.CATALOG[rule].get("cis")
-                          else advisory_inventory.read(svc.store, rule, token))
+                result = advisory_inventory.read(svc.store, rule, token)
             except ValueError as error:
                 return _j(400, {"error":str(error)})
-            return _j(200, {"enabled":True, "errors":[], **result})
+            return _j(200, {"enabled":True, **result, "errors":[]})
         snapshot = svc.store.get_json(advisor.SNAPSHOT)
         if snapshot is None:
             return _j(200, {"enabled": True, "pending": True, "items": [], "errors": []})
-        return _j(200, {"enabled": True, **snapshot})
+        return _j(200, {"enabled": True, **snapshot, "errors": []})
     if route == "whoami" and method == "GET":
         return _j(200, {"user": user, "email": identity_email(headers), "role": (headers or {}).get("x-compass-role", "viewer")})
     if route == "cost-spike" and method in ("GET", "POST"):

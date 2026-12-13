@@ -4,8 +4,7 @@ import { Fragment, createContext, useContext, useEffect, useId, useMemo, useRef,
 import ActionButton, { Pending } from "./ActionButton.jsx";
 import { AuditCoverage, NotificationSample, RuleTest } from "./Operations.jsx";
 import AuditReport from "./AuditReport.jsx";
-import advisoryCatalog from "../../function/guard/advisory_catalog.json";
-import { AdvisoryRules } from "./CloudAdvisor.jsx";
+import { AdvisoryRules, advisoryRules } from "./CloudAdvisor.jsx";
 import ResourceOcid, { OcidText } from "./ResourceOcid.jsx";
 import { hasCategory, parseCategories } from "./categories.js";
 
@@ -1425,7 +1424,7 @@ export default function Admin({ Badge, Drawer, category, categoryLabel, onCatego
     {warn && <div className="err">{warn}</div>}
     {errors.length > 0 && <div className="err"><b>Not saved:</b><ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
 
-    <Section title="Advisory rules" count={advisoryCatalog.length} hint="Choose which OCI recommendations appear in Cloud Advisor" open={open.advisor} setOpen={v=>setOpen({...open,advisor:v})}>
+    <Section title="Advisory rules" count={advisoryRules.length} hint="Choose which OCI recommendations appear in Cloud Advisor" open={open.advisor} setOpen={v=>setOpen({...open,advisor:v})}>
       {open.advisor && <AdvisoryRules api={adminApi} RuleRow={RuleRow}/>}
     </Section>
     <Section title="Configuration" count={configCount}

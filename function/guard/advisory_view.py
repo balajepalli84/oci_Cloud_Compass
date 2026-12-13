@@ -1,9 +1,11 @@
 """Read enabled advisory findings from their published inventories."""
+import json
 import re
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
+from datetime import datetime, timezone
 
 from . import advisor, advisory_inventory, high_risk_items, privileged_access, viewer
 
@@ -34,32 +36,12 @@ def page(svc, source, token):
             return {"items":[], "rule_ids":list(enabled)}
         snapshot = svc.store.get_json(advisor.SNAPSHOT)
         if snapshot is None:
-            return {"items":[], "rule_ids":list(enabled), "errors":["Certificate inventory has not run yet."]}
+            return {"items":[], "rule_ids":list(enabled)}
         rows, after = _window(snapshot["items"], snapshot["started"], token)
-        return {"items":_tag(rows, advisor.RULE, snapshot["started"]), "next":after, "rule_ids":list(enabled),
-                "errors":snapshot.get("errors", []) if not token else []}
+        return {"items":_tag(rows, advisor.RULE, snapshot["started"]), "next":after, "rule_ids":list(enabled)}
     if source == "security":
-        controls = {r["cis"]: r for r in enabled.values() if r.get("cis")}
-        if not controls:
-            return {"items":[]}
-        snapshot = svc.store.get_json(viewer.OVERVIEW_SNAPSHOT)
-        if snapshot is None:
-            return {"items":[], "errors":["The security scan has not published findings yet."]}
-        matching = [r for r in snapshot["findings"] if r.get("rule_id") in controls]
-        rows, after = _window(matching, snapshot["built_at"], token)
-        visible = viewer.apply_suppressions(svc, {"findings":rows})["findings"]
-        issues = []
-        if not token:
-            scan = svc.store.get_json(viewer.CIS_SCAN_SNAPSHOT) or {}
-            reasons = {item["rule_id"]:item["reason"] for item in scan.get("unassessed", [])}
-            for code, rule in controls.items():
-                if scan.get("outcomes", {}).get(code) in (None, "Incomplete"):
-                    issues.append(rule["title"] + " — " + reasons.get(code, "The latest scan has no complete assessment."))
-        return {"items":[{"key":r["key"], "id":r["resource_id"], "name":r.get("resource_name") or r["resource_id"],
-                          "region":r.get("region"), "compartment":r.get("compartment_path"),
-                          "rule_id":controls[r["rule_id"]]["id"], "resource_type":r.get("resource_type"),
-                          "observed":r.get("lastSeen") or snapshot["built_at"], "evidence":r.get("message")}
-                         for r in visible if r["status"] in ("OPEN", "NEW")], "next":after, "errors":issues}
+        # Older portal builds may still request the retired configuration feed.
+        return {"items":[]}
     if source != "native":
         raise ValueError("Unknown advisory source.")
     rule_ids = [rid for rid,r in advisor.CATALOG.items() if rid != advisor.RULE and not r.get("cis")]
@@ -67,27 +49,82 @@ def page(svc, source, token):
     if not number.isascii() or not number.isdecimal() or len(number) > 3 or int(number) >= len(rule_ids):
         raise ValueError("Invalid advisory cursor.")
     index = int(number)
-    items, errors, unavailable = [], [], []
+    items, unavailable = [], []
+    excluded = {}
     for _ in range(5):
         if index == len(rule_ids):
             break
         rid = rule_ids[index]
         if rid in enabled:
             result = advisory_inventory.read(svc.store, rid, cursor or None)
-            items.extend(_tag(result["items"], rid, result.get("started")))
-            if not cursor:
-                if result.get("unavailable"):
-                    unavailable.append(rid)
-                errors.extend(enabled[rid]["title"] + " — " + msg for msg in result.get("errors", []))
-                if result.get("pending"):
-                    errors.append(enabled[rid]["title"] + " — Waiting for the first scan.")
+            rows = result["items"]
+            overlap = enabled[rid].get("overlap_rule")
+            if rows and overlap:
+                if overlap not in excluded:
+                    snapshot = svc.store.get_json(viewer.OVERVIEW_SNAPSHOT) or {}
+                    excluded[overlap] = {f.get("resource_id") for f in snapshot.get("findings", [])
+                                         if f.get("rule_id") == overlap and f.get("resource_id")}
+                rows = [row for row in rows if row.get("id") not in excluded[overlap]]
+            items.extend(_tag(rows, rid, result.get("started")))
+            if not cursor and result.get("unavailable"):
+                unavailable.append(rid)
             cursor = result.get("next")
             if cursor:
                 continue
         index += 1
         cursor = None
-    return {"items":items, "errors":errors, "unavailable":unavailable,
+    return {"items":items, "unavailable":unavailable,
             "next":f"{index}|{cursor or ''}" if index < len(rule_ids) else None}
+
+
+SUPPRESSIONS = "advisory/suppressions.json"
+
+
+def review(store, payload, user):
+    if not isinstance(payload, dict):
+        raise ValueError("Choose an advisory finding.")
+    rule = payload.get("rule")
+    target = payload.get("resource")
+    state = payload.get("state")
+    reason = payload.get("reason", "")
+    if (not isinstance(rule, str) or rule not in advisor.CATALOG or advisor.CATALOG[rule].get("cis")
+            or advisor.CATALOG[rule].get("configuration_rule") or not isinstance(target, str)
+            or not 0 < len(target.strip()) <= 1024 or state not in ("Active", "Suppressed")
+            or not isinstance(reason, str) or len(reason) > 1000 or (state == "Suppressed" and not reason.strip())):
+        raise ValueError("Choose an advisory finding and enter a suppression reason.")
+    key = rule + "|" + target
+    for _ in range(3):
+        raw, version = store.get_with_etag(SUPPRESSIONS)
+        items = json.loads(raw) if raw else {}
+        old = items.get(key)
+        if (state == "Suppressed") == bool(old):
+            return key, old, old, version
+        if state == "Suppressed":
+            items[key] = {"reason": reason.strip(), "by": user, "at": datetime.now(timezone.utc).isoformat()}
+        else:
+            del items[key]
+        body = json.dumps(items, separators=(",", ":"))
+        if (store.put_if_match(SUPPRESSIONS, body, version) if version else store.put_new(SUPPRESSIONS, body)):
+            return key, old, items.get(key), version
+    raise RuntimeError("Advisory reviews changed concurrently. Retry the update.")
+
+
+def diagnostics(svc):
+    scan = svc.store.get_json(viewer.CIS_SCAN_SNAPSHOT) or {}
+    issues = [f"{r['rule_id']} — {r['reason']}" for r in scan.get("unassessed", [])
+              if r.get("reason") and r.get("rule_id")]
+    def inspect(rule):
+        local = rule["id"] == advisor.RULE
+        path = advisor.SNAPSHOT if local else f"{advisory_inventory.PREFIX}/{rule['id']}.json"
+        doc = svc.store.get_json(path) or {}
+        messages = list(doc.get("errors", []))
+        if not messages and not (doc.get("started") if local else doc.get("pages")):
+            messages.append("Waiting for the first inventory.")
+        return [rule["title"] + " — " + msg for msg in messages]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for group in pool.map(inspect, [r for r in advisor.rules(svc.config_store) if r["enabled"]]):
+            issues.extend(group)
+    return {"issues": list(dict.fromkeys(issues))}
 
 
 def _access_index(svc):

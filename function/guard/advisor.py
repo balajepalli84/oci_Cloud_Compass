@@ -18,7 +18,8 @@ CATALOG = {r["id"]: r for r in json.loads(Path(__file__).with_name("advisory_cat
 
 def rules(store):
     settings = store.get_json(SETTINGS) or {}
-    return [dict(rule, enabled=settings.get(key, True)) for key, rule in CATALOG.items()]
+    return [dict(rule, enabled=settings.get(key, True)) for key, rule in CATALOG.items()
+            if not rule.get("cis") and not rule.get("configuration_rule")]
 
 
 def enabled(store, rule=RULE):
