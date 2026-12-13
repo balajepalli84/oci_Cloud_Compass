@@ -53,3 +53,17 @@ def test_viewer_page_embeds_same_settings_as_health(monkeypatch):
         assert embedded and json.loads(embedded[1]) == health
         assert health["overview_direct"] == (path == "/admin")
         assert "</script><unsafe>" not in page
+
+
+def test_resource_response_sends_only_relevant_rule_definitions(monkeypatch):
+    resource = "ocid1.user.oc1..example"
+    row = {"key":"A|"+resource,"metadata":{"rule_id":"A"}}
+    store = SimpleNamespace(current_findings_ready=True,resource_findings=lambda rid,after:([row],None))
+    svc = SimpleNamespace(v3_reader=True,store=store)
+    monkeypatch.setattr(viewer,"read_manual_states",lambda *args,**kwargs:{})
+    monkeypatch.setattr(viewer,"rule_info",lambda *_:{"A":{"name":"Current"},"B":{"name":"Unrelated"}})
+    url="/admin/api/data?part=findings&history=1&current=1&days=all&resource="+resource
+    status,_,body=viewer.serve(svc,"GET",url)
+    assert status==200 and set(json.loads(body)["rules"])=={"A"}
+    store.resource_findings=lambda rid,after:([row],"next")
+    assert set(json.loads(viewer.serve(svc,"GET",url)[2])["rules"])=={"A","B"}

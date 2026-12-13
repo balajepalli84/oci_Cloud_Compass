@@ -1275,8 +1275,12 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
                         if history_days:
                             lower = datetime.now(timezone.utc).date() - timedelta(days=history_days - 1)
                             rows = [row for row in rows if (row.get("lastSeen") or "")[:10] >= lower.isoformat()]
-                        manual = read_manual_states(svc, allow_cache=True)
-                        page = {"current": rows, "rules": {} if after else rule_info(svc, {}),
+                        manual = read_manual_states(svc, allow_cache=True) if rows else {}
+                        rules = rule_info(svc, {}) if not after and (rows or cursor) else {}
+                        if rules and not cursor:
+                            wanted = {row["metadata"]["rule_id"] for row in rows}
+                            rules = {rid:definition for rid,definition in rules.items() if rid in wanted}
+                        page = {"current": rows, "rules": rules,
                                 "manual": {row["key"]: manual[row["key"]] for row in rows if row["key"] in manual},
                                 "next": {"after": cursor} if cursor else None}
                     elif q.get("search") == ["1"] and hasattr(svc.store, "search_current_findings"):

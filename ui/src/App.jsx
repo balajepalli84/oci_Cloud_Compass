@@ -753,7 +753,7 @@ function ResourceDrawer({ r, tracker, onClose, openFinding, onTrackerChanged, lo
         r.region, r.compartment_path && compLabel(r.compartment_path)].filter(Boolean).join(" · ")}</div>
       <div className="resource-ocid-line"><ResourceOcid id={r.id} name={r.name} region={r.region} /></div>
       {onTrackerChanged && <ResourceTracker key={r.id} resourceId={r.id} resourceName={r.name} tracker={tracker} api={adminApi} onChanged={onTrackerChanged} />}
-      <div className="sec">Findings ({r.findings.length})</div>
+      <div className="sec">Findings ({r.findingsIncomplete ? "partial" : r.findings.length})</div>
       {r.findings.length ? (
         <table><tbody>{r.findings.map((f) => (
           <tr key={f.key}>
@@ -764,7 +764,7 @@ function ResourceDrawer({ r, tracker, onClose, openFinding, onTrackerChanged, lo
                 <button className="btn ghost" onClick={() => openFinding(f, "suppress")}>Suppress</button>}
             </div></td>
           </tr>))}</tbody></table>
-      ) : <div className="mute">No findings in the loaded period.</div>}
+      ) : <div className="mute">{r.findingsIncomplete ? "Findings for this resource are still incomplete." : "No findings in the loaded period."}</div>}
       <ResourceTimeline key={r.id} resource={r} loadHistory={loadHistory} changeOverrides={changeOverrides} />
     </Drawer>
   );
@@ -958,11 +958,11 @@ const RESOURCE_COLS = [
   { key: "ocid", label: "OCID", w: 11, get: (r) => r.id, render: (r) => <span className="mono">{shortOcid(r.id)}</span> },
   { key: "comp", label: "Compartment", w: 16, get: (r) => compLabel(r.compartment_path) },
   { key: "region", label: "Region", w: 9, get: (r) => r.region },
-  { key: "worst", label: "Severity", w: 9, get: (r) => (r.worst >= 0 ? sevName(r.worst) : "none"), sort: (r) => r.worst, render: (r) => (r.worst >= 0 ? <Badge v={sevName(r.worst)} /> : <span className="mute">none</span>) },
-  { key: "open", label: "Open", w: 5, get: (r) => r.openFindings, sort: (r) => r.openFindings },
-  { key: "all", label: "Findings", w: 7, get: (r) => r.findings.length, sort: (r) => r.findings.length },
-  { key: "chg", label: "Changes", w: 7, get: (r) => r.changes.length, sort: (r) => r.changes.length },
-  { key: "last", label: "Last change", w: 8, get: (r) => fmtS(r.lastChange), sort: (r) => r.lastChange || "" },
+  { key: "worst", label: "Severity", w: 9, get: (r) => r.findingsIncomplete ? "—" : r.worst >= 0 ? sevName(r.worst) : "none", sort: (r) => r.worst, render: (r) => r.findingsIncomplete ? "—" : r.worst >= 0 ? <Badge v={sevName(r.worst)} /> : <span className="mute">none</span> },
+  { key: "open", label: "Open", w: 5, get: (r) => r.findingsIncomplete ? "—" : r.openFindings, sort: (r) => r.openFindings },
+  { key: "all", label: "Findings", w: 7, get: (r) => r.findingsIncomplete ? "—" : r.findings.length, sort: (r) => r.findings.length },
+  { key: "chg", label: "Changes", w: 7, get: (r) => r.changesIncomplete ? "—" : r.changes.length, sort: (r) => r.changes.length },
+  { key: "last", label: "Last change", w: 8, get: (r) => r.changesIncomplete ? "—" : fmtS(r.lastChange), sort: (r) => r.lastChange || "" },
 ];
 
 
@@ -1388,12 +1388,13 @@ export default function App() {
   const [exactResult,setExactResult] = useState(null);
   const exactKey = JSON.stringify([exactId,days,manualRefresh]);
   const exact = exactResult?.key === exactKey ? exactResult : null;
+  const exactBusy = !!exactId && (!exact || exact.pending.length > 0);
+  const exactError = Object.entries(exact?.failures || {}).map(([section,reason])=>section+" — "+reason).join(" ");
   useEffect(()=>{
     if (!exactId) return;
     const controller = new AbortController();
-    const timer = setTimeout(()=>loadExactResource(exactId,days,controller.signal)
-      .then(parts=>{if(!controller.signal.aborted)setExactResult({key:exactKey,parts});})
-      .catch(e=>{if(!controller.signal.aborted)setExactResult({key:exactKey,error:e.message});}),200);
+    const timer = setTimeout(()=>loadExactResource(exactId,days,controller.signal,
+      result=>setExactResult({key:exactKey,...result})),200);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[exactKey]);
   const requestingSuppressed = live && Boolean(manualView) && !exactId;
@@ -1432,7 +1433,13 @@ export default function App() {
     const model = finishModel(rows, changes.filter((c) => !c.suppressed), { ...(f ? f.meta : {}), loadedAt: loaded }, visibleActivity);
     model.suppressedChanges = changes.filter((c) => c.suppressed);
     model.ignoredActivity = activity.filter((row) => row.ignoredMatches.length > 0);
-    for (const row of model.resources) row.tracker = trackers?.[row.id];
+    for (const row of model.resources) {
+      row.tracker = trackers?.[row.id];
+      if (exactId && exact) {
+        row.findingsIncomplete = exact.pending.includes("findings") || !!exact.failures.findings;
+        row.changesIncomplete = exact.pending.includes("changes") || !!exact.failures.changes;
+      }
+    }
     return model;
   }, [live, sm, parts, exactId, exact, loaded, supp, trackers, categoryRules, ignoredFieldSet, changeOverrides, suppressedResults, requestingSuppressed, manualView, days]);
   const categories = useMemo(() => categoryOptions([
@@ -1579,6 +1586,10 @@ export default function App() {
   }, [live, tab, overviewHistoryReady, status.changes, status.activity, days]);
   useEffect(() => {                                                  // findings every 2 minutes, the heavy parts every 10
     if (!live || !sourcesFor(tab).length) return undefined;
+    if (exactId) {
+      const refresh = setInterval(()=>setManualRefresh(n=>n+1),120000);
+      return ()=>clearInterval(refresh);
+    }
     const a = setInterval(() => {
       if (tab === "findings") {
         if (!fromOverview && !suppressedFindingsOnly && !olderFindingsRequested.current && !searchText && !searchCompartment) {
@@ -1592,7 +1603,7 @@ export default function App() {
       quiet: true, only: ["changes", "activity"].filter((name) => !olderHistoryRequested.current.has(name)),
     }), 600000);
     return () => { clearInterval(a); if (b) clearInterval(b); };
-  }, [live, days, inAdmin, inFinOps, tab, searchKey, searchText, searchCompartment, fromOverview, suppressedFindingsOnly]);
+  }, [live, days, inAdmin, inFinOps, tab, exactId, searchKey, searchText, searchCompartment, fromOverview, suppressedFindingsOnly]);
   useEffect(() => {
     if (!live || tab !== "findings") return;
     const requestKey = searchKey ? `${days}:${searchKey}` : "";
@@ -1841,8 +1852,15 @@ export default function App() {
       {tab === "findings" && <>
         <DataTable savedView={savedView} extraFilters={tableFilters} key="findings" findingStatus={{value:findingView,onChange:changeFindingStatus}} onBulk={adminSettings()?.enabled && findingView==="OPEN" ? items=>setSupp(s=>({...s,...items})) : undefined} exportName="Findings" rows={scopedFindings} cols={FINDING_COLS} q={q} rowText={findingText} onRow={setFinding} defaultSort={{ key: "sev", dir: -1 }} loading={snapshotFindings ? !overviewModel && !overviewError : live && (findingsLoading || searchTransition)} scope={`${category}:${days}:${findingView}:${snapshotFindings}:${searchKey}`} scoped={filteringScope} historyError={!snapshotFindings && (status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError))} more={!searchTransition && moreFindings} onMore={loadOlderFindings} onFilters={setFindingFilters} empty={`No ${findingView.toLowerCase()} findings match.`} findingsPaging />
       </>}
-      {exactId && exact?.error && <p role="alert">{exact.error} <button className="btn ghost" onClick={()=>setManualRefresh(n=>n+1)}>Retry</button></p>}
-      {tab === "resources" && <DataTable onFilters={setResourceFilters} savedView={savedView} extraFilters={tableFilters} key="resources" resourceSearch exportName="Resources" exportHistory={live && !exactId ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null} historyButtons={!exactId && historyButtons} rows={scopedResources} cols={RESOURCE_COLS} q={q} rowText={(r) => r.id} onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }} loading={exactId ? !exact : live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope} historyError={exactId ? !!exact?.error : status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)} more={!exactId && moreFindings} onMore={loadOlderFindings} empty={suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
+      {exactId && exactError && <p role="alert">Resource search is incomplete. {exactError} <button className="btn ghost" onClick={()=>setManualRefresh(n=>n+1)}>Retry</button></p>}
+      {tab === "resources" && <DataTable onFilters={setResourceFilters} savedView={savedView} extraFilters={tableFilters}
+        key="resources" resourceSearch exportName="Resources" exportHistory={live && !exactId ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null}
+        historyButtons={!exactId && historyButtons} rows={scopedResources} cols={RESOURCE_COLS} q={q} rowText={(r) => r.id}
+        onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }}
+        loading={exactId ? exactBusy : live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope}
+        historyError={exactId ? !!exactError : status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)}
+        more={!exactId && moreFindings} onMore={loadOlderFindings}
+        empty={exactId && exactError ? "Resource search is incomplete." : suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
       
       {browsingActivity && <>
         

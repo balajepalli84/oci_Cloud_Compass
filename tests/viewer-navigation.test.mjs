@@ -42,3 +42,32 @@ test("exact OCID search pages only the requested resource and preserves the date
   await loadExactResource(id,7,new AbortController().signal);
   assert.deepEqual(parts.sort(),["activity","changes","findings","findings"]);
 });
+
+test("exact search displays a resource before history completes and retains it on failure",async t=>{
+  const {loadExactResource}=await import("../ui/src/data.js");
+  const id="ocid1.user.oc1..example";
+  globalThis.window={location:{href:"https://example.test/admin/"}};
+  const previous=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=previous;delete globalThis.window;});
+  let fail,show;
+  const slow=new Promise((_,reject)=>{fail=reject;});
+  const found=new Promise(resolve=>{show=resolve;});
+  globalThis.fetch=async url=>{
+    const part=new URL(url).searchParams.get("part");
+    if (part==="changes") return slow;
+    if (part==="findings") return Response.json({current:[],rules:{},next:null});
+    return Response.json({rows:[{kind:"activity",event_id:"e",event_time:"2026-12-01",resource:{id}}],next:null});
+  };
+  let latest;
+  const done=loadExactResource(id,7,new AbortController().signal,update=>{
+    latest=update;
+    if (update.parts.activity.length) show(update);
+  });
+  const partial=await found;
+  assert.ok(partial.pending.includes("changes"));
+  fail(new Error("History unavailable"));
+  await done;
+  assert.equal(latest.parts.activity[0].resource.id,id);
+  assert.equal(latest.failures.changes,"History unavailable");
+  assert.deepEqual(latest.pending,[]);
+});

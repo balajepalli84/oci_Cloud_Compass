@@ -398,8 +398,14 @@ export function canLoadFindingByKey() {
   return Boolean(health.current_findings);
 }
 
-export async function loadExactResource(id, days, signal) {
+export async function loadExactResource(id, days, signal, onProgress) {
   const params = {days: days || "all"};
+  const parts = {findings:{rows:[],meta:{days,rules:{}}}, changes:[], activity:[]};
+  const pending = new Set(Object.keys(parts));
+  const failures = {};
+  function publish() {
+    if (!signal.aborted) onProgress?.({parts:{...parts},pending:[...pending],failures:{...failures}});
+  }
   async function pages(part) {
     const findings = part === "findings";
     const query = new URLSearchParams({...params, part, ...(findings
@@ -407,21 +413,35 @@ export async function loadExactResource(id, days, signal) {
     const rows = [];
     let rules = {};
     for (;;) {
-      const page = await getPart(query, undefined, undefined, AbortSignal.any([signal, AbortSignal.timeout(25000)]));
+      const pageSignal = AbortSignal.any([signal, AbortSignal.timeout(25000)]);
+      let page;
+      try { page = await getPart(query, undefined, undefined, pageSignal); }
+      catch (error) {
+        if (!signal.aborted && pageSignal.aborted) throw Error("The request timed out.");
+        throw error;
+      }
       if (findings) {
         if (!query.has("after")) rules = page.rules;
         rows.push(...page.current.map(f => historyFinding(f, rules, page.manual)));
-      } else rows.push(...page.rows);
+        parts.findings = {rows:[...rows],meta:{days,rules}};
+      } else {
+        rows.push(...page.rows);
+        parts[part] = part==="changes" ? foldChanges(rows) : foldActivity(rows);
+      }
       if (page.next == null) break;
+      publish();
       const after = findings ? page.next.after : page.after;
       if (!after || after === query.get("after")) throw new Error("Resource search could not advance.");
       query.set("after", after);
       if (!findings) query.set("cursor", String(page.next));
     }
-    return findings ? {rows,meta:{days,rules}} : rows;
   }
-  const [findings, changes, activity] = await Promise.all(["findings","changes","activity"].map(pages));
-  return {findings, changes:foldChanges(changes), activity:foldActivity(activity)};
+  await Promise.all([...pending].map(async part=>{
+    try { await pages(part); }
+    catch (error) { failures[part]=error.message; }
+    finally { pending.delete(part); publish(); }
+  }));
+  return parts;
 }
 
 export async function loadFindingByKey(key) {
