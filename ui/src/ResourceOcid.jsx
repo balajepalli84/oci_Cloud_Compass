@@ -1,3 +1,4 @@
+import {apiUrl} from "./data.js";
 import React, { useEffect, useRef, useState } from "react";
 
 export const shortOcid = (id) => (id && id.length > 16 ? `…${id.slice(-10)}` : id || "");
@@ -25,7 +26,7 @@ async function flushNames() {
   try {
     const query = new URLSearchParams({ part: "ocid-names" });
     ids.forEach(id => query.append("id", id));
-    const response = await fetch(new URL("api/data?" + query, window.location.href), { credentials: "same-origin" });
+    const response = await fetch(apiUrl("api/data?" + query), { credentials: "same-origin" });
     if (response.ok) {
       names = (await response.json()).names || {};
       ok = true;

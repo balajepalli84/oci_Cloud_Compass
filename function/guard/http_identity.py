@@ -30,7 +30,7 @@ MEMBER_POST = {
     "access-findings", "access-credentials", "privileged-activity",
 }
 MEMBER_GET = {
-    "whoami", "access-overview", "access-context", "access-identities", "access-events", "access-reviews",
+    "advisory-findings", "whoami", "access-overview", "access-context", "access-identities", "access-events", "access-reviews",
     "privileged-profiles", "privileged-alerts", "risk-prices", "risk-compute", "resource-trackers",
     "change-suppressions", "activity-ignores", "suppressions", "cost-spike", "portal-alerts",
     "finops-dashboard", "audit-detections", "registry-activity", "service-cost-anomalies", "credential-privilege",

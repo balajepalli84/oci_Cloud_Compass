@@ -184,6 +184,17 @@ resource "oci_apigateway_deployment" "admin" {
         validation_policy {
           type                        = "REMOTE_DISCOVERY"
           max_cache_duration_in_hours = 1
+          # Object routes have no Function to verify the intended Compass client.
+          dynamic "additional_validation_policy" {
+            for_each = length(local.dashboard_objects) > 0 ? [1] : []
+            content {
+              verify_claims {
+                key         = "client_id"
+                values      = [local.admin_client_id]
+                is_required = true
+              }
+            }
+          }
           source_uri_details {
             type = "DISCOVERY_URI"
             uri  = local.admin_discovery
@@ -215,6 +226,44 @@ resource "oci_apigateway_deployment" "admin" {
             client_id                    = local.admin_client_id
             client_secret_id             = local.admin_secret_id
             client_secret_version_number = local.admin_secret_version
+          }
+        }
+      }
+    }
+
+    # Fixed objects under the same signed-in deployment as the read-only dashboard APIs.
+    dynamic "routes" {
+      for_each = local.dashboard_objects
+      content {
+        path    = "/api/snapshots/${routes.key}"
+        methods = ["GET"]
+        request_policies {
+          header_transformations {
+            filter_headers {
+              type = "ALLOW"
+              items { name = "Accept" }
+            }
+          }
+          query_parameter_transformations {
+            filter_query_parameters {
+              type = "ALLOW"
+              items { name = "compass_revision" }
+            }
+          }
+        }
+        backend {
+          type = "HTTP_BACKEND"
+          url  = sensitive("https://objectstorage.${var.region}.oraclecloud.com${oci_objectstorage_preauthrequest.dashboard[routes.key].access_uri}")
+        }
+        response_policies {
+          header_transformations {
+            set_headers {
+              items {
+                name      = "Cache-Control"
+                values    = ["private, no-store"]
+                if_exists = "OVERWRITE"
+              }
+            }
           }
         }
       }

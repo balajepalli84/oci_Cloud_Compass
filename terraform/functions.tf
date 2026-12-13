@@ -33,28 +33,29 @@ resource "oci_functions_application" "app" {
 
 locals {
   common_config = {
-    NAMESPACE            = local.namespace
-    CONFIG_BUCKET        = local.data_names.config
-    CONFIG_OBJECT        = "rules.json"
-    FINDINGS_BUCKET      = local.data_names.findings
-    HISTORY_BUCKET       = local.data_names.history
-    DEFAULT_TOPIC_ID     = oci_ons_notification_topic.default.id
-    CUSTOM_BUCKET        = var.enable_custom_checks ? oci_objectstorage_bucket.custom[0].name : ""
-    SHARD_SIZE           = tostring(var.shard_size)
-    FN_TIMEOUT_SECONDS   = tostring(var.function_timeout_seconds)
-    LOG_LEVEL            = var.log_level
-    DATA_BACKEND         = var.data_backend
-    DATA_COMPARTMENT     = var.compartment_ocid
-    NOSQL_WRITE_REGIONS  = local.use_nosql ? (var.nosql_regional_writes ? join(",", sort(tolist(var.nosql_replica_regions))) : var.region) : ""
-    NOSQL_INDEX_READY    = tostring(local.use_nosql && var.nosql_findings_index_ready)
-    NOSQL_TABLE_AUDIT    = local.use_nosql ? oci_objectstorage_bucket.table_audit[0].name : ""
-    ACTIVITY_TABLE       = local.data_names.activity
-    HISTORY_ROWS_TABLE   = local.history_rows_table
-    HISTORY_ROWS_READY   = tostring(local.indexed_history && var.nosql_indexed_history_ready)
-    FINDINGS_TTL_DAYS    = tostring(var.findings_retention_days)
-    HISTORY_TTL_DAYS     = tostring(var.history_retention_days)
-    ADMIN_AUDIT_TTL_DAYS = tostring(var.audit_retention_days)
-    AUDIT_ONLY           = tostring(local.use_nosql)
+    OVERVIEW_SUMMARY_BUCKET = local.overview_summary_bucket
+    NAMESPACE               = local.namespace
+    CONFIG_BUCKET           = local.data_names.config
+    CONFIG_OBJECT           = "rules.json"
+    FINDINGS_BUCKET         = local.data_names.findings
+    HISTORY_BUCKET          = local.data_names.history
+    DEFAULT_TOPIC_ID        = oci_ons_notification_topic.default.id
+    CUSTOM_BUCKET           = var.enable_custom_checks ? oci_objectstorage_bucket.custom[0].name : ""
+    SHARD_SIZE              = tostring(var.shard_size)
+    FN_TIMEOUT_SECONDS      = tostring(var.function_timeout_seconds)
+    LOG_LEVEL               = var.log_level
+    DATA_BACKEND            = var.data_backend
+    DATA_COMPARTMENT        = var.compartment_ocid
+    NOSQL_WRITE_REGIONS     = local.use_nosql ? (var.nosql_regional_writes ? join(",", sort(tolist(var.nosql_replica_regions))) : var.region) : ""
+    NOSQL_INDEX_READY       = tostring(local.use_nosql && var.nosql_findings_index_ready)
+    NOSQL_TABLE_AUDIT       = local.use_nosql ? oci_objectstorage_bucket.table_audit[0].name : ""
+    ACTIVITY_TABLE          = local.data_names.activity
+    HISTORY_ROWS_TABLE      = local.history_rows_table
+    HISTORY_ROWS_READY      = tostring(local.indexed_history && var.nosql_indexed_history_ready)
+    FINDINGS_TTL_DAYS       = tostring(var.findings_retention_days)
+    HISTORY_TTL_DAYS        = tostring(var.history_retention_days)
+    ADMIN_AUDIT_TTL_DAYS    = tostring(var.audit_retention_days)
+    AUDIT_ONLY              = tostring(local.use_nosql)
   }
 }
 

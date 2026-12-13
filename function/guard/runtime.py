@@ -69,6 +69,8 @@ def _services(role: str) -> Services:
         from .page_documents import PageDocuments
         svc.store = PageDocuments(svc.store,ctx,ns,env["COMPASS_DOC_PREFIX"])
         svc.config_store = PageDocuments(svc.config_store,ctx,ns,env["COMPASS_DOC_PREFIX"])
+    if env.get("OVERVIEW_SUMMARY_BUCKET") and role in ("admin", "worker", "orchestrator"):
+        svc.overview_store = ObjectStore(ctx, ns, env["OVERVIEW_SUMMARY_BUCKET"])
     if env.get("V3_EVIDENCE_BUCKET"):
         from .evidence_archive import EvidenceArchive
         svc.archive = EvidenceArchive(ObjectStore(ctx, ns, env["V3_EVIDENCE_BUCKET"]), env["V3_TENANT"])
@@ -189,6 +191,12 @@ def handle(payload) -> dict:
         return _relay_audit(payload)
     invocation_started = perf_counter()
     svc = _services(role)
+    if role == "orchestrator" and isinstance(payload, dict) and payload.get("advisory_refresh"):
+        from .advisor import start, resume
+        if payload["advisory_refresh"] == "start":
+            start(svc)
+            return {"status": "requested"}
+        return resume(svc, payload["advisory_refresh"])
     journal = None
     if getattr(svc, "table_audit_store", None):
         from .table_audit import Journal, archive_oci_changes

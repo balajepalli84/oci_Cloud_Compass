@@ -110,7 +110,7 @@ def access_diff(before, after, rule, run):
 
 
 def grant_history_prefix(identity):
-    return "risk-events/grant-history/" + hashlib.sha256(identity.encode()).hexdigest() + "/"
+    return "portal-alerts/grant-history/" + hashlib.sha256(identity.encode()).hexdigest() + "/"
 
 
 def flush_access(store, snapshot):

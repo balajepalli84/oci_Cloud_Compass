@@ -462,7 +462,7 @@ function Budget({ rows, asOf }) {
   </>;
 }
 
-export default function Dashboard({ savedKey, FilterPresets, onActivity, native = false, auth = null, endpointPath = 'api/dashboard', embedded = false, OcidLabel }) {
+export default function Dashboard({ savedKey, FilterPresets, onActivity, native = false, directPresets = false, auth = null, endpointPath = 'api/dashboard', embedded = false, OcidLabel }) {
   const [signedIn, setSignedIn] = useState(native);
   const [checking, setChecking] = useState(!native);
   const [filters, setFilters] = useState(() => { const day=embedded && /^#cost=(\d{4}-\d{2}-\d{2})$/.exec(location.hash)?.[1]; return day ? {...days(), from:day,to:day,snapshot:''} : {...days(),snapshot:'1'}; });
@@ -561,6 +561,26 @@ export default function Dashboard({ savedKey, FilterPresets, onActivity, native 
       signal: abort.signal, redirect: native ? 'manual' : 'follow',
     });
     async function load() {
+      if (directPresets && native && snapshotKey) {
+        const count = [7, 14, 30].find(n => {
+          const range = days(n);
+          return filters.from === range.from && filters.to === range.to;
+        });
+        if (count) {
+          const url = new URL(`api/snapshots/finops-${count}`, document.baseURI);
+          const reply = await fetch(url, {signal: abort.signal, redirect: 'manual'});
+          if (reply.type === 'opaqueredirect' || [401, 403].includes(reply.status)) return reply;
+          if (reply.ok) {
+            const saved = await reply.json();
+            const stamp = new Date(saved.generatedAt);
+            if (saved.result && Number.isFinite(stamp.getTime()) && stamp <= new Date() &&
+                saved.to === stamp.toISOString().slice(0, 10) &&
+                saved.from === new Date(stamp.getTime() - (count - 1) * 86400000).toISOString().slice(0, 10)) {
+              return Response.json({...saved.result, snapshotAsOf: saved.generatedAt, snapshotFrom: saved.from, snapshotTo: saved.to});
+            }
+          }
+        }
+      }
       const used = currentUser.current;
       const reply = await send(used);
       if (native || reply.status !== 401 || abort.signal.aborted || signingOut.current) return reply;
@@ -617,7 +637,7 @@ export default function Dashboard({ savedKey, FilterPresets, onActivity, native 
         if (!abort.signal.aborted) setLoading(false);
       });
     return () => { clearInterval(timer); abort.abort(); };
-  }, [signedIn, filters, endpointPath, native, auth, importRefresh]);
+  }, [signedIn, filters, endpointPath, native, directPresets, auth, importRefresh]);
 
   useEffect(() => {
     if (!native || !signedIn || loading || result?.importRevision == null || filters !== renderedFilters) return;

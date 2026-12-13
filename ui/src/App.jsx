@@ -1,12 +1,13 @@
 import writeXlsxFile from 'write-excel-file';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CloudAdvisor } from "./CloudAdvisor.jsx";
 import { FINDINGS_INITIAL_LIMIT, HISTORY_PAGE_SIZE, SEV, loadAll, streamApi, finishModel, apiAvailable, adminSettings, finopsTabEndpoint, parSource, folderSource, mergeSources, loadFindingChecks, loadFindingEvidence, loadSuppressedFindings, loadOverviewSnapshot, canLoadFindingByKey, loadFindingByKey, supportsFindingSearch } from "./data.js";
 import FinOps from "./FinOps.jsx";
 import ActivityEvidence from "./ActivityEvidence.jsx";
 import ActivityTimeline from "./ActivityTimeline.jsx";
 import ChangeValue from "./ChangeValue.jsx";
 import TimelineBrowser, { TimelinePicker } from "./TimelineBrowser.jsx";
-import { foldActivity, foldChanges, loadResourceHistoryPage, loadTimelineWindow, supportsIndexedHistory } from "./data.js";
+import { foldActivity, foldChanges, loadExactResource, loadResourceHistoryPage, loadTimelineWindow, supportsIndexedHistory } from "./data.js";
 import ResourceOcid, { OcidText, shortOcid } from "./ResourceOcid.jsx";
 import Admin, { adminApi } from "./Admin.jsx";
 import { sampleModel } from "./sample.js";
@@ -50,7 +51,7 @@ function saveFindingsPreference(key, value) {
 
 const FINDING_STATUS_OPTIONS = [["OPEN","Active"],["SUPPRESSED","Suppressed"],["RESOLVED","Resolved"],["DISABLED","Disabled"]];
 
-function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothing matches.", loading = false, scope, more, onMore, historyButtons, findingsPaging = false, findingStatus, scoped = false, historyError = false, exportName, exportHistory, extraFilters = [], savedView, onFilters, onBulk }) {
+function DataTable({ resourceSearch = false, rows, cols, q, rowText, onRow, defaultSort, empty = "Nothing matches.", loading = false, scope, more, onMore, historyButtons, findingsPaging = false, findingStatus, scoped = false, historyError = false, exportName, exportHistory, extraFilters = [], savedView, onFilters, onBulk }) {
   const [saved] = useState(() => findingsPaging ? readFindingsPreference("table") : {});
   const [filters, setFilters] = useState(() => Object.fromEntries(
     Object.entries(saved.filters || {}).filter(([key]) => cols.some(col => col.key === key && col.filterable !== false))
@@ -200,8 +201,8 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
         <colgroup>{cols.map((c) => <col key={c.key} style={{ width: c.w + "%" }} />)}</colgroup>
         <thead>
           <tr>{cols.map((c) => (
-            <th key={c.key} onClick={() => setSort({ key: c.key, dir: sort.key === c.key ? -sort.dir : 1 })} title="Click to sort">
-              {c.label}{sort.key === c.key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}
+            <th key={c.key} scope="col" aria-sort={sort.key === c.key ? (sort.dir > 0 ? "ascending" : "descending") : undefined}>
+              <button type="button" className="table-sort" onClick={() => setSort({ key: c.key, dir: sort.key === c.key ? -sort.dir : 1 })}>{c.label}<span aria-hidden="true">{sort.key === c.key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</span></button>
             </th>))}</tr>
           <tr className="fr">{cols.map((c) => (
             <th key={c.key}>{c.key === "status" && findingStatus
@@ -209,17 +210,18 @@ function DataTable({ rows, cols, q, rowText, onRow, defaultSort, empty = "Nothin
                   onChange={e => findingStatus.onChange(e.target.value)}>
                   {FINDING_STATUS_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}
                 </select>
-              : c.filterable !== false && <input value={filters[c.key] || ""} placeholder="filter"
+              : c.filterable !== false && <input aria-label={`Filter by ${c.label}`} value={filters[c.key] || ""} placeholder="filter"
                   onChange={(e) => setFilters({ ...filters, [c.key]: e.target.value })} />}</th>))}</tr>
         </thead>
         <tbody>
           {shown.slice(start, start + PAGE_SIZE).map((p, k) => (
-            <tr key={k} onClick={() => onRow && onRow(p.r)}>{cols.map((c, i) => <td key={c.key} title={String(c.get(p.r) ?? "")}>{c.render ? c.render(p.r) : <OcidText value={String(c.get(p.r) ?? "")} />}</td>)}</tr>))}
-          {!shown.length && <tr><td colSpan={cols.length} className="mute">{findingsPaging && !historyError && (loading || searching) ? <Pending key={scope}>Searching findings…</Pending> : searching ? "Matches will appear here as history is searched." : loading && !historyError ? "More history is loading…" : more ? "No matches in the loaded pages." : empty}</td></tr>}
+            <tr key={p.r.key || p.r.id || k} tabIndex={onRow ? 0 : undefined} onClick={() => onRow?.(p.r)}
+              onKeyDown={e => { if (onRow && e.target === e.currentTarget && ["Enter", " "].includes(e.key)) { e.preventDefault(); onRow(p.r); } }}>{cols.map((c, i) => <td key={c.key} title={String(c.get(p.r) ?? "")}>{c.render ? c.render(p.r) : <OcidText value={String(c.get(p.r) ?? "")} />}</td>)}</tr>))}
+          {!shown.length && <tr><td colSpan={cols.length} className="mute">{findingsPaging && !historyError && (loading || searching) ? <Pending key={scope}>Searching findings…</Pending> : resourceSearch && searching ? "Searching resources…" : searching ? "Matches will appear here as history is searched." : loading && !historyError ? "More history is loading…" : more ? "No matches in the loaded pages." : empty}</td></tr>}
         </tbody>
       </table></div>
       <div className="foot">
-        <span role="status" className="table-search-status">{findingsPaging && (loading || searching) && !historyError ? (shown.length > 0 && <Pending key={scope} announce={false}>Loading findings…</Pending>) : searching ? "Searching history…" : loading && !historyError ? "Loading records…" : ""}</span>
+        <span role="status" className="table-search-status">{findingsPaging && (loading || searching) && !historyError ? (shown.length > 0 && <Pending key={scope} announce={false}>Loading findings…</Pending>) : resourceSearch && (searching || loading) && !historyError ? <Pending key={JSON.stringify([scope,q,filters])} announce={false}>{searching ? "Searching resources…" : "Loading resources…"}</Pending> : searching ? "Searching history…" : loading && !historyError ? "Loading records…" : ""}</span>
         {!findingsPaging && !loading && !more && !historyError && <span>{shown.length ? `${start + 1}–${Math.min(start + PAGE_SIZE, shown.length)} of ${shown.length.toLocaleString()}` : "0 rows"}</span>}
         {(findingsPaging || pageCount > 1 || more || historyButtons) && <div className="table-pagination" role="group" aria-label={findingsPaging ? "Findings pages" : "Table pages"}>
           {findingsPaging && <button className="btn ghost" disabled={visiblePage === 1} onClick={() => setPage(1)}>First page</button>}
@@ -1111,11 +1113,12 @@ function AccessDonut({onPick}) {
   return <Donut title="Privileged Access" unit="items" slices={slices} total={slices.reduce((n,slice)=>n+slice.n,0)} onPick={onPick}/>;
 }
 
-function OverviewTab({ onAccess, cisScan, m, sel, setSel, matches, go, snapshotAt }) {
+function OverviewTab({ onAccess, onCountSelection, cisScan, m, sel, setSel, matches, go, snapshotAt }) {
   const open = useMemo(() => m.findings.filter((f) => f.status === "OPEN"), [m]);
   const fin = open.filter((f) => matches(f, sel));
   const count = (rows) => rows.reduce((total, row) => total + (row.count ?? 1), 0);
   const total = count(fin);
+  const groupedSelection = m.affected_resources != null && Object.values(sel).some(Boolean);
   const resources = m.affected_resources ?? new Set(fin.map((f) => f.resource_id)).size;
   const bySev = (s) => count(fin.filter((f) => f.severity === s));
   const pick = (dim) => (label) => setSel({ ...sel, [dim]: sel[dim] === label ? null : label });
@@ -1147,7 +1150,7 @@ function OverviewTab({ onAccess, cisScan, m, sel, setSel, matches, go, snapshotA
   }
   const kpis = [["Open findings", total], ["Critical", bySev("CRITICAL")], ["High", bySev("HIGH")], ["Medium", bySev("MEDIUM")], ["Low", bySev("LOW")],
     ...(bySev("UNRATED") ? [["Unrated", bySev("UNRATED")]] : []),
-    ...(!m.problemChanges || (m.affected_resources != null && !Object.values(sel).some(Boolean)) ? [["Affected resources", resources]] : []),
+    ...(!m.problemChanges || (m.affected_resources != null && !Object.values(sel).some(Boolean)) ? [["Affected resources", groupedSelection ? null : resources]] : []),
     ["Config changes", m.changes.length], ["Activity events", m.activity.length]];
   if (m.problemChanges) kpis.push(["New in last scan", m.problemChanges.New || 0], ["Resolved in last scan", m.problemChanges.Resolved || 0]);
   return (<>
@@ -1165,12 +1168,12 @@ function OverviewTab({ onAccess, cisScan, m, sel, setSel, matches, go, snapshotA
           onChange={(value) => setSel({ ...sel, [d.key]: value || null })} />;
       })}
     </div>
-    <div className="grid stats">{kpis.map(([k, v]) => <div key={k} className="card stat" data-metric={k.toLowerCase()}><b>{v.toLocaleString()}</b><span>{k}</span></div>)}</div>
+    <div className="grid stats">{kpis.map(([k, v]) => <div key={k} className="card stat" data-metric={k.toLowerCase()}><b>{v == null ? <button className="btn ghost" onClick={onCountSelection}>Count in selection</button> : v.toLocaleString()}</b><span>{k}</span></div>)}</div>
     <div className="scope" style={{ marginBottom: 6 }}>
       <span className="mute">Select a findings slice to filter the charts. Select an access slice to open its review list.</span>
       <span className="sp" />
       <button className="btn" onClick={() => go("findings")}>View {total} finding{total === 1 ? "" : "s"} →</button>
-      {!m.problemChanges && <button className="btn" onClick={() => go("resources")}>View {resources} resource{resources === 1 ? "" : "s"} →</button>}
+      {!m.problemChanges && <button className="btn" onClick={() => go("resources")}>{groupedSelection ? "View matching resources" : `View ${resources} resource${resources === 1 ? "" : "s"}`} →</button>}
     </div>
     <ScopeBar sel={sel} setSel={setSel} />
     <div className="scope"><span className="sp"/><button className="btn ghost" aria-pressed={editing} onClick={()=>setEditing(!editing)}>{editing ? "Done editing" : "Edit layout"}</button></div>
@@ -1339,29 +1342,51 @@ export default function App() {
   const [overview, setOverview] = useState(null);
   const [overviewError, setOverviewError] = useState("");
   const [overviewRefresh, setOverviewRefresh] = useState(0);
+  const [supp, setSupp] = useState({});
+  const [countSelection, setCountSelection] = useState(false);
+  const summaryOnly = tab === "overview" && !category && !sel.cis && !countSelection && !Object.keys(supp).length;
   useEffect(() => {
     if (!live || (tab !== "overview" && !(tab === "findings" && fromOverview))) return;
     let active = true;
-    const refresh = () => loadOverviewSnapshot().then((snapshot) => {
-      if (active) { setOverview(snapshot); setOverviewError(""); }
-    }).catch((error) => {
-      if (active) setOverviewError(`Could not load the findings snapshot. ${error.message} Select Refresh to retry.`);
-    });
+    const controller = new AbortController();
+    let pending = false;
+    const refresh = () => {
+      if (pending) return;
+      pending = true;
+      return loadOverviewSnapshot(summaryOnly, controller.signal).then((snapshot) => {
+        if (active) { setOverview(snapshot); setOverviewError(""); }
+      }).catch((error) => {
+        if (active) setOverviewError(`Could not load the findings snapshot. ${error.message} Select Refresh to retry.`);
+      }).finally(() => { pending = false; });
+    };
     refresh();
     const timer = setInterval(refresh, 120000);
-    return () => { active = false; clearInterval(timer); };
-  }, [live, tab, overviewRefresh, fromOverview]);
+    return () => { active = false; controller.abort(); clearInterval(timer); };
+  }, [live, tab, overviewRefresh, fromOverview, summaryOnly]);
   const liveRequests = useRef({});
   const loadingParts = useRef(new Set());
   const olderFindingsRequested = useRef(false);
   const olderHistoryRequested = useRef(new Set());
   const findingBackfill = useRef(null);
-  const [supp, setSupp] = useState({});          // suppressions changed on this screen (key -> item, or null once removed)
   const [trackers, setTrackers] = useState(null);
   const trackerRequest = useRef(0);
   const [status, setStatus] = useState({ findings: "idle", changes: "idle", activity: "idle" }), [prog, setProg] = useState({});
   const manualView=tab==="resources" && resourcesSuppressed ? "SUPPRESSED" : tab==="findings" && ["RESOLVED","SUPPRESSED"].includes(findingView) ? findingView : "";
-  const requestingSuppressed = live && Boolean(manualView);
+  const [resourceFilters,setResourceFilters] = useState({});
+  const exactId = live && tab === "resources" && supportsIndexedHistory()
+    ? [q,resourceFilters.ocid || ""].map(s=>s.trim()).find(s=>/^ocid1\.[\w-]+\.[\w-]+\.[\w.-]*\.[\w-]+$/i.test(s)) : "";
+  const [exactResult,setExactResult] = useState(null);
+  const exactKey = JSON.stringify([exactId,days,manualRefresh]);
+  const exact = exactResult?.key === exactKey ? exactResult : null;
+  useEffect(()=>{
+    if (!exactId) return;
+    const controller = new AbortController();
+    const timer = setTimeout(()=>loadExactResource(exactId,days,controller.signal)
+      .then(parts=>{if(!controller.signal.aborted)setExactResult({key:exactKey,parts});})
+      .catch(e=>{if(!controller.signal.aborted)setExactResult({key:exactKey,error:e.message});}),200);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[exactKey]);
+  const requestingSuppressed = live && Boolean(manualView) && !exactId;
   useEffect(() => {
     if (!requestingSuppressed) return;
     let current = true;
@@ -1374,7 +1399,8 @@ export default function App() {
   const loaded = useMemo(() => new Date().toISOString(), [parts]);       // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMemo(() => {
     if (!live) return sm;
-    const f = parts.findings;
+    const source = exactId ? (exact?.parts || {changes:[],activity:[]}) : parts;
+    const f = source.findings;
     const savedCategories = new Map(categoryRules.map((rule) => [rule.id, rule]));
     const loadedRows = new Map((f?.rows || []).map((row) => [row.key, row]));
     if (suppressedResults?.days === days && suppressedResults.view===manualView && requestingSuppressed) for (const row of suppressedResults.rows) {
@@ -1386,25 +1412,28 @@ export default function App() {
         categories: labelsFor(configured),
         categories_provisional: configured.categories_provisional };
     });
-    const changes = parts.changes.map((change) => {
+    const changes = source.changes.map((change) => {
       const rules = (change.watch_matches || []).map(({ watch_id }) => savedCategories.get(watch_id) || f?.meta.rules?.[watch_id]).filter(Boolean);
       return { ...change, suppressed: changeOverrides[change.change_id] ?? change.suppressed,
         categories: parseCategories(rules.flatMap(labelsFor).join(",")) };
     });
-    const activity = parts.activity.map((row) => categorizeActivity(row, ignoredFieldSet));
+    const activity = source.activity.map((row) => categorizeActivity(row, ignoredFieldSet));
     const visibleActivity = activity.filter((row) => !row.ignored);
     const model = finishModel(rows, changes.filter((c) => !c.suppressed), { ...(f ? f.meta : {}), loadedAt: loaded }, visibleActivity);
     model.suppressedChanges = changes.filter((c) => c.suppressed);
     model.ignoredActivity = activity.filter((row) => row.ignoredMatches.length > 0);
     for (const row of model.resources) row.tracker = trackers?.[row.id];
     return model;
-  }, [live, sm, parts, loaded, supp, trackers, categoryRules, ignoredFieldSet, changeOverrides, suppressedResults, requestingSuppressed, manualView, days]);
+  }, [live, sm, parts, exactId, exact, loaded, supp, trackers, categoryRules, ignoredFieldSet, changeOverrides, suppressedResults, requestingSuppressed, manualView, days]);
   const categories = useMemo(() => categoryOptions([
     ...(categoryRules.length ? categoryRules : Object.values(parts.findings?.meta.rules || {})),
     ...Object.values(overview?.rules || {}), ...(m?.findings || []),
   ]), [parts.findings?.meta.rules, m?.findings, categoryRules, overview?.rules]);
   const overviewModel = useMemo(() => {
     if (!overview) return null;
+    if (overview.groups) return summaryOnly ? {
+      findings: overview.groups, affected_resources: overview.affected_resources, changes: m.changes, activity: m.activity,
+    } : null;
     const configured = new Map(categoryRules.map((rule) => [rule.id, rule]));
     const findings = overview.findings.filter((row) => {
       const current = row.key in supp ? manual(row, supp[row.key]) : row;
@@ -1418,7 +1447,7 @@ export default function App() {
     const changes = m.changes.filter((row) => ids.has(row.resource.id) || hasCategory(row, category));
     for (const row of changes) ids.add(row.resource.id);
     return { findings, changes, activity: m.activity.filter((row) => ids.has(row.resource?.id)) };
-  }, [overview, category, categoryRules, m, supp]);
+  }, [overview, category, categoryRules, m, supp, summaryOnly]);
   const shown = useMemo(() => {
     if (!category || !m) return m;
     const findings = m.findings.filter((row) => hasCategory(row, category));
@@ -1515,12 +1544,16 @@ export default function App() {
           const user=account.email || account.user || "";setEmail(user);setAdministrator(account.role === "administrator");
           if(!location.hash && user) {
             try {const start=localStorage.getItem("compass.defaultScreen."+user);
-              if(["findings","resources","activity","timeline","finops","privileged","anomalies"].includes(start) && (start!=="finops"||finopsTabEndpoint()))setTab(start);
+              if(["findings","resources","activity","timeline","finops","advisor","privileged","anomalies"].includes(start) && (start!=="finops"||finopsTabEndpoint())) {
+                setTab(start);
+                if (start === "resources" || start === "activity") loadLive(days, { only: sourcesFor(start) });
+              }
             } catch {}
           }
         }).catch(()=>{});
       }
-      if (ok && !openFinOps) {
+      if (ok) { setLabel("Live"); setLastSrc({src: "api", days}); }
+      if (ok && !openFinOps && tab !== "overview") {
         const initialSearch = supportsFindingSearch() ? requestedFindingSearch : undefined;
         if (initialSearch) lastSearch.current = `${days}:${JSON.stringify(initialSearch)}`;
         loadLive(days, tab === "findings" ? { only: ["findings"], search: initialSearch } : undefined);
@@ -1528,6 +1561,12 @@ export default function App() {
       setChecking(false);
     });
   }, []);
+  const overviewHistoryReady = Boolean(overview || overviewError);
+  useEffect(() => {
+    if (!live || tab !== "overview" || !overviewHistoryReady) return;
+    const missing = ["changes", "activity"].filter(name => status[name] === "idle" && !loadingParts.current.has(name));
+    if (missing.length) loadLive(days, {only: missing});
+  }, [live, tab, overviewHistoryReady, status.changes, status.activity, days]);
   useEffect(() => {                                                  // findings every 2 minutes, the heavy parts every 10
     if (!live || !sourcesFor(tab).length) return undefined;
     const a = setInterval(() => {
@@ -1570,12 +1609,12 @@ export default function App() {
   const searchTransition = status.findings !== "error" && tab === "findings" && !suppressedFindingsOnly && !snapshotFindings && Boolean(searchKey || parts.findings?.meta.findingSearch) &&
     (parts.findings?.meta.days !== days || (parts.findings?.meta.findingSearch ? JSON.stringify(parts.findings.meta.findingSearch) : "") !== searchKey);
   const findingsRows = snapshotFindings ? (overviewModel?.findings || []).map((f) => ({ ...f, snapshot: true, tracker: trackers?.[f.resource_id] })) : shown.findings;
-  const scopedFindings = findingsRows.filter((f) =>
+  const scopedFindings = (tab === "findings" || tab === "resources" ? findingsRows : []).filter((f) =>
     (tab==="findings" ? f.status===findingView : (f.status==="SUPPRESSED")===resourcesSuppressed) &&
     (!anySel || matches(f, sel)));
-  const scopedIds = anySel ? new Set(scopedFindings.map((f) => f.resource_id)) : null;
-  const suppressedIds = new Set(scopedFindings.map((f) => f.resource_id));
-  const scopedResources = shown.resources.filter((r) => suppressedFindingsOnly ? suppressedIds.has(r.id) :
+  const scopedIds = tab === "resources" && anySel ? new Set(scopedFindings.map((f) => f.resource_id)) : null;
+  const suppressedIds = tab === "resources" && suppressedFindingsOnly ? new Set(scopedFindings.map((f) => f.resource_id)) : null;
+  const scopedResources = (tab === "resources" ? shown.resources : []).filter((r) => suppressedFindingsOnly ? suppressedIds.has(r.id) :
     scopedIds ? scopedIds.has(r.id) : (!r.findings.length || r.findings.some((f) => f.status !== "SUPPRESSED")))
     .map((r) => ({ ...r, findings: r.findings.filter((f) => (f.status === "SUPPRESSED") === suppressedFindingsOnly),
       ...(suppressedFindingsOnly ? { worst: r.findings.filter((f) => f.status === "SUPPRESSED").reduce((worst, f) => Math.max(worst, SEV[f.severity] ?? 0), -1) } : {}) }));
@@ -1624,9 +1663,10 @@ export default function App() {
   const openResourceById = (id) => { const r = m.resources.find((x) => x.id === id); if (r) { closeAll(); setResource(r); } };
   const tabs = [["overview", "Overview"], ["findings", "Findings"], ["resources", "Resources"], ["activity", "Activity"], ["timeline", "Timeline"]];
   if (live && finopsTabEndpoint()) tabs.push(["finops", "FinOps"]);
-  if (live && adminSettings()?.enabled) tabs.push(["privileged","Privileged Access"],["anomalies","Anomaly Activity"]);
+  if (live && adminSettings()?.enabled) tabs.push(["advisor","Cloud Advisor"],["privileged","Privileged Access"],["anomalies","Anomaly Activity"]);
   if (administrator) tabs.push(["admin","Admin"]);
   const selectTab = (next) => {
+    if (next !== "overview") setCountSelection(false);
     closeAll(); setLinked(null);
     if([...target.keys()].some(k=>["filters","finding","profile","detection","access-event","cost","alert","watch","change"].includes(k))){
       history.replaceState(null,"",location.pathname+location.search);setTarget(new URLSearchParams());
@@ -1715,7 +1755,7 @@ export default function App() {
       <h1 className="brand-title"><button type="button" onClick={() => selectTab("overview")} aria-label="OCI Cloud Compass home"><span className="brand-symbol"><img src={oracleLogo} alt="" /></span><span>OCI Cloud Compass</span></button></h1>
       <nav>{tabs.map(([k, v]) => <button key={k} className={[(tab === k ? "on" : ""),live && !inAdmin && status[k] === "loading" ? "table-nav-loading" : ""].join(" ")} onClick={() => selectTab(k)}>{v}</button>)}</nav>
       {!inAdmin && !inFinOps && <>
-      {["findings","resources","activity","privileged","anomalies"].includes(tab) && <input className="gsearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything: rule, resource, compartment, user, message…" />}
+      {["findings","resources","activity","privileged","anomalies","advisor"].includes(tab) && <input className="gsearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything: rule, resource, compartment, user, message…" />}
       <small>{label} · {fmt(m.loadedAt)}</small>
       {live && adminSettings() && !adminSettings().enabled && adminSettings().url && <a className="btn ghost" href={adminSettings().url}>Admin sign-in</a>}
       {live && (["findings","resources","activity"].includes(tab) || (inTimeline && !rangedTimeline)) && <select value={snapshotFindings ? "overview" : days}
@@ -1736,7 +1776,8 @@ export default function App() {
       {lastSrc && lastSrc.src !== "demo" && <ActionButton className="btn ghost" working="Refreshing…" disabled={busy} onClick={() => {
         if (!live) return onLoad(lastSrc.src, lastSrc.days);
         if (snapshotFindings) { setOverviewRefresh((current) => current + 1); return; }
-        if (tab === "privileged" || tab === "anomalies") {setAccessRefresh(n=>n+1);return;}
+        if (tab === "advisor" || tab === "privileged" || tab === "anomalies") {setAccessRefresh(n=>n+1);return;}
+        if (exactId) {setManualRefresh(n=>n+1);return;}
         if (tab === "findings") return refreshFindings();
         if (tab === "overview") setOverviewRefresh((current) => current + 1);
         return loadLive(days, { quiet: true });
@@ -1745,7 +1786,7 @@ export default function App() {
       </>}
       {live && adminSettings()?.enabled && <AccountMenu email={email} tab={tab} />}
     </header>
-    {tab==="privileged" ? <main><PrivilegedAccess searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
+    {tab==="advisor" ? <main><CloudAdvisor key={accessRefresh} api={adminApi} Drawer={Drawer} Table={DataTable} savedView={savedView} search={q}/></main> : tab==="privileged" ? <main><PrivilegedAccess ResourceTimeline={ResourceTimeline} changeOverrides={changeOverrides} searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
       : tab==="anomalies" ? <main><AnomalyActivity searchFilters={searchFilters} savedView={savedView} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
       : inFinOps ? <main><FinOps savedKey={target.has("cost")?null:savedView?.key} endpoint={finopsTabEndpoint()} /></main> : <main className={inTimeline ? "timeline-main" : undefined}>
       {tab !== "timeline" && <div className="category-bar"><label>Category <select aria-label="Category" value={category} onChange={(e) => { closeAll(); setCategory(e.target.value); }}>
@@ -1769,7 +1810,7 @@ export default function App() {
       {tab === "overview" && <>
         {live && overviewError && <div className="err">{overviewError}</div>}
         {live && !overviewModel && !overviewError && <Loading variant="overview" what="Loading findings snapshot…" />}
-        {(!live || overviewModel) && <OverviewTab onAccess={live && adminSettings()?.enabled ? status=>{setAccessStatus(status);setQ("");selectTab("privileged");} : null} cisScan={overview?.cis_scan} m={live ? overviewModel : shown} sel={sel} setSel={setSel} matches={matches} go={openOverviewResults} />}
+        {(!live || overviewModel) && <OverviewTab snapshotAt={overview?.built_at} onCountSelection={()=>setCountSelection(true)} onAccess={live && adminSettings()?.enabled ? status=>{setAccessStatus(status);setQ("");selectTab("privileged");} : null} cisScan={overview?.cis_scan} m={live ? overviewModel : shown} sel={sel} setSel={setSel} matches={matches} go={openOverviewResults} />}
       </>}
       
       
@@ -1781,7 +1822,8 @@ export default function App() {
       {tab === "findings" && <>
         <DataTable savedView={savedView} extraFilters={tableFilters} key="findings" findingStatus={{value:findingView,onChange:changeFindingStatus}} onBulk={adminSettings()?.enabled && findingView==="OPEN" ? items=>setSupp(s=>({...s,...items})) : undefined} exportName="Findings" rows={scopedFindings} cols={FINDING_COLS} q={q} rowText={findingText} onRow={setFinding} defaultSort={{ key: "sev", dir: -1 }} loading={snapshotFindings ? !overviewModel && !overviewError : live && (findingsLoading || searchTransition)} scope={`${category}:${days}:${findingView}:${snapshotFindings}:${searchKey}`} scoped={filteringScope} historyError={!snapshotFindings && (status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError))} more={!searchTransition && moreFindings} onMore={loadOlderFindings} onFilters={setFindingFilters} empty={`No ${findingView.toLowerCase()} findings match.`} findingsPaging />
       </>}
-      {tab === "resources" && <DataTable savedView={savedView} extraFilters={tableFilters} key="resources" exportName="Resources" exportHistory={live ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null} historyButtons={historyButtons} rows={scopedResources} cols={RESOURCE_COLS} q={q} rowText={(r) => r.id} onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }} loading={live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope} historyError={status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)} more={moreFindings} onMore={loadOlderFindings} empty={suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
+      {exactId && exact?.error && <p role="alert">{exact.error} <button className="btn ghost" onClick={()=>setManualRefresh(n=>n+1)}>Retry</button></p>}
+      {tab === "resources" && <DataTable onFilters={setResourceFilters} savedView={savedView} extraFilters={tableFilters} key="resources" resourceSearch exportName="Resources" exportHistory={live && !exactId ? {loading: ["changes","activity"].some(k => status[k] === "loading"), error: ["changes","activity"].some(k => status[k] === "error"), loadMore: prog.changes?.loadMore || prog.activity?.loadMore} : null} historyButtons={!exactId && historyButtons} rows={scopedResources} cols={RESOURCE_COLS} q={q} rowText={(r) => r.id} onRow={(r) => { closeAll(); setResource(r); }} defaultSort={{ key: "worst", dir: -1 }} loading={exactId ? !exact : live && findingsLoading} scope={`${category}:${days}:${suppressedFindingsOnly}`} scoped={filteringScope} historyError={exactId ? !!exact?.error : status.findings === "error" || Boolean(requestingSuppressed && suppressedLoadError)} more={!exactId && moreFindings} onMore={loadOlderFindings} empty={suppressedFindingsOnly ? "No resources with suppressed findings match." : "No resources match."} />}
       
       {browsingActivity && <>
         

@@ -752,3 +752,5 @@ html{scrollbar-gutter:stable}
 .portal-alert-list a{display:inline-block;margin-right:.6rem}
 
 .table-actions{box-sizing:border-box;min-height:3rem}.table-actions .chip{max-width:min(32ch,65vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.table-result-space{overflow-x:auto}.table-result-space .dt{margin-top:0}
+
+.table-sort{background:transparent;border:0;color:inherit;cursor:pointer;font:inherit;padding:0;text-align:inherit;text-transform:inherit;width:100%}

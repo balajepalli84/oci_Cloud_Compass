@@ -2,7 +2,7 @@
 // and the model builders. Nothing is stored anywhere; everything is derived in the browser.
 
 export const SEV = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };
-const ROOTS = ["findings", "summaries", "state", "runs", "config", "event-runs", "changes", "baseline"];
+const ROOTS = ["findings", "activity", "summaries", "state", "runs", "config", "event-runs", "changes", "baseline"];
 
 export function runTime(runId) {
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(runId || "");
@@ -121,7 +121,7 @@ export function buildModel(findingRows, changeRows, activityRows = []) {
   // change records; attribution addenda are merged into their change
   const changes = new Map(); const attrib = [];
   for (const c of changeRows) {
-    if (c.kind === "attribution") attrib.push(c); else if (c.kind === "change") changes.set(c.change_id, { ...c });
+    if (c.kind === "attribution") attrib.push(c); else if (c.kind === "change" && c.resource?.id) changes.set(c.change_id, { ...c });
   }
   for (const a of attrib) {
     const c = changes.get(a.change_id);
@@ -137,7 +137,7 @@ export function finishModel(findings, changeList, extra = {}, activity = []) {
   const res = new Map();
   const touch = (id, base) => { if (!res.has(id)) res.set(id, { id, name: base.name, resource_type: base.resource_type, region: base.region, compartment_path: base.compartment_path, findings: [], changes: [], activity: [] }); return res.get(id); };
   for (const f of findings) if (f.resource_id) touch(f.resource_id, { name: f.resource_name, resource_type: f.resource_type, region: f.region, compartment_path: f.compartment_path }).findings.push(f);
-  for (const c of changeList) touch(c.resource.id, c.resource).changes.push(c);
+  for (const c of changeList) if (c.resource?.id) touch(c.resource.id, c.resource).changes.push(c);
   for (const a of activity) if (a.resource?.id) {
     const kind = a.resource.id.split(".")[1];
     const type = { user: "iam_user", group: "iam_group", networksecuritygroup: "network_security_group" }[kind] || a.category;
@@ -162,7 +162,11 @@ export function finishModel(findings, changeList, extra = {}, activity = []) {
 }
 
 // Live mode: the page is served by the gateway, so the API is next to it (relative URL, no CORS).
-export const apiUrl = (path) => new URL(path, window.location.href).toString();
+export const apiUrl = path => {
+  const base = new URL(window.location.href);
+  if (/\/(admin|viewer)$/.test(base.pathname)) base.pathname += "/";
+  return new URL(path, base).toString();
+};
 let health = {};
 export const adminSettings = () => health.admin || null;      // sign-in settings for the Admin tab, when deployed
 export const finopsTabEndpoint = () => health.finops_tab_endpoint || "";
@@ -200,6 +204,13 @@ async function fetchViewerRead(url, current = () => true, signal) {
 
 export async function apiAvailable() {
   if (window.location.protocol === "file:") return false;
+  const embedded = globalThis.document?.getElementById("compass-capabilities");
+  if (embedded) {
+    try {
+      const settings = JSON.parse(embedded.textContent);
+      if (settings?.ok === true) { health = settings; return true; }
+    } catch { /* Older and standalone viewers use the health endpoint. */ }
+  }
   try { const r = await fetchViewerRead(apiUrl("api/health")); health = r.ok ? await r.json() : {}; return r.ok && health.ok === true; } catch { return false; }
 }
 async function getPart(qs, current, timeout, signal = timeout ? AbortSignal.timeout(timeout) : undefined) {
@@ -350,16 +361,28 @@ export async function loadSuppressedFindings(days,view="SUPPRESSED") {
   return data.current.map((f) => historyFinding(f, data.rules, data.manual));
 }
 
-export async function loadOverviewSnapshot() {
+export const directFinopsPresets = () => Boolean(health.finops_direct);
+
+export async function loadOverviewSnapshot(summaryOnly = false, signal) {
+  if (summaryOnly && health.overview_direct) {
+    const response = await fetchViewerRead(apiUrl("api/snapshots/overview"), undefined, signal);
+    if (response.ok && !response.redirected) {
+      const summary = await response.json();
+      // Manual exceptions can expire at midnight even when a scan hasn't run yet.
+      if (Array.isArray(summary.groups) && (!summary.expires_on || summary.expires_on > new Date().toISOString().slice(0, 10))) return summary;
+    } else if (response.status === 401 || response.status === 403 || response.redirected) {
+      throw new Error("Sign in again to load Compass data.");
+    }
+  }
   for (let attempt = 0; attempt < 2; attempt++) {
     const query = new URLSearchParams({ part: "overview", paged: "1" });
-    const snapshot = await getPart(query);
+    const snapshot = await getPart(query, undefined, undefined, signal);
     query.set("version", snapshot.built_at);
     try {
       let offset = snapshot.next;
       while (offset != null) {
         query.set("offset", String(offset));
-        const page = await getPart(query);
+        const page = await getPart(query, undefined, undefined, signal);
         if (page.next != null && page.next <= offset) throw new Error("Overview pagination did not advance.");
         snapshot.findings.push(...page.findings);
         offset = page.next;
@@ -373,6 +396,32 @@ export async function loadOverviewSnapshot() {
 
 export function canLoadFindingByKey() {
   return Boolean(health.current_findings);
+}
+
+export async function loadExactResource(id, days, signal) {
+  const params = {days: days || "all"};
+  async function pages(part) {
+    const findings = part === "findings";
+    const query = new URLSearchParams({...params, part, ...(findings
+      ? {resource:id, current:"1", history:"1"} : {by:"resource", value:id, limit:"200"})});
+    const rows = [];
+    let rules = {};
+    for (;;) {
+      const page = await getPart(query, undefined, undefined, AbortSignal.any([signal, AbortSignal.timeout(25000)]));
+      if (findings) {
+        if (!query.has("after")) rules = page.rules;
+        rows.push(...page.current.map(f => historyFinding(f, rules, page.manual)));
+      } else rows.push(...page.rows);
+      if (page.next == null) break;
+      const after = findings ? page.next.after : page.after;
+      if (!after || after === query.get("after")) throw new Error("Resource search could not advance.");
+      query.set("after", after);
+      if (!findings) query.set("cursor", String(page.next));
+    }
+    return findings ? {rows,meta:{days,rules}} : rows;
+  }
+  const [findings, changes, activity] = await Promise.all(["findings","changes","activity"].map(pages));
+  return {findings, changes:foldChanges(changes), activity:foldActivity(activity)};
 }
 
 export async function loadFindingByKey(key) {
@@ -459,7 +508,7 @@ function fetchFindingHistory(days, publish, current, stream, findingLimit, findi
 // Change records and their attribution addenda arrive as separate objects, possibly in different chunks: merge by change id.
 export function foldChanges(rows) {
   const changes = new Map(); const attrib = [];
-  for (const c of rows) { if (c.kind === "attribution") attrib.push(c); else if (c.kind === "change") changes.set(c.change_id, { ...c }); }
+  for (const c of rows) { if (c.kind === "attribution") attrib.push(c); else if (c.kind === "change" && c.resource?.id) changes.set(c.change_id, { ...c }); }
   for (const a of attrib) { const c = changes.get(a.change_id); if (c) { c.changed_at = a.changed_at; c.actor = a.actor; c.time_source = a.time_source; c.audit_events = a.audit_events; } }
   return [...changes.values()].sort((a, b) => (b.changed_at || "").localeCompare(a.changed_at || ""));
 }

@@ -2,6 +2,8 @@ import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+# The NoSQL driver disables service imports if it initializes the OCI SDK first.
+import oci  # noqa: F401
 import pytest
 from borneo.exception import InvalidAuthorizationException
 

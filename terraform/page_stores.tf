@@ -97,3 +97,50 @@ resource "oci_identity_policy" "page_documents" {
     "Allow any-user to read objects in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.id = '${id}', any {${join(", ", [for n in local.page_doc_reads[role] : "target.bucket.name = '${oci_objectstorage_bucket.page[n].name}'"])}}}"
   ], [for n in local.page_doc_writes[role] : "Allow any-user to manage objects in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.id = '${id}', target.bucket.name = '${oci_objectstorage_bucket.page[n].name}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_OVERWRITE', request.permission = 'OBJECT_INSPECT'}}"])]])
 }
+
+locals {
+  overview_snapshot_route = local.admin_enabled && (local.v3_read || var.nosql_current_findings_ready)
+  overview_summary_bucket = local.overview_snapshot_route ? (local.pages_enabled ? oci_objectstorage_bucket.page["overview"].name : oci_objectstorage_bucket.overview_summary[0].name) : ""
+  finops_snapshot_routes  = local.admin_domain_access && (local.focus_reader || var.finops_web_bucket != "")
+  dashboard_objects = merge(local.overview_snapshot_route ? {
+    "overview" = { bucket = local.overview_summary_bucket, object = "overview/chart-summary.json" }
+    } : {}, local.finops_snapshot_routes ? {
+    for days in [7, 14, 30] : "finops-${days}" => {
+      bucket = local.focus_reader ? oci_objectstorage_bucket.finops_cache[0].name : var.finops_web_bucket
+      object = "private/dashboard-cache/v1/${days}.json"
+    }
+  } : {})
+}
+
+resource "oci_objectstorage_bucket" "overview_summary" {
+  count          = local.overview_snapshot_route && !local.pages_enabled ? 1 : 0
+  compartment_id = var.compartment_ocid
+  namespace      = local.namespace
+  name           = "${local.prefix}-dashboard-${substr(var.compartment_ocid, -8, 8)}"
+  access_type    = "NoPublicAccess"
+  freeform_tags  = var.freeform_tags
+  defined_tags   = var.defined_tags
+}
+
+resource "oci_identity_policy" "overview_summary" {
+  count          = local.overview_snapshot_route && !local.pages_enabled && local.iam_enabled ? 1 : 0
+  provider       = oci.home
+  compartment_id = var.compartment_ocid
+  name           = "${local.prefix}-overview-summary"
+  description    = "Publish the Overview chart summary"
+  statements = [for role in ["admin", "worker", "orchestrator"] :
+    "Allow any-user to manage objects in ${local.comp_ref} where all {request.principal.type = 'fnfunc', request.principal.id = '${local.page_roles[role][0]}', target.bucket.name = '${local.overview_summary_bucket}', target.object.name = 'overview/chart-summary.json', any {request.permission = 'OBJECT_READ', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_OVERWRITE'}}"
+  ]
+}
+
+# One read-only credential per fixed object. A subsequent year's stack apply rotates it.
+resource "oci_objectstorage_preauthrequest" "dashboard" {
+  for_each     = local.dashboard_objects
+  namespace    = local.namespace
+  bucket       = each.value.bucket
+  object       = each.value.object
+  access_type  = "ObjectRead"
+  name         = "${local.prefix}-dashboard-${each.key}-${formatdate("YYYY", plantimestamp())}"
+  time_expires = "${tonumber(formatdate("YYYY", plantimestamp())) + 2}-01-01T00:00:00Z"
+  lifecycle { create_before_destroy = true }
+}

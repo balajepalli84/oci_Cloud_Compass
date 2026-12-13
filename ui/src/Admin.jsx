@@ -4,6 +4,8 @@ import { Fragment, createContext, useContext, useEffect, useId, useMemo, useRef,
 import ActionButton, { Pending } from "./ActionButton.jsx";
 import { AuditCoverage, NotificationSample, RuleTest } from "./Operations.jsx";
 import AuditReport from "./AuditReport.jsx";
+import advisoryCatalog from "../../function/guard/advisory_catalog.json";
+import { AdvisoryRules } from "./CloudAdvisor.jsx";
 import ResourceOcid, { OcidText } from "./ResourceOcid.jsx";
 import { hasCategory, parseCategories } from "./categories.js";
 
@@ -14,12 +16,18 @@ export async function adminApi(method, route, body) {
   let r;
   try {
     const base = new URL(window.location.href);
-    if (base.pathname.endsWith("/admin")) base.pathname += "/";
+    if (/\/(admin|viewer)$/.test(base.pathname)) base.pathname += "/";
     r = await fetch(new URL(`api/admin/${route}`, base).toString(), { method, redirect: "manual", credentials: "same-origin",
       headers: body ? { "Content-Type": "application/json", "X-Compass-Request": "json" } : {}, body: body ? JSON.stringify(body) : undefined });
-  } catch { const e = new Error("Your session has expired."); e.status = 401; throw e; }
+  } catch { throw new Error("Could not reach Compass. Check your connection and try again."); }
   if (r.type === "opaqueredirect" || r.status === 401 || r.status === 302) { const e = new Error("Your session has expired."); e.status = 401; throw e; }
-  const j = await r.json().catch(() => ({}));
+  if (r.ok && r.headers.get("Content-Type")?.includes("text/html")) {
+    throw Object.assign(new Error("Sign in again to load Compass data."), {status: 401});
+  }
+  const j = await r.json().catch(() => {
+    if (r.ok) throw new Error("Compass returned an unreadable response. Refresh and try again.");
+    return {};
+  });
   if (r.status === 405) throw Object.assign(new Error(`The gateway does not accept ${method} for ${route}. Ask the Compass administrator to check the API Gateway route.`), { status: 405 });
   if (r.status === 403 && !j.error) j.error = "This action requires membership in the Compass administrators group.";
   if (!r.ok) { const e = new Error(j.error || (j.errors || []).join("; ") || (r.status >= 500 ? `The gateway returned HTTP ${r.status} without a reason: the Admin function failed before it could answer. Look at its log in the OCI Console (Logging, cfgguard-invoke).` : `HTTP ${r.status}`)); e.status = r.status; e.errors = j.errors; throw e; }
@@ -1086,7 +1094,7 @@ function PendingCheck({ item, reload, dirty }) {
       await reload();
     } catch (e) { setError(e.message); }
   };
-  return <div><b>{item.request.name}</b> · Submitted by {item.submitted_by}
+  return <div><b>{item.request.name}</b> Â· Submitted by {item.submitted_by}
     {source === null ? <ActionButton onClick={review}>Review submission</ActionButton> : <>
       <pre>{source}</pre><pre>{JSON.stringify(item.request, null, 2)}</pre>
       <ActionButton disabled={dirty} onClick={() => decide("approve")}>Approve version</ActionButton>
@@ -1417,6 +1425,9 @@ export default function Admin({ Badge, Drawer, category, categoryLabel, onCatego
     {warn && <div className="err">{warn}</div>}
     {errors.length > 0 && <div className="err"><b>Not saved:</b><ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
 
+    <Section title="Advisory rules" count={advisoryCatalog.length} hint="Choose which OCI recommendations appear in Cloud Advisor" open={open.advisor} setOpen={v=>setOpen({...open,advisor:v})}>
+      {open.advisor && <AdvisoryRules api={adminApi} RuleRow={RuleRow}/>}
+    </Section>
     <Section title="Configuration" count={configCount}
       hint="rules that check how resources are set up, and alerts for scanned changes"
       open={open.list} setOpen={(v) => setOpen({ ...open, list: v })}>

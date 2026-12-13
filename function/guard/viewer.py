@@ -124,6 +124,7 @@ def findings_history_page(svc, days, anchor, after="", offset=None):
 
 
 OVERVIEW_SNAPSHOT = "overview/findings-v1.json"
+OVERVIEW_CHARTS = "overview/chart-summary.json"
 CIS_SCAN_SNAPSHOT = "overview/cis-scan.json"
 OVERVIEW_FIELDS = ("resource_id", "resource_name", "resource_type", "severity", "compartment_path", "region", "rule_id", "rule_name")
 
@@ -219,6 +220,45 @@ def last_cis_outcomes(store):
     return {"run_id": run, "counts": counts, "unassessed": unassessed, "outcomes": outcomes}
 
 
+def refresh_overview_charts(svc):
+    destination = getattr(svc, "overview_store", None)
+    if destination is None:
+        return
+    for _ in range(4):
+        # Claim the output version before reading inputs. Concurrent publishers must
+        # reload the latest findings, rules and manual states if their write loses.
+        _, etag = destination.get_with_etag(OVERVIEW_CHARTS)
+        snapshot = svc.store.get_json(OVERVIEW_SNAPSHOT)
+        if snapshot is None:
+            return
+        groups, resources = {}, set()
+        fields = ("severity", "resource_type", "compartment_path", "region")
+        manual = read_manual_states(svc, strict=True)
+        rules = rule_info(svc, {}, strict=True)
+        today = datetime.now(timezone.utc).date().isoformat()
+        expirations = [item["expires_on"] for item in manual.values()
+                       if item.get("state", "SUPPRESSED") == "SUPPRESSED" and (item.get("expires_on") or "") > today]
+        for row in apply_manual_states(snapshot, manual)["findings"]:
+            if row["status"] != "OPEN" or row.get("rule_id") in {"HRA-1.1", "HRA-1.2", "PA-1.1", "PA-1.2"}:
+                continue
+            if rules.get(row.get("rule_id"), {}).get("disabled"):
+                continue
+            key = tuple(row.get(field) for field in fields)
+            groups[key] = groups.get(key, 0) + 1
+            resources.add(row.get("resource_id"))
+        summary = {"built_at": snapshot["built_at"], "expires_on": min(expirations, default=None),
+                   "rules": {rid: {"categories": r.get("categories") or []} for rid, r in rules.items()},
+                   "cis_scan": svc.store.get_json(CIS_SCAN_SNAPSHOT),
+                   "affected_resources": len(resources),
+                   "groups": [dict(zip(fields, key), count=count, status="OPEN") for key, count in groups.items()]}
+        body = json.dumps(summary, separators=(",", ":"))
+        saved = (destination.put_if_match(OVERVIEW_CHARTS, body, etag) if etag else
+                 destination.put_new(OVERVIEW_CHARTS, body))
+        if saved:
+            return
+    raise RuntimeError("Overview summary changed during publication")
+
+
 def build_overview_snapshot(svc):
     """Read indexed current findings once per scheduled scan cycle."""
     now = datetime.now(timezone.utc)
@@ -236,6 +276,7 @@ def build_overview_snapshot(svc):
     if result:
         svc.store.put_json(CIS_SCAN_SNAPSHOT, result)
     svc.store.put_json(OVERVIEW_SNAPSHOT, snapshot)
+    refresh_overview_charts(svc)
     if getattr(svc, "archive", None):
         svc.archive.save(f"posture/dt={now.date()}/open-findings.json", json.dumps(snapshot, default=str))
 
@@ -536,13 +577,15 @@ def _json(raw: bytes):
         return None
 
 
-def rule_info(svc, fallback: dict[str, str]) -> dict[str, dict]:
+def rule_info(svc, fallback: dict[str, str], *, strict=False) -> dict[str, dict]:
     """Explanation of every rule, from the rules file in the config bucket (so findings from older scans get it too)."""
     info = {rid: {"remediation": rem} for rid, rem in fallback.items()}
     try:
         read = getattr(svc.config_store, "get_metadata_json", svc.config_store.get_json)
         doc = read(svc.config_object) or {}
     except Exception:  # noqa: BLE001 - explanations are optional; never fail the page for them
+        if strict:
+            raise
         log.exception("could not read the rules file")
         return info
     for r in doc.get("rules", []):
@@ -967,7 +1010,7 @@ def findings_payload(svc, days: int, use_summary: bool = True) -> dict:
 _manual_cache: dict = {}
 
 
-def read_manual_states(svc, *, allow_cache=False):
+def read_manual_states(svc, *, allow_cache=False, strict=False):
     from .finding_state import SUPPRESSIONS
     store = getattr(svc, "config_store", None)
     if store is None:
@@ -991,6 +1034,8 @@ def read_manual_states(svc, *, allow_cache=False):
             _manual_cache[cache_key] = (time.monotonic(), items)
         return items
     except Exception:  # noqa: BLE001 - never fail the page for this
+        if strict:
+            raise
         return {}
 
 
@@ -1089,6 +1134,20 @@ def admin_info(path: str) -> dict | None:
     return {"enabled": False, "url": os.environ.get("ADMIN_URL", "")}
 
 
+def _capabilities(svc, path):
+    admin = admin_info(path)
+    enabled = bool((admin or {}).get("enabled"))
+    return {
+        "ok": True, "admin": admin,
+        "overview_direct": enabled and os.getenv("OVERVIEW_DIRECT_JSON") == "true",
+        "finops_direct": enabled and os.getenv("FINOPS_DIRECT_JSON") == "true",
+        "finops_tab_endpoint": "api/admin/finops-dashboard" if enabled and os.getenv("FINOPS_SHARED_SESSION") == "true" else "",
+        "current_findings": getattr(svc.store, "current_findings_ready", False),
+        "indexed_history": bool(getattr(svc, "v3_reader", None)),
+        "finding_search": callable(getattr(svc.store, "search_current_findings", None)),
+    }
+
+
 def serve(svc, method: str, url: str) -> tuple[int, str, str]:
     """Returns (status, content type, body)."""
     if method.upper() != "GET":
@@ -1096,13 +1155,7 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
     u = urlparse(url or "/")
     path = u.path.rstrip("/")
     if path.endswith("/api/health"):
-        admin = admin_info(path)
-        return 200, "application/json", json.dumps({"ok": True, "admin": admin,
-                                                    "finops_tab_endpoint": "api/admin/finops-dashboard" if
-                                                    (admin or {}).get("enabled") and os.environ.get("FINOPS_SHARED_SESSION") == "true" else "",
-                                                    "current_findings": getattr(svc.store, "current_findings_ready", False),
-                                                    "indexed_history": bool(getattr(svc, "v3_reader", None)),
-                                                    "finding_search": callable(getattr(svc.store, "search_current_findings", None))})
+        return 200, "application/json", json.dumps(_capabilities(svc, path))
     if path.endswith("/api/data"):
         try:
             days = max(1, min(90, int(parse_qs(u.query).get("days", ["7"])[0])))
@@ -1213,6 +1266,19 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
                             return 404, "application/json", json.dumps({"error": "This finding is no longer retained."})
                         manual = read_manual_states(svc).get(key)
                         page = {"current": [row], "manual": {key: manual} if manual else {}, "rules": rule_info(svc, {})}
+                    elif "resource" in q and getattr(svc, "v3_reader", None):
+                        resource = q["resource"][0]
+                        after = q.get("after", [""])[0]
+                        if len(resource) > 512 or not re.fullmatch(r"ocid1\.[a-zA-Z0-9._-]+", resource) or len(after) > 128:
+                            raise ValueError("Invalid resource lookup.")
+                        rows, cursor = svc.store.resource_findings(resource, after)
+                        if history_days:
+                            lower = datetime.now(timezone.utc).date() - timedelta(days=history_days - 1)
+                            rows = [row for row in rows if (row.get("lastSeen") or "")[:10] >= lower.isoformat()]
+                        manual = read_manual_states(svc, allow_cache=True)
+                        page = {"current": rows, "rules": {} if after else rule_info(svc, {}),
+                                "manual": {row["key"]: manual[row["key"]] for row in rows if row["key"] in manual},
+                                "next": {"after": cursor} if cursor else None}
                     elif q.get("search") == ["1"] and hasattr(svc.store, "search_current_findings"):
                         page = search_current_findings(svc, history_days, q, include_policy_statements)
                     else:
@@ -1275,4 +1341,6 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
             log.exception("viewer data failed")
             code = getattr(e, "code", "") or getattr(e, "status", "")
             return 500, "application/json", json.dumps({"error": f"{type(e).__name__} {code}: {str(e)[:400]}"})
-    return 200, "text/html; charset=utf-8", _page()
+    settings = json.dumps(_capabilities(svc, path)).replace("<", "\\u003c")
+    bootstrap = f'<script type="application/json" id="compass-capabilities">{settings}</script>'
+    return 200, "text/html; charset=utf-8", _page().replace("<head>", "<head>" + bootstrap, 1)

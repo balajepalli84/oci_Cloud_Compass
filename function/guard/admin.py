@@ -29,7 +29,7 @@ from itertools import count
 from time import monotonic_ns, perf_counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
-from urllib.parse import parse_qsl, urlparse, unquote
+from urllib.parse import parse_qs, parse_qsl, urlparse, unquote
 
 from . import collectors  # noqa: F401  (registers every resource type)
 from .collectors.base import REGISTRY
@@ -455,7 +455,7 @@ def _custom_upload(svc, user, payload, headers, doc, etag, old, checks, store, p
         entry["policy"] = old_pol                                   # not mentioned: keep what was saved before
     if not svc.config_store.put_if_match(svc.config_object, json.dumps(doc, indent=2) + "\n", etag):
         return _j(409, {"error": "someone else saved a newer version. Reload and try again (the file was already stored as " + file + ")."})
-    what = f"uploaded and authorized {name} ({file}, sha256 {sha[:12]}…)"
+    what = f"uploaded and authorized {name} ({file}, sha256 {sha[:12]}â€¦)"
     rule_id = new_rule.get("id") if new_rule is not None else None
     extra = {"custom_check": what, **({"rule_id": rule_id} if rule_id else {})}
     audited = _log(svc, user, "custom check upload", old, doc, etag, headers, extra=extra)
@@ -512,6 +512,12 @@ def _log(svc, user: str, action: str, old: dict | None, new: dict, etag: str | N
          extra: dict | None = None) -> bool:
     """One immutable record per save in the audit bucket (WORM): who, when, from where, and exactly what changed.
     Returns False if the record could not be written, so the screen can say so instead of hiding it."""
+    if any(key in doc for doc in (old or {}, new or {}) for key in ("rules", "suppressions")):
+        from .viewer import refresh_overview_charts
+        try:
+            refresh_overview_charts(svc)
+        except Exception:
+            log.exception("Could not refresh Overview charts after %s", action)
     store = getattr(svc, "audit_store", None) or svc.history_store
     if store is None:
         return False
@@ -974,6 +980,9 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             if not profile and isinstance(rid,str) and rid.startswith("compute-") and os.environ.get("FINOPS_WEB_BUCKET"):
                 from compass_finops.func import compute_cost_spikes
                 profile = next((p for p in compute_cost_spikes() if p["id"]==rid),None)
+            if payload.get("direction") == "update-explanation" and profile:
+                from .profile_history import explain
+                return _j(200, explain(svc, profile))
             if profile and profile.get("resource_id"):
                 profile = dict(profile,id=profile["resource_id"])
             direction = payload.get("direction")
@@ -991,7 +1000,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         if expiry and (action != "suppress" or not valid_reopen_date(expiry)):
             return _j(400, {"error": "Choose a reopening date after today (UTC)."})
         if action not in ("suppress", "resolve") or not 3 <= len(reason) <= 500:
-            return _j(400, {"error": "Choose an action and enter a reason (3–500 characters)."})
+            return _j(400, {"error": "Choose an action and enter a reason (3â€“500 characters)."})
         if not isinstance(rows, list) or not 1 <= len(rows) <= 100 or any(
                 not isinstance(r, dict) or not isinstance(r.get("key"), str) or not 0 < len(r["key"]) <= 600 for r in rows):
             return _j(400, {"error": "Invalid findings selection."})
@@ -1045,6 +1054,42 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                 return _j(409, {"error":"Another update was saved. Retry the remaining matches."})
             _log(svc, user, action, _as_doc(old), _as_doc(new), etag, headers, extra={"object": SUPPRESSIONS})
         return _j(200, {"items": {r["key"]:new[r["key"]] for r in rows}})
+    if route in ("advisory-rules", "advisory-findings"):
+        from . import advisor
+        if user.startswith("unknown ("):
+            return _j(403, {"error": "Sign in to view Cloud Advisor."})
+        if route == "advisory-rules" and method == "PUT":
+            if _headers(headers).get("x-compass-role") != "administrator":
+                return _j(403, {"error": "Administrator access is required."})
+            if not isinstance(payload, dict) or not isinstance(payload.get("id"), str) or payload["id"] not in advisor.CATALOG or type(payload.get("enabled")) is not bool:
+                return _j(400, {"error": "Choose a valid advisory rule and state."})
+            if not advisor.save_enabled(svc.config_store, payload["enabled"], payload["id"]):
+                return _j(409, {"error": "Settings changed concurrently. Refresh and retry."})
+        elif method != "GET":
+            return _j(405, {"error": "Unsupported method."})
+        if route == "advisory-rules":
+            return _j(200, {"rules": advisor.rules(svc.config_store)})
+        query = parse_qs(parsed_url.query)
+        rule = query.get("rule", [advisor.RULE])[0]
+        if rule not in advisor.CATALOG:
+            return _j(400, {"error":"Unknown advisory rule."})
+        if not advisor.enabled(svc.config_store, rule):
+            return _j(200, {"enabled": False, "items": [], "errors": []})
+        if rule != advisor.RULE:
+            token = query.get("page", [None])[0]
+            if token and len(token) > 4096:
+                return _j(400, {"error":"Invalid advisory page."})
+            from . import advisory_inventory
+            try:
+                result = (advisor.recommendation_page(svc, advisor.CATALOG[rule], token) if advisor.CATALOG[rule].get("cis")
+                          else advisory_inventory.read(svc.store, rule, token))
+            except ValueError as error:
+                return _j(400, {"error":str(error)})
+            return _j(200, {"enabled":True, "errors":[], **result})
+        snapshot = svc.store.get_json(advisor.SNAPSHOT)
+        if snapshot is None:
+            return _j(200, {"enabled": True, "pending": True, "items": [], "errors": []})
+        return _j(200, {"enabled": True, **snapshot})
     if route == "whoami" and method == "GET":
         return _j(200, {"user": user, "email": identity_email(headers), "role": (headers or {}).get("x-compass-role", "viewer")})
     if route == "cost-spike" and method in ("GET", "POST"):

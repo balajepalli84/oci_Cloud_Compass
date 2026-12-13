@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from "react";
 import {indexAccess} from "./accessPaths.mjs";
-import ActionButton from "./ActionButton.jsx";
+import ActionButton, { Pending } from "./ActionButton.jsx";
 
 import ResourceOcid,{OcidText} from "./ResourceOcid.jsx";
 
@@ -48,27 +48,81 @@ function History({api,profile,direction,query}) {
 }
 
 function GrantHistory({api, profile}) {
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState({rows:[]});
   const [error, setError] = useState("");
-  async function load(next) {
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(()=>{
+    let active=true;
+    setLoading(true); setError("");
+    api("POST","privileged-activity",{id:profile.id,direction:"grant-history"}).then(page=>{
+      if(active) setResult(page);
+    }).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
+    return ()=>{ active=false; };
+  },[api,profile.id,attempt]);
+  async function more() {
     setError("");
     try {
-      const page = await api("POST", "privileged-activity", {id:profile.id, direction:"grant-history", next});
-      setResult(previous => ({rows:[...(next ? previous.rows : []), ...page.rows], next:page.next}));
-    } catch (e) { setError(e.message); }
+      const page=await api("POST","privileged-activity",{id:profile.id,direction:"grant-history",next:result.next});
+      setResult({rows:[...result.rows,...page.rows],next:page.next});
+    } catch(e){setError(e.message);}
   }
-  return <details onToggle={e=>{if(e.currentTarget.open && !result && !error) load();}}>
-    <summary>Grant change history</summary>
-    {error ? <p role="alert">{error} <button className="btn ghost" onClick={()=>load(result?.next)}>Retry</button></p>
-      : !result ? <p>Loading changes…</p> : !result.rows.length && <p>No grant differences recorded for this profile. Older scans may only have a general alert.</p>}
-    {result && [...result.rows].sort((a,b)=>b.at.localeCompare(a.at)).map(change=><div key={change.id}>
-      <p><strong>Detected {dateText(change.at)}</strong> · {change.rule} · Scan {change.run}</p>
-      {["added","removed"].map(kind=>change[kind]?.length > 0 && <div key={kind}><strong>{kind==="added"?"Added":"Removed"}</strong>
-        <ul>{change[kind].map((g,i)=><li key={i}><OcidText value={g.access}/> · <OcidText value={g.source_label || g.source}/>
-          {g.policy_name && <span> · {g.policy_name}</span>}{g.statement && <div><code>{g.statement}</code></div>}</li>)}</ul></div>)}
-    </div>)}
-    {result?.next && <ActionButton className="btn ghost" onClick={()=>load(result.next)}>More changes</ActionButton>}
-  </details>;
+  return <div><div className="sec">Grant changes</div>
+    {loading && <Pending>Loading grant history…</Pending>}
+    {error && <p role="alert">{error} {!result.next && <button className="btn ghost" onClick={()=>setAttempt(n=>n+1)}>Retry</button>}</p>}
+    {!loading && !error && !result.rows.length && <p className="mute">No grant additions or removals recorded for this profile.</p>}
+    <div className="tl">{[...result.rows].sort((a,b)=>b.at.localeCompare(a.at)).map(change=><div className="it" key={change.id}>
+      <b>{dateText(change.at)}</b> · Detected by scan · {change.rule}
+      {["added","removed"].map(kind=>change[kind]?.length>0 && <div key={kind}>
+        <strong>{kind==="added"?"Added":"Removed"}</strong><ul>{change[kind].map((g,i)=>
+          <li key={i}><OcidText value={g.access}/> · <OcidText value={g.source_label || g.source}/>
+            {g.policy_name && <> · {g.policy_name}</>}{g.statement && <div><code>{g.statement}</code></div>}</li>)}</ul></div>)}
+    </div>)}</div>
+    {result.next && <ActionButton className="btn ghost" onClick={more}>More grant changes</ActionButton>}</div>;
+}
+
+function ProfileHistory(props) {
+  const [open,setOpen] = useState(false);
+  return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>Change history</summary>
+    {open && <ProfileHistoryDetails {...props}/>}</details>;
+}
+
+function ProfileHistoryDetails({api, profile, ResourceTimeline, changeOverrides}) {
+  const [explanation,setExplanation]=useState(null),[error,setError]=useState("");
+  const [attempt,setAttempt]=useState(0);
+  const subject=profile.resource_id || profile.id;
+  const [target,setTarget]=useState(subject);
+  const options=new Map([[subject,profile.name]]);
+  for(const g of profile.grants || []) {
+    if(g.group_ocid) options.set(g.group_ocid,g.group_name || g.group_ocid);
+    if(g.policy_id) options.set(g.policy_id,g.policy_name || g.policy_id);
+  }
+  useEffect(()=>{
+    let current=true;
+    setError("");
+    api("POST","privileged-activity",{id:profile.id,direction:"update-explanation"}).then(x=>{
+      if(current)setExplanation(x);
+    }).catch(e=>{if(current)setError(e.message);});
+    return ()=>{current=false;};
+  },[api,profile.id,attempt]);
+  const label=path=>path.split(".").pop().replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,v=>v.toUpperCase());
+  return <section><div className="sec">Latest update</div>
+    {!explanation && !error && <Pending>Looking up the recorded update…</Pending>}
+    {error && <p role="alert">{error} <button className="btn ghost" onClick={()=>setAttempt(x=>x+1)}>Retry</button></p>}
+    {explanation && <><span className="kind">{explanation.source}</span> {dateText(explanation.at)}
+      {explanation.source==="Inventory scan" && <p>Compass checked this profile during the inventory scan.</p>}
+      {explanation.source==="OCI Audit" && !explanation.events.length && <p>No matching Audit details were available for this timestamp.</p>}
+      {explanation.events.map((e,i)=><div className="it" key={i}><b>{e.operation}</b> · {e.name || profile.name}
+        {e.actor && <div className="mute">Recorded actor · {e.actor}</div>}
+        {e.changes.length ? <ul>{e.changes.map(c=><li key={c.field} title={c.field}>{label(c.field)}
+          {"before" in c ? <> · {String(c.before ?? "Unset")} → {String(c.after ?? "Unset")}</> : " changed"}</li>)}</ul> :
+          <p className="mute">OCI Audit did not provide a field-level difference for this event.</p>}</div>)}</>}
+    <GrantHistory key={profile.id} api={api} profile={profile}/>
+    {subject.startsWith("ocid1.") && <><div className="sec">Resource change history</div>
+      {options.size>1 && <label>History for <select value={target} onChange={e=>setTarget(e.target.value)}>
+        {[...options].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
+      <ResourceTimeline key={target} resource={{id:target}} loadHistory changeOverrides={changeOverrides}/></>}
+  </section>;
 }
 
 function locationLabel(p) {
@@ -142,7 +196,7 @@ function Prices({api}) {
     </details>;
 }
 
-export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All",linkedId,savedView,onClearSearch,searchFilters}) {
+export function PrivilegedAccess({api,Table,Drawer,ResourceTimeline,changeOverrides,search="",initialStatus="All",linkedId,savedView,onClearSearch,searchFilters}) {
   const [descriptions,setDescriptions]=useState({});
   const [records,setRecords]=useState(null),[error,setError]=useState("");
   const accessIndex=useMemo(()=>indexAccess(records || []),[records]);
@@ -278,7 +332,7 @@ export function PrivilegedAccess({api,Table,Drawer,search="",initialStatus="All"
     <p>Created {dateText(selected.created)} · Last updated {dateText(selected.last_updated)}
       {selected.priority && <> · <span className={"badge "+selected.priority}>{priorityName(selected.priority)}</span></>}</p>
     {selected.last_checked && <p className="mute">Last checked by scan · {dateText(selected.last_checked)}</p>}
-    {selected.last_checked && <GrantHistory key={selected.id} api={api} profile={selected}/>}
+    {selected.last_checked && <ProfileHistory key={selected.id} api={api} profile={selected} ResourceTimeline={ResourceTimeline} changeOverrides={changeOverrides}/>}
     {selected.actor && <p>Changed by <OcidText value={selected.actor}/></p>}
     {selected.kind==="Confidential application" && <div className="card"><strong>Client secret</strong><p>{secretRisk(selected) || "Rotated within 90 days"}</p>
       {selected.secret_rotation && <p>Last confirmed rotation · {dateText(selected.secret_rotation.rotated_at)} · OCI Audit</p>}</div>}

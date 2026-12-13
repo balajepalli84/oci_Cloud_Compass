@@ -106,6 +106,8 @@ resource "oci_functions_function" "viewer" {
   timeout_in_seconds = var.viewer_timeout_seconds
   config = merge(local.common_config, local.admin_config, {
     FN_ROLE                = "api"
+    OVERVIEW_DIRECT_JSON   = tostring(local.overview_snapshot_route)
+    FINOPS_DIRECT_JSON     = tostring(local.finops_snapshot_routes)
     COMPASS_OIDC_DOMAIN    = local.admin_login_domain
     COMPASS_OIDC_AUDIENCE  = local.admin_client_id
     COMPASS_DOMAIN_WIDE    = tostring(local.admin_domain_access)

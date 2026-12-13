@@ -163,6 +163,12 @@ def run_orchestrator(svc: Services, event: dict | None = None) -> dict:
             build_overview_snapshot(svc)
         except Exception:
             log.warning("could not refresh the findings overview snapshot", exc_info=True)
+    if not (only_rule or only_watch) and getattr(svc, "continuation", None):
+        from .advisor import start
+        try:
+            start(svc)
+        except Exception:
+            log.exception("Cloud Advisor refresh could not start")
     run_id = new_run_id()
     home = ctx.home_region
     regions = ctx.subscribed_regions()

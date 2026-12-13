@@ -45,6 +45,7 @@ class Services:
     table_audit_store: Any = None
     v3: Any = None               # V3Sink: also write the v3 tables (phase 3 dual write)
     archive: Any = None
+    overview_store: Any = None
 
 
 def shard_of(compartment_id: str, shards: int) -> int:
@@ -417,6 +418,7 @@ def _rebuild_summary_if_last(svc, run_id: str, jobs: int) -> bool:
             result = viewer.last_cis_outcomes(svc.store)
             if result and result["run_id"] == run_id:
                 svc.store.put_json(viewer.CIS_SCAN_SNAPSHOT, result)
+                viewer.refresh_overview_charts(svc)
         log.info("findings summary rebuilt after run %s (%d workers)", run_id, jobs)
     except Exception:  # noqa: BLE001 - best effort; the viewer falls back to reading the findings directly
         log.warning("could not rebuild the 7-day findings summary", exc_info=True)
