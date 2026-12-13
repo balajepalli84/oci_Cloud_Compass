@@ -682,7 +682,7 @@ function TimelineEntry({ e }) {
 }
 const RESOURCE_HISTORY_PARTS = ["activity", "changes"];
 
-function ResourceTimeline({ resource, loadHistory, changeOverrides }) {
+function ResourceTimeline({ resource, loadHistory, changeOverrides, onActors, onActivity, onChange, heading }) {
   const [pages, setPages] = useState({});
   const request = useRef(null);
   const load = useCallback((parts, previous, signal) => {
@@ -716,14 +716,24 @@ function ResourceTimeline({ resource, loadHistory, changeOverrides }) {
       .filter(change => !(changeOverrides[change.change_id] ?? change.suppressed));
     return pairTimeline({ activity, changes });
   }, [loadHistory, resource, pages, changeOverrides]);
+  const actorIds = useMemo(() => onActors ? JSON.stringify([...new Set(timeline
+    .filter(entry=>entry.a?.source?.includes("audit"))
+    .map(entry=>entry.a.actor?.principal_id).filter(id=>id?.startsWith("ocid1.")))].sort()) : "[]", [timeline,onActors]);
+  useEffect(()=>{ if (onActors && pages.activity?.data) onActors(actorIds); },[onActors,actorIds,pages.activity?.data]);
   const busy = loadHistory && RESOURCE_HISTORY_PARTS.some(part => !pages[part] || pages[part].loading);
   const failed = RESOURCE_HISTORY_PARTS.filter(part => pages[part]?.error);
   const more = RESOURCE_HISTORY_PARTS.filter(part => pages[part]?.data?.next != null);
   const errors = [...new Set(failed.map(part => pages[part].error))];
   const loadParts = parts => request.current && load(parts, pages, request.current.signal);
   return <>
-    <div className="sec">{resource.resource_type === "iam_policy" ? "Policy history" : "Timeline"}{(!busy || timeline.length > 0) && ` (${timeline.length})`}</div>
-    <div className="tl">{timeline.map((e, i) => <TimelineEntry key={(e.a?.event_id || e.c?.change_id) + i} e={e} />)}</div>
+    <div className="sec">{heading || (resource.resource_type === "iam_policy" ? "Policy history" : "Timeline")}{(!busy || timeline.length > 0) && ` (${timeline.length})`}</div>
+    <div className="tl">{timeline.map((e, i) => <React.Fragment key={(e.a?.event_id || e.c?.change_id) + i}>
+      <TimelineEntry e={e} />
+      {(onActivity || onChange) && <div className="row">
+        {e.a && onActivity && <button className="btn ghost sm" onClick={()=>onActivity(e.a)}>{e.a.source?.includes("audit") ? "View Audit event" : "View activity"}</button>}
+        {e.c && onChange && <button className="btn ghost sm" onClick={()=>onChange(e.c)}>View configuration change</button>}
+      </div>}
+    </React.Fragment>)}</div>
     {busy && <Pending>Loading resource history…</Pending>}
     {errors.length > 0 && <div className="row">
       <span role="alert">{errors.join(" ")}</span>
@@ -1660,12 +1670,19 @@ export default function App() {
     if (row.event) setAct({ ...row.event, linkedChangeId: row.change?.change_id });
     else setChange(row.change);
   };
-  const openResourceById = (id) => { const r = m.resources.find((x) => x.id === id); if (r) { closeAll(); setResource(r); } };
+  const openResourceById = (id) => {
+    const existing = m.resources.find(r => r.id === id);
+    if (existing) { closeAll(); setResource(existing); return; }
+    if (live && supportsIndexedHistory() && id?.startsWith("ocid1.")) {
+      setSel({}); setCategory(""); setResourcesSuppressed(false); setQ(id);
+      selectTab("resources", true);
+    }
+  };
   const tabs = [["overview", "Overview"], ["findings", "Findings"], ["resources", "Resources"], ["activity", "Activity"], ["timeline", "Timeline"]];
   if (live && finopsTabEndpoint()) tabs.push(["finops", "FinOps"]);
   if (live && adminSettings()?.enabled) tabs.push(["advisor","Cloud Advisor"],["privileged","Privileged Access"],["anomalies","Anomaly Activity"]);
   if (administrator) tabs.push(["admin","Admin"]);
-  const selectTab = (next) => {
+  const selectTab = (next, exactResource = false) => {
     if (next !== "overview") setCountSelection(false);
     closeAll(); setLinked(null);
     if([...target.keys()].some(k=>["filters","finding","profile","detection","access-event","cost","alert","watch","change"].includes(k))){
@@ -1675,7 +1692,7 @@ export default function App() {
     if (anchor || ["#finops", "#findings", "#risk-findings"].includes(window.location.hash)) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search + anchor);
     }
-    if (live && ["overview", "findings", "resources", "activity", "timeline"].includes(next)) {
+    if (live && !exactResource && ["overview", "findings", "resources", "activity", "timeline"].includes(next)) {
       const needed = sourcesFor(next).filter(name=>!(next==="findings" && supportsFindingSearch() && name==="findings")).filter((name) =>
         ((name === "findings" && (lastSearch.current || parts.findings?.meta.findingSearch)) ||
         (!loadingParts.current.has(name) && (name === "findings" ? !parts.findings || parts.findings.meta.days !== days :
@@ -1786,7 +1803,9 @@ export default function App() {
       </>}
       {live && adminSettings()?.enabled && <AccountMenu email={email} tab={tab} />}
     </header>
-    {tab==="advisor" ? <main><CloudAdvisor key={accessRefresh} api={adminApi} Drawer={Drawer} Table={DataTable} savedView={savedView} search={q}/></main> : tab==="privileged" ? <main><PrivilegedAccess ResourceTimeline={ResourceTimeline} changeOverrides={changeOverrides} searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
+    {tab==="advisor" ? <main><CloudAdvisor key={accessRefresh} api={adminApi} Drawer={Drawer} Table={DataTable} savedView={savedView} search={q}
+      ResourceTimeline={ResourceTimeline} indexed={supportsIndexedHistory()} changeOverrides={changeOverrides} onActivity={setAct}
+      onChange={setChange} onResource={openResourceById} trackers={trackers} onTrackerChanged={trackerChanged}/></main> : tab==="privileged" ? <main><PrivilegedAccess ResourceTimeline={ResourceTimeline} changeOverrides={changeOverrides} searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
       : tab==="anomalies" ? <main><AnomalyActivity searchFilters={searchFilters} savedView={savedView} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
       : inFinOps ? <main><FinOps savedKey={target.has("cost")?null:savedView?.key} endpoint={finopsTabEndpoint()} /></main> : <main className={inTimeline ? "timeline-main" : undefined}>
       {tab !== "timeline" && <div className="category-bar"><label>Category <select aria-label="Category" value={category} onChange={(e) => { closeAll(); setCategory(e.target.value); }}>

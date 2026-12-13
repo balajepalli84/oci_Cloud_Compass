@@ -3,302 +3,336 @@
     "id": "lb-direct-certificate",
     "title": "Load balancers using directly uploaded certificates",
     "category": "Operational excellence",
-    "why": "A local certificate is managed separately on each load balancer that uses it.",
+    "why": "Each local copy must be renewed and replaced on its own load balancer. Missing one attachment can interrupt TLS when the certificate expires.",
     "action": "OCI recommends using OCI Certificates for centralized expiration tracking, versioning and renewal management. Create or import the certificate, reference it on the affected listener or backend set, and verify TLS before retiring the old certificate. For imported certificates, renew with the issuing authority and import the new version.",
-    "source": "Compass inventory"
+    "source": "Compass inventory",
+    "check": "Finds listeners and backend sets that reference a certificate uploaded directly to a load balancer."
   },
   {
     "id": "oci-cost-management-boot-volume-attachment-name",
     "title": "Review unattached boot volumes",
     "category": "Cost",
-    "why": "An unattached volume can continue to incur storage charges.",
+    "why": "A detached boot volume still incurs storage charges and may contain the only boot image needed to recover an instance.",
     "action": "Confirm ownership, backup and retention requirements. Reattach a needed volume or retire it after approval.",
     "source": "OCI Cloud Advisor",
-    "aws": "Underutilized Amazon EBS volumes"
+    "aws": "Underutilized Amazon EBS volumes",
+    "check": "Finds boot volumes that OCI Cloud Advisor identifies as detached."
   },
   {
     "id": "oci-performance-boot-volume-enable-auto-tuning-name",
-    "title": "Review performance auto-tuning for boot volumes",
+    "title": "Enable detached boot volume auto-tuning",
     "category": "Performance",
-    "why": "The volume may benefit from adjusting its performance level as demand changes.",
-    "action": "Review IOPS, throughput and cost, then configure an appropriate auto-tuning policy.",
-    "source": "OCI Cloud Advisor"
+    "why": "Auto-tuning drops provisioned performance to zero VPUs per GB while the boot volume is detached and restores its setting on reattachment.",
+    "action": "Enable detached-volume auto-tuning and verify the default performance setting to restore on reattachment.",
+    "source": "OCI Cloud Advisor",
+    "check": "Finds boot volumes without detached-volume performance auto-tuning."
   },
   {
     "id": "oci-cost-management-block-volume-attachment-name",
     "title": "Review unattached block volumes",
     "category": "Cost",
-    "why": "An unattached volume can continue to incur storage charges.",
+    "why": "A detached data volume can incur storage and performance charges even though no instance is using it.",
     "action": "Confirm ownership, backup and retention requirements. Reattach a needed volume or retire it after approval.",
     "source": "OCI Cloud Advisor",
-    "aws": "Underutilized Amazon EBS volumes"
+    "aws": "Underutilized Amazon EBS volumes",
+    "check": "Finds block volumes that OCI Cloud Advisor identifies as detached."
   },
   {
     "id": "oci-performance-block-volume-enable-auto-tuning-name",
-    "title": "Review performance auto-tuning for block volumes",
+    "title": "Enable detached block volume auto-tuning",
     "category": "Performance",
-    "why": "The volume may benefit from adjusting its performance level as demand changes.",
-    "action": "Review IOPS, throughput and cost, then configure an appropriate auto-tuning policy.",
-    "source": "OCI Cloud Advisor"
+    "why": "A detached block volume can retain a paid performance setting. Auto-tuning lowers that setting during detachment and restores it on reattachment.",
+    "action": "Enable detached-volume auto-tuning and verify the default performance setting to restore on reattachment.",
+    "source": "OCI Cloud Advisor",
+    "check": "Finds block volumes without detached-volume performance auto-tuning."
   },
   {
     "id": "oci-high-availability-object-storage-enable-replication",
     "title": "Review Object Storage replication",
     "category": "Availability",
-    "why": "Regional failure can interrupt access to a single-region bucket.",
+    "why": "A regional outage can make the source bucket unavailable. Replication maintains a copy in the chosen destination.",
     "action": "Confirm recovery objectives and configure an eligible destination and replication policy.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds buckets OCI recommends protecting with replication."
   },
   {
     "id": "oci-high-availability-object-storage-enable-object-versioning",
     "title": "Review Object Storage versioning",
     "category": "Availability",
-    "why": "Accidental overwrites or deletes can remove the only copy of an object.",
+    "why": "Without prior versions, an overwrite or deletion can remove the copy needed for recovery.",
     "action": "Check retention requirements, enable versioning where appropriate, and manage old versions with lifecycle policies.",
     "source": "OCI Cloud Advisor",
-    "aws": "Amazon S3 bucket versioning"
+    "aws": "Amazon S3 bucket versioning",
+    "check": "Finds buckets OCI recommends protecting with object versioning."
   },
   {
     "id": "oci-cost-management-object-storage-enable-olm-name",
     "title": "Review Object Storage lifecycle policies",
     "category": "Cost",
-    "why": "Data retained indefinitely in its original tier can cost more than necessary.",
+    "why": "Older objects may stay in a more expensive storage tier after demand falls.",
     "action": "Classify objects by retention period and access pattern. Test lifecycle rules against the intended prefix.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds buckets OCI recommends managing with lifecycle rules."
   },
   {
     "id": "oci-cost-management-compute-host-underutilized-name",
     "title": "Review underutilized Compute instances",
     "category": "Cost",
-    "why": "Oracle identified sustained low utilization.",
+    "why": "The instance may be paying for CPU or memory it rarely uses. Peak demand determines how far it can be downsized.",
     "action": "Review CPU, memory and workload peaks before resizing or scheduling downtime.",
     "source": "OCI Cloud Advisor",
-    "aws": "Low utilization Amazon EC2 instances"
+    "aws": "Low utilization Amazon EC2 instances",
+    "check": "Finds instances OCI identifies as oversized for their measured workload."
   },
   {
     "id": "oci-cost-management-compute-host-burstable-name",
     "title": "Evaluate burstable Compute shapes",
     "category": "Cost",
-    "why": "The workload may need short CPU bursts and little sustained capacity.",
+    "why": "A workload with low sustained CPU demand and short spikes may cost less on a burstable shape.",
     "action": "Compare baseline CPU and peak requirements with a supported burstable shape.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds Compute instances that OCI identifies as candidates for a burstable shape."
   },
   {
     "id": "oci-cost-management-compute-host-terminated-name",
-    "title": "Review the Compute termination recommendation",
+    "title": "Review idle Compute instances",
     "category": "Cost",
-    "why": "Oracle identified a Compute resource for a termination-related cost review.",
+    "why": "The instance is still allocated despite little recorded activity. Scheduled or standby workloads can also appear idle.",
     "action": "Confirm current lifecycle, workload ownership and dependent volumes before taking action.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds Compute instances that OCI identifies as idle and recommends reviewing for termination."
   },
   {
     "id": "oci-performance-compute-host-highutilization-name",
     "title": "Review heavily utilized Compute instances",
     "category": "Performance",
-    "why": "Sustained demand may exceed the instance shape.",
+    "why": "A busy instance can run short of CPU or memory during demand peaks, delaying application requests.",
     "action": "Inspect CPU, memory and peak latency. Test a larger shape or scale out.",
     "source": "OCI Cloud Advisor",
-    "aws": "High utilization Amazon EC2 instances"
+    "aws": "High utilization Amazon EC2 instances",
+    "check": "Finds Compute instances that OCI flags for sustained high utilization."
   },
   {
     "id": "oci-high-availability-compute-fault-domain-name",
     "title": "Distribute Compute instances across fault domains",
     "category": "Availability",
-    "why": "Instances in the same fault domain share an infrastructure failure boundary.",
+    "why": "Replicas concentrated in one fault domain can become unavailable together during maintenance or a hardware failure.",
     "action": "Identify replicas of the same application and place them in distinct fault domains.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds instances OCI recommends spreading across fault domains."
   },
   {
     "id": "oci-cost-management-compute-enable-monitoring-name",
     "title": "Enable Compute monitoring",
     "category": "Operational excellence",
-    "why": "Missing metrics limit capacity and cost recommendations.",
+    "why": "Without utilization metrics, operators have less evidence to identify overloaded or oversized instances.",
     "action": "Check the Compute monitoring plugin and verify that utilization metrics arrive.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds Compute instances for which OCI recommends enabling monitoring."
   },
   {
     "id": "oci-cost-management-load-balancer-underutilized-name",
     "title": "Review underutilized load balancers",
     "category": "Cost",
-    "why": "Oracle detected low load balancer utilization.",
+    "why": "Provisioned bandwidth can exceed actual traffic and still incur charges. Seasonal peaks and failover traffic affect sizing.",
     "action": "Check seasonal demand and dependent listeners before reducing capacity or retiring the load balancer.",
     "source": "OCI Cloud Advisor",
-    "aws": "Idle load balancers"
+    "aws": "Idle load balancers",
+    "check": "Finds load balancers that OCI flags for low utilization."
   },
   {
     "id": "oci-performance-load-balancer-highutilization-name",
     "title": "Review load balancer capacity",
     "category": "Performance",
-    "why": "Load balancer traffic may approach available capacity.",
+    "why": "Traffic approaching the configured capacity can slow connections during peak demand.",
     "action": "Review bandwidth and peak traffic, then adjust the flexible shape if needed.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds load balancers OCI flags for high bandwidth utilization."
   },
   {
     "id": "oci-cost-management-autonomous-database-underutilized-name",
     "title": "Review underutilized Autonomous Databases",
     "category": "Cost",
-    "why": "Provisioned compute may exceed database demand.",
+    "why": "Allocated compute may be more than the database needs between workload peaks.",
     "action": "Review peak database load and service objectives before lowering compute capacity.",
     "source": "OCI Cloud Advisor",
-    "aws": "Underutilized Amazon RDS DB instances"
+    "aws": "Underutilized Amazon RDS DB instances",
+    "check": "Finds Autonomous Databases OCI recommends downsizing."
   },
   {
     "id": "oci-enable-db-management",
     "title": "Review Database Management coverage",
     "category": "Operational excellence",
-    "why": "Database Management provides diagnostic and performance information.",
+    "why": "Missing database diagnostics can make it harder to identify the workload behind a performance problem.",
     "action": "Check monitoring requirements, prerequisites and charges before enabling the service.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds databases for which OCI recommends enabling Database Management."
   },
   {
     "id": "oci-rightsize-vmdb-system",
     "title": "Review compute sizing for VM DB systems",
     "category": "Performance",
-    "why": "Oracle identified a sizing opportunity for the database workload.",
+    "why": "High database CPU utilization can increase query response times and leave little capacity for workload spikes.",
     "action": "Inspect workload peaks, database licensing and service objectives before changing capacity.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds VM DB systems OCI recommends scaling up."
   },
   {
     "id": "oci-downsize-vmdb-system",
     "title": "Review excess capacity in VM DB systems",
     "category": "Cost",
-    "why": "Provisioned database capacity may exceed observed demand.",
+    "why": "Allocated database CPU can exceed measured demand, increasing compute and licensing costs.",
     "action": "Validate workload peaks, headroom and service limits before reducing capacity.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds VM DB systems OCI recommends scaling down."
   },
   {
     "id": "oci-rightsize-exacs-x6-x7-x8-db-cluster",
     "title": "Review compute sizing for Exadata X6, X7 and X8 clusters",
     "category": "Performance",
-    "why": "Oracle identified a sizing opportunity for the database workload.",
+    "why": "Overutilized database nodes can delay queries and reduce capacity for failover.",
     "action": "Inspect workload peaks, database licensing and service objectives before changing capacity.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds Exadata X6, X7 and X8 VM clusters OCI recommends allocating more CPU cores to."
   },
   {
     "id": "oci-downsize-exacs-x6-x7-x8-db-cluster",
     "title": "Review excess capacity in Exadata X6, X7 and X8 clusters",
     "category": "Cost",
-    "why": "Provisioned database capacity may exceed observed demand.",
+    "why": "Enabled cores can incur charges even when the cluster workload rarely uses them.",
     "action": "Validate workload peaks, headroom and service limits before reducing capacity.",
-    "source": "OCI Cloud Advisor"
+    "source": "OCI Cloud Advisor",
+    "check": "Finds Exadata X6, X7 and X8 VM clusters OCI recommends allocating fewer CPU cores to."
   },
   {
     "id": "cis-5.1.1",
     "title": "Review publicly accessible Object Storage buckets",
     "category": "Security",
-    "why": "Anonymous access may expose objects outside the tenancy.",
+    "why": "Someone outside the tenancy may be able to read objects without signing in.",
     "action": "Verify that public access is intended. Otherwise select private visibility and grant IAM access to the intended principals.",
     "source": "Compass CIS scan",
     "cis": "CIS-5.1.1",
-    "aws": "Amazon S3 bucket permissions"
+    "aws": "Amazon S3 bucket permissions",
+    "check": "Finds Object Storage buckets with public access enabled."
   },
   {
     "id": "cis-2.1",
     "title": "Restrict public SSH access in security lists",
     "category": "Security",
-    "why": "The scan detected an internet-wide IPv4 ingress rule covering SSH.",
+    "why": "Port 22 is reachable from the internet wherever the subnet and host routing permit it.",
     "action": "Confirm the administrative access path, then narrow the source CIDR or use OCI Bastion.",
     "source": "Compass CIS scan",
     "cis": "CIS-2.1",
-    "aws": "Security groups – specific ports unrestricted"
+    "aws": "Security groups – specific ports unrestricted",
+    "check": "Finds security-list ingress rules that allow SSH from any IPv4 address."
   },
   {
     "id": "cis-2.2",
     "title": "Restrict public RDP access in security lists",
     "category": "Security",
-    "why": "The scan detected an internet-wide IPv4 ingress rule covering RDP.",
+    "why": "Port 3389 can expose remote desktop authentication to the internet on reachable hosts in the subnet.",
     "action": "Confirm the administrative access path, then narrow the source CIDR or use OCI Bastion.",
     "source": "Compass CIS scan",
     "cis": "CIS-2.2",
-    "aws": "Security groups – specific ports unrestricted"
+    "aws": "Security groups – specific ports unrestricted",
+    "check": "Finds security-list ingress rules that allow RDP from any IPv4 address."
   },
   {
     "id": "cis-2.3",
     "title": "Restrict public SSH access in network security groups",
     "category": "Security",
-    "why": "The scan detected an internet-wide IPv4 ingress rule covering SSH.",
+    "why": "Reachable members of the group may expose administrative SSH access to the internet.",
     "action": "Confirm the administrative access path, then narrow the source CIDR or use OCI Bastion.",
     "source": "Compass CIS scan",
     "cis": "CIS-2.3",
-    "aws": "Security groups – specific ports unrestricted"
+    "aws": "Security groups – specific ports unrestricted",
+    "check": "Finds network security groups that allow inbound SSH from any IPv4 address."
   },
   {
     "id": "cis-2.4",
     "title": "Restrict public RDP access in network security groups",
     "category": "Security",
-    "why": "The scan detected an internet-wide IPv4 ingress rule covering RDP.",
+    "why": "Reachable members of the group may expose remote desktop sign-in to the internet.",
     "action": "Confirm the administrative access path, then narrow the source CIDR or use OCI Bastion.",
     "source": "Compass CIS scan",
     "cis": "CIS-2.4",
-    "aws": "Security groups – specific ports unrestricted"
+    "aws": "Security groups – specific ports unrestricted",
+    "check": "Finds network security groups that allow inbound RDP from any IPv4 address."
   },
   {
     "id": "nosql-read-limit",
     "title": "Check regional NoSQL read-unit headroom",
     "category": "Service limits",
-    "why": "Low regional headroom can prevent provisioning new throughput even when an individual table is healthy.",
+    "why": "Limited remaining quota can prevent a table capacity increase even while existing tables are serving reads.",
     "action": "Compare planned read units with the remaining regional quota. Request a limit increase or reallocate unused capacity before the next deployment.",
     "source": "OCI Limits",
-    "aws": "Service limits"
+    "aws": "Service limits",
+    "check": "Flags the home region when at least 80% of its NoSQL read-unit quota is allocated."
   },
   {
     "id": "cis-1.7",
     "cis": "CIS-1.7",
     "title": "Ensure MFA is enabled for all users with a console password",
     "category": "Security",
-    "why": "A console account protected only by a password is more exposed to credential theft.",
+    "why": "A stolen password can be sufficient to sign in to the console.",
     "action": "Review whether each local console account is still needed. Enforce MFA for retained local accounts, including break-glass accounts. For federated access, require MFA in the enterprise identity provider.",
     "aws": "MFA coverage for console access",
-    "source": "Compass CIS scan"
+    "source": "Compass CIS scan",
+    "check": "Finds users with a console password whose assessed account lacks MFA."
   },
   {
     "id": "cis-1.8",
     "cis": "CIS-1.8",
     "title": "Ensure user API keys rotate within 90 days or less",
     "category": "Security",
-    "why": "A long-lived API signing key extends the window for misuse after disclosure.",
+    "why": "An exposed private signing key can continue authorizing API requests until its public key is removed.",
     "action": "Evaluate if APIs Keys are still used/required and rotate API Keys It is important to secure and rotate an API key every 90 days or less as it provides the same level of access that a user it is associated with has.",
     "aws": "IAM access key rotation",
-    "source": "Compass CIS scan"
+    "source": "Compass CIS scan",
+    "check": "Finds user API signing keys that exceed the 90-day rotation limit."
   },
   {
     "id": "cis-1.9",
     "cis": "CIS-1.9",
     "title": "Ensure user customer secret keys rotate within 90 days or less",
     "category": "Security",
-    "why": "An old customer secret key may continue to grant access after its original use has ended.",
+    "why": "An exposed secret key can continue allowing S3-compatible requests with the user's permissions.",
     "action": "Rotate customer secret keys within 90 days and retire the replaced key after updating dependent clients.",
     "aws": "IAM access key rotation",
-    "source": "Compass CIS scan"
+    "source": "Compass CIS scan",
+    "check": "Finds customer secret keys that exceed the 90-day rotation limit."
   },
   {
     "id": "cis-1.16",
     "cis": "CIS-1.16",
     "title": "Ensure OCI IAM credentials unused for 45 days or more are disabled",
     "category": "Security",
-    "why": "Dormant credentials can preserve access that an application or user no longer needs.",
+    "why": "Dormant credentials can preserve access long after an application or user has stopped needing it.",
     "action": "Review last-use dates and disable credentials that have gone unused for at least 45 days.",
     "aws": "IAM unused credentials",
-    "source": "Compass CIS scan"
+    "source": "Compass CIS scan",
+    "check": "Finds active IAM credentials flagged by the 45-day inactivity check."
   },
   {
     "id": "cis-4.17",
     "cis": "CIS-4.17",
     "title": "Ensure write level Object Storage logging is enabled for all buckets.",
     "category": "Security",
-    "why": "Missing write logs make it difficult to investigate changes to stored objects.",
+    "why": "Without write logs, investigators have less evidence of who uploaded, replaced or deleted an object.",
     "action": "Enable write logging for object storage buckets. This will provide more visibility into changes to objects in your buckets.",
     "aws": "Amazon S3 bucket logging",
-    "source": "Compass CIS scan"
+    "source": "Compass CIS scan",
+    "check": "Finds buckets missing Object Storage write-access logging."
   },
   {
     "id": "cis-2.8",
     "cis": "CIS-2.8",
     "title": "Ensure Oracle Autonomous Shared Database (ADB) access is restricted or deployed within a VCN.",
     "category": "Security",
-    "why": "An unrestricted database endpoint increases network exposure.",
+    "why": "An unrestricted public endpoint permits connection attempts from outside approved networks.",
     "action": "It is recommended that all new ADB-S databases be deployed within a VCN and that the Access Control Rules are restricted to your corporate IP Addresses or VCNs for existing ADB-S databases.",
     "aws": "Amazon RDS security group access risk",
-    "source": "Compass CIS scan"
+    "source": "Compass CIS scan",
+    "check": "Finds shared Autonomous Databases that fail the network access restriction check."
   }
 ]

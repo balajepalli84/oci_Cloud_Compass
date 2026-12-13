@@ -6,7 +6,7 @@ main { max-width: 1160px; margin: auto; padding: 28px; }
 .hero h1 { font-size: clamp(34px, 6vw, 61px); line-height: 1.07; letter-spacing: -.045em; margin: 0 0 22px; }
 .hero p { color: #dae3f0; margin: 4px 0; }
 nav { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 16px 4px 2px; font-weight: 650; }
-nav a { color: #29446c; text-underline-offset: 4px; }
+nav a, nav a:visited { color: #174f47; text-underline-offset: 4px; }
 section { margin: 16px 0; padding: clamp(16px, 3vw, 32px); background: #fff; border: 1px solid #e1e5ec; border-radius: 12px; scroll-margin: 12px; }
 h2 { margin: 0 0 10px; font-size: 24px; letter-spacing: -.025em; }
 h3 { margin: 24px 0 10px; font-size: 16px; }

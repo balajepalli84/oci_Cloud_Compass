@@ -12,12 +12,12 @@ import { hasCategory, parseCategories } from "./categories.js";
 // The gateway runs the sign-in and keeps a session cookie, so calls are plain same-origin requests.
 // An expired session makes the gateway answer with a redirect to the login page, which fetch reports as
 // an opaque redirect (or a network error); the screen then asks the user to reload to sign in again.
-export async function adminApi(method, route, body) {
+export async function adminApi(method, route, body, signal) {
   let r;
   try {
     const base = new URL(window.location.href);
     if (/\/(admin|viewer)$/.test(base.pathname)) base.pathname += "/";
-    r = await fetch(new URL(`api/admin/${route}`, base).toString(), { method, redirect: "manual", credentials: "same-origin",
+    r = await fetch(new URL(`api/admin/${route}`, base).toString(), { method, signal, redirect: "manual", credentials: "same-origin",
       headers: body ? { "Content-Type": "application/json", "X-Compass-Request": "json" } : {}, body: body ? JSON.stringify(body) : undefined });
   } catch { throw new Error("Could not reach Compass. Check your connection and try again."); }
   if (r.type === "opaqueredirect" || r.status === 401 || r.status === 302) { const e = new Error("Your session has expired."); e.status = 401; throw e; }

@@ -43,6 +43,8 @@ def test_catalog_controls_are_independent_and_preserve_old_settings():
     enabled = {r["id"]: r["enabled"] for r in advisor.rules(store)}
     assert not enabled[advisor.RULE] and not enabled["cis-2.1"] and enabled["cis-2.2"]
     assert all(r["why"] and r["action"] and r["category"] for r in advisor.rules(store))
+    checks = [r["check"] for r in advisor.rules(store)]
+    assert len(set(checks)) == len(checks)
 
 
 def test_native_resource_page_scopes_the_query_and_preserves_cursor(monkeypatch):
@@ -90,3 +92,62 @@ def test_inventory_pages_publish_together_and_keep_last_success_on_failure(monke
     assert inventory.resume(svc, "9999")["status"] == "complete"
     old = inventory.read(store, rule, None)
     assert old["errors"] and old["started"] == first["started"] and old["items"] == first["items"]
+
+
+def test_all_findings_skip_disabled_rules_and_preserve_native_pages(monkeypatch):
+    from guard import advisory_view, advisory_inventory
+    svc = Obj(store=MemoryStore(), config_store=MemoryStore())
+    native = [r for r in advisor.CATALOG if r.startswith("oci-")]
+    disabled = native[1]
+    assert advisor.save_enabled(svc.config_store, False, disabled)
+    def read(store, rule, cursor):
+        assert rule != disabled
+        return {"items":[{"id":rule,"key":cursor or "a"}], "started":"today",
+                "next":"b" if rule == native[0] and not cursor else None}
+    monkeypatch.setattr(advisory_inventory, "read", read)
+    assert disabled not in advisory_view.page(svc, "certificates", "")["rule_ids"]
+    cursor = ""
+    rows = []
+    while cursor is not None:
+        part = advisory_view.page(svc, "native", cursor)
+        rows.extend(part["items"])
+        cursor = part["next"]
+    assert [r["key"] for r in rows if r["rule_id"] == native[0]] == ["a","b"]
+    assert len({(r["rule_id"],r["key"]) for r in rows}) == len(rows)
+
+
+def test_security_page_filters_manual_status_and_retains_snapshot_cursor(monkeypatch):
+    from guard import advisory_view, viewer
+    import pytest
+    svc = Obj(store=MemoryStore(), config_store=MemoryStore(), config_object="rules.json")
+    svc.store.put_json(viewer.OVERVIEW_SNAPSHOT, {"built_at":"v1","findings":[
+        {"key":key,"status":"OPEN","rule_id":"CIS-2.1","resource_id":"rid"} for key in ("hidden","one","two")]})
+    svc.config_store.put_json("suppressions.json",{"items":{"hidden":{"state":"SUPPRESSED"}}})
+    monkeypatch.setattr(advisory_view, "PAGE_SIZE", 2)
+    first = advisory_view.page(svc, "security", "")
+    assert [row["key"] for row in first["items"]] == ["one"]
+    assert [row["key"] for row in advisory_view.page(svc,"security",first["next"])["items"]] == ["two"]
+    with pytest.raises(ValueError):
+        advisory_view.page(svc, "security", "v0|2")
+
+
+def test_access_links_use_exact_resource_grant_and_actor_ids(monkeypatch):
+    from guard import advisory_view
+    import pytest
+    store = MemoryStore()
+    svc = Obj(store=store,ctx=Obj(tenancy_id="test-related"))
+    user, group, target = "ocid1.user.oc1..one", "ocid1.group.oc1..g", "ocid1.bucket.oc1..b"
+    monkeypatch.setattr(advisory_view.privileged_access,"profiles",lambda _: {user:{
+        "id":user,"name":"Operator","kind":"User","grants":[{"group_ocid":group,
+            "policy_statements":[f"Allow group G to read buckets in tenancy where target.bucket.id = '{target}'"]}]}})
+    monkeypatch.setattr(advisory_view.high_risk_items,"event_items",lambda _: {"audit-h":{
+        "id":"audit-h","resource_id":target,"name":"Review","kind":"Audit change","created":"2026-12-12",
+        "grants":[{"access":"Recorded access change"}]}})
+    matches=advisory_view.related_access(svc,target,[user])["items"]
+    assert {(r.get("profile") or r.get("event"),r["reason"]) for r in matches} == {
+        (user,"Resource named in the granting policy"),("2026-12/h","Recorded access change"),
+        (user,"Recorded Audit actor for this resource")}
+    assert advisory_view.related_access(svc,group,[])["items"][0]["reason"]=="Group granting this access"
+    assert advisory_view.related_access(svc,target+"x",[])["items"] == []
+    with pytest.raises(ValueError):
+        advisory_view.related_access(svc,target,["Operator"])

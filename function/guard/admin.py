@@ -1071,6 +1071,17 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             return _j(200, {"rules": advisor.rules(svc.config_store)})
         query = parse_qs(parsed_url.query)
         rule = query.get("rule", [advisor.RULE])[0]
+        if "related" in query or rule == "all":
+            from . import advisory_view
+            try:
+                if "related" in query:
+                    return _j(200, advisory_view.related_access(svc, query["related"][0], query.get("actor", [])))
+                token = query.get("page", [""])[0]
+                if len(token) > 4096:
+                    raise ValueError("Invalid advisory cursor.")
+                return _j(200, advisory_view.page(svc, query.get("source", [""])[0], token))
+            except ValueError as error:
+                return _j(400, {"error":str(error)})
         if rule not in advisor.CATALOG:
             return _j(400, {"error":"Unknown advisory rule."})
         if not advisor.enabled(svc.config_store, rule):

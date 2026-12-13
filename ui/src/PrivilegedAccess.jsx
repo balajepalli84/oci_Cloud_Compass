@@ -146,8 +146,8 @@ function grantDescription(p,g) {
   return "Checks administrator role assignments in the identity domain, including access inherited through groups.";
 }
 
-function RelatedFindings({api,profile,descriptions}) {
-  const [expanded,setExpanded]=useState(false);
+export function RelatedFindings({api,profile,descriptions={},openOnly=false}) {
+  const [expanded,setExpanded]=useState(openOnly);
   const [rows,setRows]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState("");
   const [attempt,setAttempt]=useState(0);
   const ids=JSON.stringify([...new Set([profile.resource_id || profile.id,...(profile.aliases || [])].filter(Boolean))]);
@@ -161,7 +161,9 @@ function RelatedFindings({api,profile,descriptions}) {
       do {
         const result=await api("POST","access-findings",{id,after});
         if (!active) return;
-        for (const row of result.findings) found.set(row.key,row);
+        for (const row of result.findings) {
+          if (!openOnly || ["OPEN","NEW"].includes(row.status)) found.set(row.key,row);
+        }
         setRows([...found.values()].sort((a,b)=>a.key.localeCompare(b.key)));
         after=result.next;
       } while (after && active);
@@ -173,14 +175,14 @@ function RelatedFindings({api,profile,descriptions}) {
       setLoading(false);
     });
     return ()=>{active=false;};
-  },[api,expanded,ids,attempt]);
-  return <details onToggle={e=>setExpanded(e.currentTarget.open)}><summary>Related findings</summary>
-    <p className="mute">Matches this item and its known identifiers to findings reported by configuration rules.</p>
+  },[api,expanded,ids,attempt,openOnly]);
+  return <details open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}><summary>{openOnly ? "Open findings" : "Related findings"}</summary>
+    {!openOnly && <p className="mute">Matches this item and its known identifiers to findings reported by configuration rules.</p>}
     {loading && <p role="status">Loading findings…</p>}
     {error && <p role="alert">{rows.length ? "Some related findings may be missing. " : ""}{error}{" "}
       <button className="btn ghost" onClick={()=>setAttempt(value=>value+1)}>Retry</button></p>}
-    {!rows.length && !loading && !error && <p>No findings for this item.</p>}
-    {rows.map(f=><p key={f.key}><b>{f.metadata.rule_id}</b> {f.metadata.rule_name} · {f.status}
+    {!rows.length && !loading && !error && <p>{openOnly ? "No open findings recorded for this OCID." : "No findings for this item."}</p>}
+    {rows.map(f=><p key={f.key}><a className="compass-link" href={"#finding="+encodeURIComponent(f.key)} target="_blank" rel="noreferrer">{f.metadata.rule_id} · {f.metadata.rule_name || "Finding details"}</a> · {f.status}
       {descriptions[f.metadata.rule_id] && <small className="mute" style={{display:"block"}}>{descriptions[f.metadata.rule_id]}</small>}
       <br/><OcidText value={f.key.split("|").slice(2).join("|")}/> <OcidText value={f.metadata.message}/></p>)}
   </details>;
@@ -232,7 +234,7 @@ export function PrivilegedAccess({api,Table,Drawer,ResourceTimeline,changeOverri
   const [openedLink,setOpenedLink]=useState("");
   useEffect(()=>{if(!linkedId||openedLink===linkedId||!records)return;
     const event=events.find(r=>r.id===linkedId) || events.filter(r=>r.resource_id===linkedId).sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))[0];
-    const p=records.find(r=>r.id===linkedId || (event?.resource_id && r.id===event.resource_id)) || event;
+    const p=records.find(r=>r.id===linkedId) || event;
     if(!p && !eventsReady)return;
     setOpenedLink(linkedId);
     if(p)open(p);else setError("This privileged profile is no longer in the current inventory.");

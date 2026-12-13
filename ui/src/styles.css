@@ -1,5 +1,12 @@
 :root{--bg:#f5f7fc;--card:#fff;--line:#dee5f0;--ink:#152442;--mute:#59667e;--accent:#3458dd;--crit:#b42318;--high:#d9480f;--med:#b7791f;--low:#2b7a4b;--info:#667085}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a:where([href]),a:where([href]:visited){color:#174f47;text-decoration-color:#8bb3a9;text-underline-offset:3px}
+a:where([href]:hover){color:#12433b;text-decoration-color:currentColor}
+.compass-link{display:inline-block;color:#174f47;background:#eef6f3;border:1px solid #b7d0c9;border-radius:6px;padding:2px 7px;text-decoration:none;font-weight:600}
+.compass-link:hover{background:#dbece6;text-decoration:underline}
+.advisor-filters{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px;--story-line:var(--line);--story-accent:#32766a;--story-tint:#eef6f3}
+.advisor-filters .timeline-picker{flex:0 1 360px;min-width:min(280px,100%)}
+.advisor-filters .timeline-picker-panel{left:0;right:auto;max-width:min(440px,calc(100vw - 40px))}
 header{background:#14213d;color:#fff;padding:10px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 header h1{font-size:16px;margin:0;font-weight:650}header .sp{flex:1}header small{opacity:.75}
 nav{display:flex;gap:4px}nav button{background:transparent;border:0;color:#cbd5e1;padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
