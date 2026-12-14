@@ -808,7 +808,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             return _j(404, {"error":"Profile is no longer present."})
         return _j(200,{k:row.get(k) for k in ("credentials","credential_note")})
     if route == "portal-alerts" and method in ("GET", "POST"):
-        from .alert_hub import acknowledge, dismissal_key
+        from .alert_hub import ACCESS_WARNING, acknowledge, dismissal_key, legacy_access_warning
         if user.startswith("unknown ("):
             return _j(403, {"error":"Sign in to view or dismiss alerts."})
         if method == "POST":
@@ -841,6 +841,11 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                 return _j(200, {"event":row}) if row else _j(404, {"error":"This access event is no longer available."})
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}/[0-9a-f]{64}", key):
                 row = svc.store.get_json("portal-alerts/" + key + ".json")
+                if row and row.get("source") == "privileged-access" and row.get("title") == ACCESS_WARNING:
+                    activity = row.get("activity")
+                    if activity is None:
+                        activity = legacy_access_warning(svc, row)
+                    return _j(200, {"alert": {k: v for k, v in row.items() if k != "activity"}, "activity": activity})
                 if row and row.get("source") == "audit-detections" and not row.get("links"):
                     import hashlib
                     from .high_risk_items import documents
@@ -854,7 +859,18 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                 return _j(200, {"alert":row}) if row else _j(404, {"error":"This alert is no longer available."})
             return _j(400, {"error":"Invalid alert link."})
         dismissed = svc.config_store.get_json(dismissal_key(user)) or {}
-        return _j(200,{"alerts":[a for a in recent(svc.store) if a["event_id"] not in dismissed],
+        alerts = []
+        for alert in recent(svc.store):
+            if alert["event_id"] in dismissed:
+                continue
+            if alert.get("source") == "privileged-access" and alert.get("title") == ACCESS_WARNING and not alert.get("resource"):
+                try:
+                    if activity := legacy_access_warning(svc, alert):
+                        alert = {**alert, "resource": activity["resource"]}
+                except Exception:
+                    log.warning("Could not resolve the target of an older access warning", exc_info=True)
+            alerts.append(alert)
+        return _j(200,{"alerts":alerts,
                        "dismissedCosts":[k for k in dismissed if k.startswith("cost-spike:")]})
     if route == "credential-privilege" and method == "GET":
         from .audit_detections import OCID, privilege_subject

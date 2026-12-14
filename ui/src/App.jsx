@@ -1770,11 +1770,14 @@ export default function App() {
     {[timelineData?.error, timelineData?.changesError, timelineData?.activityError].filter(Boolean).map((error,i) => <p key={i} className="err" role="alert">{error}</p>)}
   </div>;
   return (<>
-    {linked && <Drawer wide dismissOutside onClose={()=>setLinked(null)}>
+    {linked?.activity && <ActivityDrawer a={linked.activity} onClose={()=>setLinked(null)}
+      openResource={id=>{setLinked(null);openResourceById(id);}} />}
+    {linked && !linked.activity && <Drawer wide dismissOutside onClose={()=>setLinked(null)}>
       {linked.detection ? <AuditDetails item={linked.detection} api={adminApi}/> : <>
       <h2>{linked.alert?.title||linked.event?.name||"Alert details"}</h2>
       {linked.error && <p role="alert">{linked.error}</p>}
-      {linked.alert && <><p>{linked.alert.message}</p><p>{fmt(linked.alert.event_time)}</p><small>This older alert retained its summary only.</small></>}
+      {linked.alert && <><p>{linked.alert.message}</p><p>{fmt(linked.alert.event_time)}</p><small>
+        {linked.alert.title === "Privileged access warning" ? "The exact Audit event and field changes are unavailable." : "This older alert retained its summary only."}</small></>}
       {linked.event && <pre className="def"><OcidText value={JSON.stringify(linked.event,null,2)} /></pre>}</>}
     </Drawer>}
     {live && !["finding","profile","detection","access-event","cost","alert","watch","change"].some(k=>target.has(k)) && adminSettings()?.enabled && email && <PortalAlerts key={email} api={adminApi} user={email}

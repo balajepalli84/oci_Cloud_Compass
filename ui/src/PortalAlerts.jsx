@@ -86,9 +86,17 @@ export function PortalAlerts({ api, user, onReviewFinOps }) {
         <p>{billingWindow(spike.previous_day)} · ${Number(spike.previous).toFixed(2)}<br/>{billingWindow(spike.day)} · ${Number(spike.current).toFixed(2)}</p>
         <a href={"#cost="+encodeURIComponent(spike.day)} target="_blank" rel="noopener">View spending for this day</a>
       </li>}
-      {[...pending.values()].filter(Boolean).map(alert =>
-        <li key={alert.event_id}><strong>{alert.title}</strong><p>{alert.message}</p><small>{new Date(alert.event_time).toLocaleString()}</small><div>{(alert.links?.length ? alert.links : [["alert",alert.event_time.slice(0,10)+"/"+alert.event_id]]).map(([kind,id],i)=>
-          <a key={id} href={"#"+kind+"="+encodeURIComponent(id)} target="_blank" rel="noopener">{kind==="profile"?"View privileged access":kind==="detection"?"View detection":kind==="finding"?"View finding":kind==="access-event"?"View access event":"View alert"}{alert.links?.length>1?" "+(i+1):""} </a>)}</div></li>)}
+      {[...pending.values()].filter(Boolean).map(alert => {
+        const ref = alert.event_time.slice(0,10)+"/"+alert.event_id;
+        const warning = alert.source === "privileged-access" && alert.title === "Privileged access warning";
+        const target = alert.resource?.name || alert.resource?.id;
+        const links = alert.links?.length ? alert.links : warning ? [] : [["alert", ref]];
+        return <li key={alert.event_id}><strong>{alert.title}</strong><p>{alert.message}</p>
+          {warning && <p><a href={"#alert="+encodeURIComponent(ref)} target="_blank" rel="noopener">
+            {target || "View recorded warning"}</a></p>}
+          <small>{new Date(alert.event_time).toLocaleString()}</small><div>{links.map(([kind,id],i)=>
+            <a key={id} href={"#"+kind+"="+encodeURIComponent(id)} target="_blank" rel="noopener">{kind==="profile"?"View privileged access":kind==="detection"?"View detection":kind==="finding"?"View finding":kind==="access-event"?"View access event":"View alert"}{links.length>1?" "+(i+1):""} </a>)}</div></li>;
+      })}
     </ul>
     {error && <p role="alert">{error}</p>}
     <button className="btn" disabled={saving} autoFocus onClick={() => dismiss()}>{pending.size === 1 ? "Dismiss" : "Dismiss all"}</button>

@@ -6,12 +6,82 @@ from time import monotonic
 from datetime import datetime, timedelta, timezone
 
 
-def publish(store, source, event_id, title, message, at, *, links=()):
-    key = hashlib.sha256((source+"|"+event_id).encode()).hexdigest()
+ACCESS_WARNING = "Privileged access warning"
+
+
+def alert_id(source, event_id):
+    return hashlib.sha256((source+"|"+str(event_id)).encode()).hexdigest()
+
+
+def publish(store, source, event_id, title, message, at, *, links=(), activity=None):
+    key = alert_id(source, event_id)
     doc = {"event_id":key,"source":source,"title":title,"message":message,"event_time":at}
     if links:
         doc["links"] = list(links)
+    if activity:
+        doc.update(resource=activity["resource"], activity=activity)
     store.put_new(f"portal-alerts/{at[:10]}/{key}.json", json.dumps(doc))
+
+
+def publish_access_warning(store, event, message, *, links=(), record=None):
+    from .events import activity_category, activity_record
+
+    if record is None:
+        category, operation = activity_category({"action": None, "event_type": "", **event}) or (
+            "Users & groups", event.get("app_operation") or str(event.get("event_name") or "IAM update").lower())
+        _, record = activity_record(event, category, operation)
+    at, event_id = record["event_time"], record["event_id"]
+    publish(store, "privileged-access", event_id, ACCESS_WARNING, message, at,
+            links=links, activity=_warning_evidence(record))
+
+
+def _warning_evidence(record):
+    from .activity import identity_values
+    from .changes import audit_field_diff
+    from .viewer import _compact_activity
+
+    identity, before, after = identity_values(record.get("details") or {})
+    resource = dict(record["resource"])
+    if isinstance(name := identity.get("adminResourceName"), str) and name:
+        resource["name"] = name[:300]
+    if isinstance(ocid := identity.get("adminResourceOcid"), str) and ocid.startswith("ocid1."):
+        resource["id"] = ocid[:512]
+    elif not resource.get("id") and isinstance(target := identity.get("adminResourceId"), str):
+        resource["id"] = target[:512]
+    changes = list(record.get("audit_diff") or [])
+    if before is not None and after is not None:
+        known = {row["path"] for row in changes}
+        changes.extend(row for row in audit_field_diff(before, after) if row["path"] not in known)
+    evidence = _compact_activity({**record, "resource": resource, "audit_diff": changes}, include_values=True)
+    evidence.pop("details", None)
+    return evidence
+
+
+def legacy_access_warning(svc, alert):
+    """Match an older warning to its exact Audit event in the retained Activity index."""
+    from .changes import parse_ts
+
+    reader = getattr(svc, "v3_reader", None)
+    stamp = parse_ts(alert["event_time"])
+    if reader is None or stamp is None:
+        return None
+    second = int(stamp.timestamp()) * 1000
+    record = _access_events_at(reader, second).get(alert["event_id"])
+    return _warning_evidence(record) if record else None
+
+
+@lru_cache(maxsize=128)
+def _access_events_at(reader, second):
+    out, after = {}, ""
+    while True:
+        page = reader.history("activity", None, 0, 200, after, lambda record: record,
+                              bounds=(second, second + 999))
+        for record in page["rows"]:
+            if record.get("source") == "audit-log":
+                out[alert_id("privileged-access", record["event_id"])] = record
+        after = page.get("after")
+        if not after:
+            return out
 
 
 def recent(store):
@@ -37,9 +107,12 @@ def _recent(store, interval):
                 links.append([kind, ref])
             if kind == "detection" and "/AD-040/" not in ref and item["source"] == "audit-detections":
                 identity = _audit_identity(store, ref) or identity
-        group = groups.setdefault(identity, {**item, "event_id":identity, "aliases":[], "links":[]})
+        summary = {k: v for k, v in item.items() if k != "activity"}
+        group = groups.setdefault(identity, {**summary, "event_id":identity, "aliases":[], "links":[]})
         if item["source"] == "privileged-access":
             group.update(title=item["title"], message=item["message"])
+            if item.get("resource"):
+                group["resource"] = item["resource"]
         if item["event_id"] not in group["aliases"]:
             group["aliases"].append(item["event_id"])
         for link in links:

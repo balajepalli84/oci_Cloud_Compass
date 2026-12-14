@@ -84,9 +84,9 @@ def capture(store, ev, record):
             "evidence":[{"field":d.get("path"),"previous":d.get("before"),"current":d.get("after")} for d in record.get("audit_diff",[]) if str(d.get("path","")).lower().split("[")[0] in {"statements","lifecyclestate","value","limitvalue","requestedvalue"} and not d.get("values_hidden")][:24],
             "grants":[{"access":reason,"source":record["event_name"]} for reason in reasons]}
     store.put_new("risk-events/"+stamp[:7]+"/"+eid+".json",json.dumps(item))
-    from .alert_hub import publish
-    publish(store, "privileged-access", str(record["event_id"]), "Privileged access warning",
-            " · ".join([*reasons, item["name"]]), stamp, links=[["access-event",stamp[:7]+"/"+eid]])
+    from .alert_hub import publish_access_warning
+    publish_access_warning(store, ev, " · ".join([*reasons, item["name"]]), record=record,
+                           links=[["access-event",stamp[:7]+"/"+eid]])
 
 
 def documents(store, prefix):

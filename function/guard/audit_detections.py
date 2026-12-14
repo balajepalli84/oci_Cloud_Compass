@@ -5,7 +5,7 @@ import os
 import re
 
 from . import infrastructure_detections as infra
-from .alert_hub import publish
+from .alert_hub import publish, publish_access_warning
 from .changes import parse_ts
 from .ocid_names import OCID, label
 
@@ -229,8 +229,11 @@ def record(store, event, identities):
         created = store.put_new(f"audit-detections/{stamp[:10]}/{rule}/{key}.json", json.dumps(incident))
         if rule == "AD-035":
             # Privileged Access publishes under this same Audit event identity.
-            publish(store, "privileged-access", eid, "Privileged access warning",
-                    f"KMS key disabled · {incident['resource_name'] or incident['resource_id']}", stamp, links=[["detection",f"{stamp[:10]}/{rule}/{key}"]])
+            from .events import activity_record
+
+            _, activity = activity_record(event, "Encryption keys", "disablekey")
+            publish_access_warning(store, event, f"KMS key disabled · {incident['resource_name'] or incident['resource_id']}",
+                                   links=[["detection",f"{stamp[:10]}/{rule}/{key}"]], record=activity)
         else:
             publish(store, "audit-detections", key, title, f"{severity} · {rule} · {op}", stamp, links=[["detection",f"{stamp[:10]}/{rule}/{key}"]])
         count += int(created)

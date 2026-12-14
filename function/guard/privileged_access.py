@@ -124,7 +124,7 @@ def profile_update(events, store):
         if targets and (domain_op or "identity" in str(ev.get("event_type")).lower() or any(
                 target.startswith(("ocid1.user.", "ocid1.group.", "ocid1.policy.", "ocid1.domainapp.", "ocid1.app."))
                 for target in targets)):
-            candidates.append((at.isoformat(), op, targets, ev.get("event_id")))
+            candidates.append((at.isoformat(), op, targets, ev))
     if not candidates:
         return
 
@@ -140,12 +140,12 @@ def profile_update(events, store):
             for target in identities:
                 direct.setdefault(target, set()).add(rid)
     shards = {}
-    for at, op, targets, event_id in candidates:
+    for at, op, targets, event in candidates:
         affected = set().union(*(index.get(target, set()) for target in targets))
-        if affected and event_id:
-            from .alert_hub import publish
-            publish(store, "privileged-access", str(event_id), "Privileged access warning",
-                    f"{op} · {len(affected)} affected privileged profile(s)", at, links=[["profile", rid] for rid in sorted(affected)])
+        if affected and event.get("event_id"):
+            from .alert_hub import publish_access_warning
+            publish_access_warning(store, event, f"{op} · {len(affected)} affected privileged profile(s)",
+                                   links=[["profile", rid] for rid in sorted(affected)])
         apps = set().union(*(direct.get(target, set()) for target in targets))
         for rid in affected:
             shard = keys.digest(rid, 1)
@@ -241,9 +241,9 @@ def record_secret_rotation(store, ev):
     if ev.get("event_id") and any(app in ids for profile in profiles(store).values()
                                  if profile["kind"] == "Confidential application"
                                  for app in (profile["id"], *profile.get("aliases", [])) if app):
-        from .alert_hub import publish
-        publish(store, "privileged-access", str(ev["event_id"]), "Privileged access warning",
-                "Client secret rotated on a privileged application", when.isoformat(), links=[["profile",p["id"]] for p in profiles(store).values() if p["kind"] == "Confidential application" and set(ids).intersection([p["id"], *p.get("aliases",[])])])
+        from .alert_hub import publish_access_warning
+        publish_access_warning(store, ev, "Client secret rotated on a privileged application",
+                               links=[["profile",p["id"]] for p in profiles(store).values() if p["kind"] == "Confidential application" and set(ids).intersection([p["id"], *p.get("aliases",[])])])
     return True
 
 
