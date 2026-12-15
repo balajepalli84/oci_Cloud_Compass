@@ -1,5 +1,7 @@
 """Central NoSQL receipt, cycle selection and read API."""
 import os
+from heapq import nlargest
+from operator import itemgetter
 from datetime import date, timedelta, timezone, datetime
 from urllib.parse import urlsplit
 
@@ -48,11 +50,12 @@ class FleetStore:
         from oci.nosql.models import QueryDetails
         sql = (f"DECLARE $sid STRING; $until STRING; SELECT t.run,t.report.state AS state,"
                f"t.received,t.report.planned AS planned,t.report.completed AS completed FROM {self.prefix}_runs t "
-               "WHERE t.sid = $sid AND t.run < $until ORDER BY t.run DESC LIMIT 32")
+               "WHERE t.sid = $sid AND t.run < $until")
         until = (date.fromisoformat(cycle)+timedelta(days=1)).strftime("%Y%m%d")
         req = QueryDetails(compartment_id=self.compartment,statement=sql,consistency="ABSOLUTE",
                            variables={"$sid":fleet.digest(source)[:24],"$until":until})
-        return list(self.query(req))
+        # The OCI REST query API supports the shard filter but rejects ORDER BY.
+        return nlargest(32, self.query(req), key=itemgetter("run"))
 
     def rows(self, table, cycle=None):
         from oci.nosql.models import QueryDetails
