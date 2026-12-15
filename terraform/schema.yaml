@@ -12,6 +12,12 @@ variableGroups:
       - notification_emails
   - title: Fleet reporting
     variables: [fleet_mode, fleet_source_endpoint, fleet_domain, fleet_publisher_secret_id, fleet_audience, fleet_scope, fleet_issuer]
+  - title: Fleet source client credentials
+    visible:
+      eq:
+        - ${fleet_mode}
+        - source
+    variables: [fleet_client_id, fleet_client_secret, fleet_publisher_vault_id, fleet_publisher_key_id]
   - title: Vault for Compass secrets
     variables:
       - admin_vault_compartment_id
@@ -138,6 +144,22 @@ variables:
   fleet_publisher_secret_id:
     type: string
     title: Local publisher credential Vault secret OCID (remote sources)
+    description: Leave empty to use the Fleet source client credentials fields.
+  fleet_client_id:
+    type: string
+    title: Publisher client ID from the master
+  fleet_client_secret:
+    type: password
+    title: Publisher client secret from the master
+    sensitive: true
+    description: Terraform stores this credential in state when it creates the Vault secret.
+  fleet_publisher_vault_id:
+    type: string
+    title: Source Vault OCID
+    description: Leave empty with the key field to reuse the configured Compass Vault and key.
+  fleet_publisher_key_id:
+    type: string
+    title: Enabled AES key OCID in the source Vault
   fleet_audience:
     type: string
     title: Publisher token audience
