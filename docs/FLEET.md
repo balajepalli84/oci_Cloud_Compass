@@ -2,6 +2,8 @@
 
 Install one updated Compass core as the **master** and update each participating core as a **source**. The master also publishes its own scheduled full scans. Remote sources send aggregates to a new route on the master's existing API Gateway. Only central Compass administrators can read Fleet screens. Evidence and resource-level investigation use the source portal's existing permissions.
 
+For a direct NoSQL pilot using OCI Function resource principals, see [Fleet cross-tenancy NoSQL permissions](FLEET_CROSS_TENANCY.md). That guide covers the separate root policies and prerequisites for a table-write path.
+
 ## 1. Upgrade the central core
 
 1. In the master home region, update the **existing home core** Resource Manager stack to the verified Fleet-enabled release. Preserve the stack type, working directory, existing variables and managed resource identities. Use the matching home-region or original multiregion package for that stack. For a Git-based stack choose the verified release revision. The README describes the normal release workflow.
