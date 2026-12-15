@@ -12,6 +12,18 @@ log = logging.getLogger("guard")
 
 def handler(ctx, data: io.BytesIO = None):
     try:
+        if os.getenv("FN_ROLE") == "fleet_ingest":
+            from guard.context import OciContext
+            from guard.fleet_delivery import ingest
+            status, result = ingest(OciContext.from_env(), ctx.Method(), ctx.HTTPHeaders() or {},
+                                    data.getvalue() if data else b"")
+            return response.Response(ctx, response_data=json.dumps(result), status_code=status,
+                                     headers={"Content-Type": "application/json", "Cache-Control": "no-store"})
+        if os.getenv("FN_ROLE") == "fleet_export":
+            from guard.fleet_delivery import drain
+            from guard.runtime import _services
+            return response.Response(ctx, response_data=json.dumps(drain(_services("fleet_export"))),
+                                     headers={"Content-Type": "application/json"})
         if os.environ.get("FN_ROLE") in ("api", "admin"):   # HTTP request from API Gateway: viewer or admin API
             from guard.runtime import handle_api
             try:

@@ -148,7 +148,7 @@ resource "oci_functions_function" "admin" {
   display_name       = "admin"
   memory_in_mbs      = 512
   timeout_in_seconds = 60
-  config = merge(local.common_config, {
+  config = merge(local.common_config, local.fleet_master_env, {
     FN_ROLE                      = "admin"
     COMPASS_OIDC_DOMAIN          = local.admin_login_domain
     COMPASS_OIDC_AUDIENCE        = local.admin_client_id

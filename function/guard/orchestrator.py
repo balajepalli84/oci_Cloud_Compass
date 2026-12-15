@@ -184,7 +184,21 @@ def run_orchestrator(svc: Services, event: dict | None = None) -> dict:
     payloads.sort(key=lambda job: not job["resource_type"].startswith(("plugin:cis_", "plugin:obp_", "plugin:risk_")))
     pruning["jobs"] = len(payloads)
     scan_started_at = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+    fleet_run = os.getenv("FLEET_SOURCE") == "1" and not (only_rule or only_watch or (event or {}).get("manual"))
+    if fleet_run:
+        from .fleet import cycle_for
+        from .viewer import read_manual_states
+        try:
+            states = read_manual_states(svc, strict=True)
+            svc.store.put_json(f"runs/{run_id}/fleet-manual.json", {
+                key: {k: item[k] for k in ("state", "at", "expires_on") if k in item}
+                for key, item in states.items()})
+        except Exception:
+            fleet_run = False
+            log.exception("Fleet snapshot unavailable for %s", run_id)
     for p in payloads:
+        if fleet_run:
+            p["fleet"] = True
         p["jobs"] = len(payloads)       # lets the last worker to finish know the run is complete
         if not (only_rule or only_watch) and getattr(svc, "continuation", None):
             p["defer_finalize"] = True
@@ -208,6 +222,11 @@ def run_orchestrator(svc: Services, event: dict | None = None) -> dict:
                             "watches": [w.id for w in ruleset.tracking.watches]}, "plugin_errors": plugin_errors, "worker_invocations": len(payloads),
         "plan": payloads})
     log.info("run %s plan: %d worker jobs", run_id, len(payloads))
+    if fleet_run:
+        try:
+            svc.store.put_new(f"fleet-outbox/{cycle_for(run_id)}/{run_id}/pending", "{}")
+        except Exception:
+            log.exception("Fleet outbox unavailable for %s", run_id)
     for p in payloads:
         log.debug("job %s", {k: v for k, v in p.items() if k in ("region", "resource_type", "shard", "shards", "partial")})
     kind = "alert" if only_watch else "rule" if only_rule else "full"

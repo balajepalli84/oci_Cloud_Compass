@@ -8,6 +8,7 @@ Deploy the prebuilt Compass application through OCI Resource Manager. The stack 
 - [Console inputs](#console-inputs)
 - [Update an existing stack](#update-an-existing-stack)
 - [Advanced Terraform inputs](docs/terraform-inputs.md)
+- [Set up the master, enroll source tenancies, and consume fleet reports](docs/FLEET.md)
 
 ## How Compass works
 

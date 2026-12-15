@@ -10,6 +10,8 @@ variableGroups:
       - activate_ingestion
       - enable_focus_ingestion
       - notification_emails
+  - title: Fleet reporting
+    variables: [fleet_mode, fleet_source_endpoint, fleet_domain, fleet_publisher_secret_id, fleet_audience, fleet_scope, fleet_issuer]
   - title: Vault for Compass secrets
     variables:
       - admin_vault_compartment_id
@@ -122,6 +124,29 @@ variableGroups:
       - worker_detached_timeout_seconds
       - worker_memory_mb
 variables:
+  fleet_mode:
+    type: enum
+    title: Fleet reporting role
+    enum: ["off", "master", "source"]
+    default: "off"
+  fleet_source_endpoint:
+    type: string
+    title: Master's fleet ingestion URL (remote sources)
+  fleet_domain:
+    type: string
+    title: Publisher OAuth identity domain URL
+  fleet_publisher_secret_id:
+    type: string
+    title: Local publisher credential Vault secret OCID (remote sources)
+  fleet_audience:
+    type: string
+    title: Publisher token audience
+  fleet_scope:
+    type: string
+    title: Full publisher OAuth scope
+  fleet_issuer:
+    type: string
+    title: Exact issuer from the master identity domain discovery document
   admin_vault_compartment_id:
     type: oci:identity:compartment:id
     title: Compartment containing the existing vault

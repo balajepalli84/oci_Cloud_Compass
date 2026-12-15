@@ -705,6 +705,13 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
     path = parsed_url.path.rstrip("/")
     route = path.rsplit("/api/admin/", 1)[-1] if "/api/admin/" in path else ""
     user = identity(headers)
+    if route.startswith("fleet-"):
+        if method != "GET" or _headers(headers).get("x-compass-role") != "administrator":
+            return _j(403, {"error": "Central administrator access required."})
+        if not os.environ.get("FLEET_PREFIX"):
+            return _j(404, {"error": "Fleet master is disabled."})
+        from .fleet_master import FleetStore, serve as serve_fleet
+        return _j(*serve_fleet(FleetStore(svc.ctx), route, dict(parse_qsl(parsed_url.query))))
     if method == "POST" and route in {"suppress", "unsuppress", "bulk-suppress"}:
         if user.startswith("unknown ("):
             return _j(403, {"error": "Sign in to change a finding suppression."})
@@ -1136,7 +1143,11 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             return _j(200, {"enabled": True, "pending": True, "items": [], "errors": []})
         return _j(200, {"enabled": True, **snapshot, "errors": []})
     if route == "whoami" and method == "GET":
-        return _j(200, {"user": user, "email": identity_email(headers), "role": (headers or {}).get("x-compass-role", "viewer")})
+        role = (headers or {}).get("x-compass-role", "viewer")
+        result = {"user": user, "email": identity_email(headers), "role": role}
+        if role == "administrator" and os.environ.get("FLEET_PREFIX"):
+            result["fleet"] = True
+        return _j(200, result)
     if route == "cost-spike" and method in ("GET", "POST"):
         if not os.environ.get("FINOPS_WEB_BUCKET") or user.startswith("unknown ("):
             return _j(403, {"error": "Sign in to view billing alerts."})

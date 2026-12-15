@@ -151,7 +151,7 @@ resource "oci_functions_function" "orchestrator" {
   timeout_in_seconds = var.function_timeout_seconds
   # Started detached by the schedule and by Run now: up to 3600 s, enough to start thousands of workers.
   detached_mode_timeout_in_seconds = var.orchestrator_detached_timeout_seconds
-  config = merge(local.common_config, {
+  config = merge(local.common_config, local.fleet_source_env, {
     FN_TIMEOUT_SECONDS           = tostring(var.orchestrator_detached_timeout_seconds)
     COMPASS_VIEWER_URL           = local.viewer_enabled ? "https://${oci_apigateway_gateway.viewer[0].hostname}/viewer" : ""
     FN_ROLE                      = "orchestrator"

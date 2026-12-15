@@ -12,7 +12,7 @@ locals {
       oci_functions_function.event[*].display_name, oci_functions_function.viewer[*].display_name,
       oci_functions_function.admin[*].display_name, oci_functions_function.bootstrap[*].display_name,
       oci_functions_function.focus[*].display_name, oci_functions_function.finops_cache[*].display_name,
-      oci_functions_function.cache_validator[*].display_name
+      oci_functions_function.cache_validator[*].display_name, [for f in oci_functions_function.fleet : f.display_name]
     )
     custom = oci_functions_function.custom[*].display_name
   }
@@ -43,7 +43,7 @@ locals {
   # Child NoSQL tables use their parent's capacity. Use the actual Terraform
   # resource inputs so optional tables and customer overrides stay in sync.
   capacity_tables = concat(
-    values(oci_nosql_table.data), values(oci_nosql_table.v3_top), values(oci_nosql_table.page),
+    values(oci_nosql_table.data), values(oci_nosql_table.v3_top), values(oci_nosql_table.page), values(oci_nosql_table.fleet),
     oci_nosql_table.history_rows[*], oci_nosql_table.focus_charges[*], oci_nosql_table.finops_charges[*]
   )
   table_compartments = local.core_preflight ? toset(concat(

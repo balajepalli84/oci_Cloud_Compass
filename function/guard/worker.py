@@ -357,6 +357,12 @@ def run_worker(svc: Services, payload: dict) -> dict:
     log.info("scan done %s", {k: v for k, v in summary.items() if k not in ("rules", "errors")})
     if not payload.get("defer_finalize") and _rebuild_summary_if_last(svc, run_id, int(payload.get("jobs") or 0)):
         send_digest(svc, run_id, ruleset.max_per_notification)       # the run is complete: one email per topic, not per job
+    if payload.get("fleet"):
+        from .fleet import capture
+        try:
+            capture(svc.store, payload, summary, observations, {f["key"] for f in new})
+        except Exception:
+            log.exception("Fleet worker receipt unavailable for %s", run_id)
     return summary
 
 
