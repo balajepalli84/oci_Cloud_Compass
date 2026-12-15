@@ -254,6 +254,11 @@ resource "oci_apigateway_deployment" "admin" {
         backend {
           type = "HTTP_BACKEND"
           url  = sensitive("https://objectstorage.${var.region}.oraclecloud.com${oci_objectstorage_preauthrequest.dashboard[routes.key].access_uri}")
+          # Explicit defaults prevent zero-valued timeouts when an existing
+          # Function route changes to an HTTP backend during an upgrade.
+          connect_timeout_in_seconds = 60
+          read_timeout_in_seconds    = 10
+          send_timeout_in_seconds    = 10
         }
         response_policies {
           header_transformations {
