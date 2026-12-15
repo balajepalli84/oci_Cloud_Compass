@@ -75,6 +75,18 @@ function RuleList({api, cycle, tenancies, choose, revision}) {
       <td>{r.severity}</td><td>{r.sources.length}</td><td>{r.assessed}</td><td>{r.open}</td></tr>)}</tbody></table>;
 }
 
+function Trend({api, cycle, revision, selectCycle}) {
+  const [days,setDays]=useState("");
+  const {data,error}=useFleetRead(api,days ? "fleet-trend?"+new URLSearchParams({cycle,days}) : "",revision);
+  return <section><label>Fleet history <select value={days} onChange={e=>setDays(e.target.value)}>
+    <option value="">Choose a range</option><option value="7">7 cycles</option><option value="30">30 cycles</option>
+  </select></label>
+  {error && <p role="alert">{error}</p>}{days && !error && !data && <p>Loading history…</p>}
+  {data && days && <table><thead><tr><th>UTC cycle</th><th>Complete / expected</th><th>Open Critical</th><th>Open High</th></tr></thead>
+    <tbody>{data.days.map(d=><tr key={d.cycle}><td><button className="btn ghost" onClick={()=>selectCycle(d.cycle)}>{d.cycle}</button></td>
+      <td>{d.reported} / {d.expected}</td><td>{d.reported ? d.critical : "—"}</td><td>{d.reported ? d.high : "—"}</td></tr>)}</tbody></table>}</section>;
+}
+
 export default function Fleet({api,Drawer}){
   const [cycle,setCycle]=useState(currentCycle),[revision,setRevision]=useState(0),[view,setView]=useState("Overview");
   const [query,setQuery]=useState(""),[state,setState]=useState("All"),[severity,setSeverity]=useState("");
@@ -98,6 +110,7 @@ export default function Fleet({api,Drawer}){
       {["CRITICAL","HIGH"].map(s=><button key={s} onClick={()=>{changeView("Tenancies");setSeverity(s);}}><span>Open {s.toLowerCase()}</span>
         <strong>{complete.reduce((n,t)=>n+t.complete.counts[s],0)}</strong><small>Across {complete.length} complete tenancies</small></button>)}
       </div><div className="fleet-controls">{states.map(s=><button className="btn ghost" key={s} onClick={()=>{changeView("Tenancies");setState(s);}}>{s} · {rows.filter(r=>r.state===s).length}</button>)}</div></>}
+    {view==="Overview" && <Trend api={api} cycle={cycle} revision={revision} selectCycle={day=>{setCycle(day);changeView("Tenancies");}}/>}
     {view==="Rules" ? <RuleList api={api} tenancies={rows} cycle={cycle} revision={revision} choose={r=>{changeView("Tenancies");setRule(r);}}/> :
       <><h2>{view==="Reporting health"?"Reporting exceptions":"Tenancies"}</h2>
         <div className="fleet-controls"><label>Search <input value={query} placeholder="Tenancy, owner or environment" onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label>

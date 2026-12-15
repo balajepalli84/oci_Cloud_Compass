@@ -122,6 +122,20 @@ def serve(db, route, query):
         return 400, {"error":"Expected a YYYY-MM-DD UTC cycle"}
     if route == "fleet-history":
         return 200, {"runs":db.history(query.get("source",""),cycle)}
+    if route == "fleet-trend":
+        from concurrent.futures import ThreadPoolExecutor
+        if query.get("days","7") not in ("7","30"):
+            return 400, {"error":"Select 7 or 30 days"}
+        roster = list(db.rows("registry"))
+        def totals(offset):
+            stamp = (day-timedelta(days=offset)).isoformat()
+            expected = {r["source"] for r in roster if r["info"].get("start","") <= stamp < (r["info"].get("end") or "9999-12-31")}
+            observed = [r["complete"] for r in db.rows("daily",stamp) if r["source"] in expected and r.get("complete")]
+            return {"cycle":stamp,"expected":len(expected),"reported":len(observed),
+                    "critical":sum(r["counts"]["CRITICAL"] for r in observed),
+                    "high":sum(r["counts"]["HIGH"] for r in observed)}
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            return 200, {"days":list(pool.map(totals, range(int(query.get("days","7")))))}
     if route == "fleet-run":
         run = query.get("run","")
         if not fleet.RUN.fullmatch(run):

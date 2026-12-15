@@ -104,7 +104,7 @@ resource "oci_resource_scheduler_schedule" "fleet" {
   display_name       = "${local.prefix}-fleet-delivery"
   action             = "START_RESOURCE"
   recurrence_type    = "CRON"
-  recurrence_details = "*/15 * * * *"
+  recurrence_details = "${join(",", [for offset in [0, 15, 30, 45] : tostring(offset + parseint(substr(sha256(var.tenancy_ocid), 0, 4), 16) % 15)])} * * * *"
   local_time_zone    = "UTC"
   resources { id = oci_functions_function.fleet["export"].id }
 }
