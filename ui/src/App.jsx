@@ -10,6 +10,8 @@ import TimelineBrowser, { TimelinePicker } from "./TimelineBrowser.jsx";
 import { foldActivity, foldChanges, loadExactResource, loadResourceHistoryPage, loadTimelineWindow, supportsIndexedHistory } from "./data.js";
 import ResourceOcid, { OcidText, shortOcid } from "./ResourceOcid.jsx";
 import Admin, { adminApi } from "./Admin.jsx";
+import Fleet from "./Fleet.jsx";
+import "./fleet.css";
 import { sampleModel } from "./sample.js";
 import ActionButton, { Pending } from "./ActionButton.jsx";
 import { ResourceTracker } from "./Operations.jsx";
@@ -1283,6 +1285,8 @@ export default function App() {
     return ()=>{active=false;};
   },[live,target]);
   const [administrator,setAdministrator] = useState(false);
+  const [fleetEnabled,setFleetEnabled] = useState(false);
+  const inFleet = administrator && fleetEnabled && tab === "fleet";
   const [accessStatus,setAccessStatus]=useState("All");
   const [accessRefresh,setAccessRefresh]=useState(0);
   const [category, setCategory] = useState(initialFindings.category || "");
@@ -1559,6 +1563,8 @@ export default function App() {
       if (ok && adminSettings()?.enabled) {
         adminApi("GET", "whoami").then(account=>{
           const user=account.email || account.user || "";setEmail(user);setAdministrator(account.role === "administrator");
+          setFleetEnabled(account.fleet === true);
+          if (account.fleet && account.role === "administrator" && location.hash === "#fleet") setTab("fleet");
           if(!location.hash && user) {
             try {const start=localStorage.getItem("compass.defaultScreen."+user);
               if(["findings","resources","activity","timeline","finops","advisor","privileged","anomalies"].includes(start) && (start!=="finops"||finopsTabEndpoint())) {
@@ -1693,6 +1699,7 @@ export default function App() {
   if (live && finopsTabEndpoint()) tabs.push(["finops", "FinOps"]);
   if (live && adminSettings()?.enabled) tabs.push(["advisor","Cloud Advisor"],["privileged","Privileged Access"],["anomalies","Anomaly Activity"]);
   if (administrator) tabs.push(["admin","Admin"]);
+  if (administrator && fleetEnabled) tabs.push(["fleet","Fleet"]);
   const selectTab = (next, exactResource = false) => {
     if (next !== "overview") setCountSelection(false);
     closeAll(); setLinked(null);
@@ -1785,7 +1792,7 @@ export default function App() {
     <header>
       <h1 className="brand-title"><button type="button" onClick={() => selectTab("overview")} aria-label="OCI Cloud Compass home"><span className="brand-symbol"><img src={oracleLogo} alt="" /></span><span>OCI Cloud Compass</span></button></h1>
       <nav>{tabs.map(([k, v]) => <button key={k} className={[(tab === k ? "on" : ""),live && !inAdmin && status[k] === "loading" ? "table-nav-loading" : ""].join(" ")} onClick={() => selectTab(k)}>{v}</button>)}</nav>
-      {!inAdmin && !inFinOps && <>
+      {!inAdmin && !inFinOps && !inFleet && <>
       {["findings","resources","activity","privileged","anomalies","advisor"].includes(tab) && <input className="gsearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything: rule, resource, compartment, user, message…" />}
       <small>{label} · {fmt(m.loadedAt)}</small>
       {live && adminSettings() && !adminSettings().enabled && adminSettings().url && <a className="btn ghost" href={adminSettings().url}>Admin sign-in</a>}
@@ -1817,7 +1824,7 @@ export default function App() {
       </>}
       {live && adminSettings()?.enabled && <AccountMenu email={email} tab={tab} />}
     </header>
-    {tab==="advisor" ? <main><CloudAdvisor key={accessRefresh} api={adminApi} Drawer={Drawer} Table={DataTable} savedView={savedView} search={q}
+    {inFleet ? <Fleet api={adminApi} Drawer={Drawer}/> : tab==="advisor" ? <main><CloudAdvisor key={accessRefresh} api={adminApi} Drawer={Drawer} Table={DataTable} savedView={savedView} search={q}
       ResourceTimeline={ResourceTimeline} indexed={supportsIndexedHistory()} changeOverrides={changeOverrides} onActivity={setAct}
       onChange={setChange} onResource={openResourceById} trackers={trackers} onTrackerChanged={trackerChanged}/></main> : tab==="privileged" ? <main><PrivilegedAccess ResourceTimeline={ResourceTimeline} changeOverrides={changeOverrides} searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
       : tab==="anomalies" ? <main><AnomalyActivity searchFilters={searchFilters} savedView={savedView} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>

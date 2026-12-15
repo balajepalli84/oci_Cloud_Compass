@@ -1,0 +1,9 @@
+.fleet-page { max-width: 1500px; margin: auto; }
+.fleet-page h1 { margin-bottom: .35em; }
+.fleet-controls, .fleet-metrics { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: 1rem 0; }
+.fleet-metrics > button { flex: 1 1 175px; text-align: left; padding: 1rem; border: 1px solid #a4b1ac; border-radius: 6px; background: Canvas; color: CanvasText; cursor: pointer; }
+.fleet-metrics strong, .fleet-metrics small { display: block; }
+.fleet-metrics strong { font-size: 2rem; }
+.fleet-scroll { overflow-x: auto; }
+.fleet-page table { width: 100%; border-collapse: collapse; }
+.fleet-page td, .fleet-page th { padding: .5rem; text-align: left; border-bottom: 1px solid #afb8b4; }
