@@ -58,7 +58,8 @@ class ResourceManagerPackages(unittest.TestCase):
                 functions = re.findall(r'resource "oci_functions_function" "(\w+)"', declarations)
                 tables = re.findall(r'resource "oci_nosql_table" "(\w+)"', declarations)
                 for name in functions:
-                    self.assertIn(f"oci_functions_function.{name}[*].display_name", guard)
+                    resource = re.escape(f"oci_functions_function.{name}")
+                    self.assertRegex(guard, rf"(?:{resource}|values\({resource}\))\[\*\]\.display_name")
                 for name in set(tables) - {"v3_child", "v3_grandchild"}:
                     self.assertRegex(guard, rf"oci_nosql_table\.{name}\b")
                 self.assertIn("condition     = length(local.shortages) == 0", guard)
