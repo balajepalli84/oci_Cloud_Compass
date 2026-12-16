@@ -15,6 +15,8 @@ For a new installation, [connect OCI Resource Manager to Git](https://docs.oracl
 
 ## Upgrade in place
 
+**[Open existing Resource Manager stacks](https://cloud.oracle.com/resourcemanager/stacks)** in the original deployment region. Select the customer's stack and bookmark its details page for direct access next time. Oracle's [Deploy to Oracle Cloud button](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/deploybutton.htm) starts a new stack. Use the existing stack for every retry and upgrade.
+
 1. Record the last successful job, source commit or ZIP tag, working directory, input overrides and component versions. Protect state and backups as secrets. Verify that restore procedures cover the data stores before any migration.
 2. Match the Git deployment commit in the release notes. Its `deploy/REVISION` file identifies the application commit used in the `orm-<commit>` ZIP tag. For ZIPs, download the matching asset and `SHA256SUMS` from that release. Verify the package hash and GitHub provenance before upload.
 3. Open the **existing** stack. Keep the same state, compartment, resource prefix, region, vault, identity settings and working directory. Git customers run a fresh Plan. ZIP customers [replace the configuration](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/update-stack-tf-config.htm) on that stack and plan. Leave automatic Apply off. Explicit archive overrides such as `code_object` can keep the affected Functions on separately managed code.

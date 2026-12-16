@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -20,10 +22,21 @@ class ResourceManagerPackages(unittest.TestCase):
             revision = "b" * 40
             package(revision, assets, deploy)
             self.assertEqual((deploy / "REVISION").read_text().strip(), revision)
+            page = (deploy / "README.md").read_text(encoding="utf-8")
+            links = re.findall(r"\]\((https://cloud\.oracle\.com/[^)]+)\)", page)
+            root = f"https://github.com/balajepalli84/oci_Cloud_Compass/releases/download/orm-{revision}/"
+            self.assertEqual(len(links), 3)
+            for link, component in zip(links[:2], ("home", "rollout")):
+                url = urlsplit(link)
+                self.assertEqual(url.path, "/resourcemanager/stacks/create")
+                self.assertEqual(parse_qs(url.query), {"zipUrl": [root + PACKAGES[component][0]]})
+            self.assertEqual(links[2], "https://cloud.oracle.com/resourcemanager/stacks")
+            self.assertNotIn("/latest/download/", page)
             sums = (assets / "SHA256SUMS").read_text().splitlines()
             self.assertEqual(len(sums), 4)
             for component, (filename, _) in PACKAGES.items():
                 target = assets / filename
+                self.assertIn(f"]({root}{filename})", page)
                 self.assertIn(f"{hashlib.sha256(target.read_bytes()).hexdigest()}  {filename}", sums)
                 if component == "terraform":
                     continue
@@ -35,6 +48,15 @@ class ResourceManagerPackages(unittest.TestCase):
                             self.assertIn(revision.encode(), archive.read(name))
                         else:
                             self.assertEqual(content, archive.read(name))
+
+    def test_reject_oversized_stack_before_publication(self):
+        def oversized(revision, target, **options):
+            with target.open("wb") as output:
+                output.truncate(11_000_001)
+
+        with tempfile.TemporaryDirectory() as tmp, patch("package_release.build", oversized):
+            with self.assertRaisesRegex(ValueError, "upload budget"):
+                package("a" * 40, Path(tmp) / "assets", Path(tmp) / "deploy")
 
     def test_core_packages_protect_persistent_storage(self):
         for home in (True, False):

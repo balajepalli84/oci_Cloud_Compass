@@ -167,8 +167,11 @@ jobs:
           # A rerun of an old workflow must never roll customers back.
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           tag="orm-$COMPASS_RELEASE"
+          notes="$RUNNER_TEMP/compass-release-notes.md"
+          cat deploy/README.md > "$notes"
+          printf '\nSource %s. Git deployment %s.\n' "$GITHUB_SHA" "$COMPASS_DEPLOYMENT" >> "$notes"
           git push origin "$COMPASS_RELEASE:refs/tags/$tag"
           gh release create "$tag" "$RUNNER_TEMP/assets/"* compass.spdx.json --verify-tag --latest \
             --title "Compass ${COMPASS_RELEASE:0:12}" \
-            --notes "Source $GITHUB_SHA. Git deployment $COMPASS_DEPLOYMENT. Update the existing home stack first, then its regional stacks using this same release. See README.md for working directories."
+            --notes-file "$notes"
           git push origin "$COMPASS_DEPLOYMENT:refs/heads/release"
