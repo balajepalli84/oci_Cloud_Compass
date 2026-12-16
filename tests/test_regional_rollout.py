@@ -1,7 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "regional-rollout"))
 from rollout import Rollout, additive_plan, failed_relay_plan
@@ -24,8 +24,9 @@ class SimulatedResourceManager(Rollout):
         self.registered = set()
         self.applied = []
         self.fail_next = None
-        self.details = {}
-        self.log = "Plan: 15 to add, 0 to change, 0 to destroy."
+        self.details = {"format_version": "1.2", "resource_changes": [
+            {"address": "module.relay.oci_functions_function.relay", "change": {"actions": ["create"]}}]}
+        self.retry_plan = None
 
     def registrations(self):
         return self.registered.copy()
@@ -53,8 +54,6 @@ class SimulatedResourceManager(Rollout):
             return self.stacks[arg["--stack-id"]]
         if action == "list":
             return [j for j in self.jobs.values() if j["stack"] == arg["--stack-id"]]
-        if action == "get-job-logs-content":
-            return self.log
         if action == "get-job-tf-plan":
             return self.details
         if action == "get":
@@ -64,6 +63,8 @@ class SimulatedResourceManager(Rollout):
                 if job["operation"] == "APPLY":
                     if self.fail_next == job["stack"]:
                         self.fail_next = None
+                        if self.retry_plan:
+                            self.details = self.retry_plan
                         job["lifecycle-state"] = "FAILED"
                     else:
                         self.registered.add(job["stack"])
@@ -85,6 +86,9 @@ class SimulatedResourceManager(Rollout):
 
 
 class RegionalRolloutTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("rollout.time.sleep"))
+
     def test_old_release_resumes_on_existing_stack(self):
         rollout = SimulatedResourceManager(["a"])
         rollout.stack("a")
@@ -127,14 +131,13 @@ class RegionalRolloutTests(unittest.TestCase):
     def test_failed_relay_recovers_then_moves_to_next_region(self):
         rollout = SimulatedResourceManager(["a", "b"])
         rollout.fail_next = "a"
-        rollout.details = {"format_version": "1.2", "resource_changes": [relay_replacement()]}
+        rollout.retry_plan = {"format_version": "1.2", "resource_changes": [relay_replacement()]}
         rollout.run()
         self.assertEqual(rollout.applied, ["a", "b"])
         self.assertEqual(len(rollout.jobs), 6)
 
     def test_existing_failed_relay_plan_can_resume(self):
         rollout = SimulatedResourceManager(["a"])
-        rollout.log = "Plan: 5 to add, 0 to change, 1 to destroy."
         rollout.details = {"format_version": "1.2", "resource_changes": [relay_replacement()]}
         rollout.run()
         self.assertEqual(rollout.applied, ["a"])
@@ -157,13 +160,21 @@ class RegionalRolloutTests(unittest.TestCase):
         self.assertEqual(rollout.applied, ["a", "b"])
 
     def test_refuses_unexpected_plan(self):
-        for text in ("", "Plan: 3 to add, 1 to change, 0 to destroy.", "Plan: 1 to add, 0 to change, 1 to destroy."):
+        def plan(actions):
+            return {"format_version": "1.2", "resource_changes": [
+                {"address": "module.foundation.other", "change": {"actions": actions}}]}
+        for details in (None, {}, "Plan: 3 to add, 0 to change, 0 to destroy.",
+                        {"format_version": "1.2"}, plan(["update"]), plan(["delete"]),
+                        plan(["delete", "create"]), plan(["unknown"]),
+                        dict(plan(["create"]), format_version="2.0"),
+                        dict(plan(["create"]), complete=False), dict(plan(["create"]), errored=True)):
             rollout = SimulatedResourceManager(["a"])
-            rollout.log = text
+            rollout.details = details
             with self.assertRaisesRegex(RuntimeError, "Review"):
                 rollout.run()
             self.assertEqual(len(rollout.jobs), 1)
-        self.assertTrue(additive_plan("No changes. Your infrastructure matches the configuration."))
+        self.assertTrue(additive_plan(plan(["no-op"])))
+        self.assertTrue(additive_plan(plan(["read"])))
 
     def test_empty_cli_lists_in_a_fresh_tenancy(self):
         from unittest.mock import patch

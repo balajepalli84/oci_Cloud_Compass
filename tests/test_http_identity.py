@@ -34,6 +34,33 @@ def test_missing_expired_wrong_audience_and_issuer(signed):
         assert http_identity.authenticate("GET", "/admin/", {"x-compass-id-token":token})[0] == 401
 
 
+def test_multiple_audiences_require_explicit_authorized_party(signed):
+    def check(**claims):
+        token = signed(aud=["compass", "other"], **claims)
+        return http_identity.authenticate("GET", "/admin/", {"x-compass-id-token": token})[0]
+    assert check() == check(azp="other") == 401
+    assert check(azp="compass") == 200
+
+
+def test_restricted_portal_requires_membership_separate_from_admin(signed, monkeypatch):
+    monkeypatch.setenv("COMPASS_PORTAL_GROUP", "reviewers")
+    monkeypatch.setenv("COMPASS_PORTAL_GROUP_ID", "review-id")
+    monkeypatch.setenv("COMPASS_ADMIN_GROUP", "operators")
+    monkeypatch.setattr(http_identity, "_domain_members", lambda *args: {"directory-member"})
+
+    def check(path, **claims):
+        return http_identity.authenticate("GET", path, {"x-compass-id-token": signed(**claims)})[0]
+
+    for route in ("/admin/", "/admin/api/data", "/admin/api/admin/whoami"):
+        assert check(route, groups=["operators"]) == 403
+        assert check(route, groups=[{"value": "review-id"}]) == 200
+        assert check(route, user_id="directory-member") == 200
+    assert check("/admin/api/admin/rules", groups=["reviewers"]) == 403
+    assert check("/admin/api/admin/rules", groups=["reviewers", "operators"]) == 200
+    monkeypatch.setattr(http_identity, "_domain_members", lambda *args: 1 / 0)
+    assert check("/admin/api/data") == 403
+
+
 def test_domain_member_write_scope(signed, monkeypatch):
     monkeypatch.setenv("COMPASS_ADMIN_GROUP", "test-administrators")
     h = {"x-compass-id-token":signed(), "content-type":"application/json", "x-compass-role":"administrator"}
@@ -60,6 +87,23 @@ def test_administrator_verified_by_directory(signed, monkeypatch):
     assert http_identity.authenticate("POST", "/admin/api/admin/risk-review", headers)[0] == 200
     headers["x-compass-id-token"] = signed(user_id="other-id")
     assert http_identity.authenticate("POST", "/admin/api/admin/risk-review", headers)[0] == 403
+
+
+def test_backend_errors_do_not_disclose_service_messages(monkeypatch):
+    from guard import admin, viewer
+
+    def failed(*args, **kwargs):
+        exc = RuntimeError("private endpoint and request body")
+        exc.message = "private backend message"
+        exc.request_id = "test-request-123"
+        raise exc
+
+    monkeypatch.setattr(admin, "_serve", failed)
+    monkeypatch.setattr(viewer, "data_response", failed)
+    status, _, body = admin.serve(None, "GET", "/admin/api/admin/rules")
+    assert status == 424 and "private" not in body and "test-request-123" in body
+    status, _, body = viewer.serve(None, "GET", "/admin/api/data")
+    assert status == 500 and "private" not in body
 
 
 def test_member_bulk_suppression_persists_comment_date_and_history():

@@ -3,3 +3,17 @@ __pycache__/
 
 node_modules/
 ui/dist/
+
+# Local deployments and credentials
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+crash.log

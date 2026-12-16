@@ -88,9 +88,12 @@ def _j(status: int, obj) -> tuple[int, str, str]:
 
 
 def _why(e: Exception) -> str:
-    """An OCI error as 'Code: message' (what the Console would show), with a hint for permission errors."""
-    code, msg, status = getattr(e, "code", None), getattr(e, "message", None), getattr(e, "status", None)
-    text = f"{code or status}: {str(msg)[:300]}" if (code or msg) else f"{type(e).__name__}: {str(e)[:300]}"
+    """Return a support reference without disclosing exception text, endpoints or payloads."""
+    code, status = getattr(e, "code", None), getattr(e, "status", None)
+    text = "Request failed. Check the Function logs."
+    request_id = getattr(e, "request_id", None)
+    if isinstance(request_id, str) and re.fullmatch(r"[a-zA-Z0-9./_-]{1,200}", request_id):
+        text += f" OCI request ID {request_id}."
     if status in (401, 403, 404) or (code and "NotAuthorized" in str(code)):
         text += (" (the Admin function is not allowed to do this. Check that the stack was applied with custom_policy_management = true, "
                  "that the compartment is right, and that the policy statements are valid.)")
@@ -173,7 +176,7 @@ def _audit_alert(svc, route, payload, user, headers):
         log.exception("Audit alert request failed")
         if getattr(e, "status", None) in (409, 412):
             return _j(409, {"error": "The connector changed. Retry the request."})
-        detail = str(getattr(e, "message", None) or e)[:250]
+        detail = _why(e)
         return _j(424, {"error": f"Could not complete the Audit alert request. Check Admin's Audit and Connector Hub permissions. {detail}"})
 
 
@@ -274,7 +277,7 @@ def code_download(plugin: str = "", svc=None) -> tuple[int, str, str]:
                             _add_file(z, full, os.path.relpath(full, _FN_DIR))
     except Exception as e:  # noqa: BLE001
         log.exception("code download failed")
-        return _j(500, {"error": f"could not build the code archive: {type(e).__name__}: {str(e)[:200]}"})
+        return _j(500, {"error": f"could not build the code archive: {_why(e)}"})
     data = buf.getvalue()
     if len(data) > MAX_DOWNLOAD:
         return _j(413, {"error": f"the code archive is {len(data) // 1024} KB, more than the {MAX_DOWNLOAD // 1024} KB a function can return. Download dist/scanner-*.zip from your build instead."})
@@ -696,7 +699,7 @@ def serve(svc, method: str, url: str, headers: dict | None = None, body: bytes |
         return _serve(svc, method, url, headers, body)
     except Exception as e:  # noqa: BLE001 - an uncaught error would reach the user as a bare "502"
         log.exception("admin request failed")
-        return _j(500, {"error": f"{_why(e)}"})
+        return _j(500, {"error": _why(e)})
 
 
 def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes | None = None) -> tuple[int, str, str]:
@@ -1178,8 +1181,8 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         except InvalidRequest as error:
             return _j(400, {"error": str(error)})
         except RollingCacheUnavailable as error:
-            log.warning("FinOps rolling cache unavailable: %s", error)
-            return _j(503, {"error": "Recent cost data is temporarily unavailable.", "detail": str(error)})
+            log.warning("FinOps rolling cache unavailable: %s", type(error).__name__)
+            return _j(503, {"error": "Recent cost data is temporarily unavailable."})
         except ServiceError as error:
             log.exception("FinOps OCI request failed")
             detail = f"OCI {error.operation_name} returned HTTP {error.status} ({error.code})."
@@ -1344,7 +1347,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                 return _j(200, status.explain(svc, doc, str(payload.get("id") or "").strip()))
         except Exception as e:  # noqa: BLE001
             log.exception("status failed")
-            return _j(502, {"error": f"could not read the status records: {type(e).__name__}: {str(e)[:200]}"})
+            return _j(502, {"error": f"could not read the status records: {_why(e)}"})
     if route == "run" and method == "POST" and payload.get("all"):
         doc, _ = _read(svc)
         if doc is None:
@@ -1358,7 +1361,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             svc.run_all()
         except Exception as e:  # noqa: BLE001
             log.exception("could not start the run")
-            return _j(502, {"error": f"could not start the run: {type(e).__name__}: {str(e)[:200]}"})
+            return _j(502, {"error": f"could not start the run: {_why(e)}"})
         audited = _log(svc, user, "run all", doc, doc, None, headers, extra={"scope": "all rules and alerts"})
         return _j(200, {"ok": True, "audited": audited, "note": "A full run has started. Results appear in Findings within a few minutes."})
     if route == "run" and method == "POST":
@@ -1384,7 +1387,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             svc.run_rule(rid, watch=bool(wid))
         except Exception as e:  # noqa: BLE001
             log.exception("could not start the scan")
-            return _j(502, {"error": f"could not start the scan: {type(e).__name__}: {str(e)[:200]}"})
+            return _j(502, {"error": f"could not start the scan: {_why(e)}"})
         audited = _log(svc, user, "run rule", doc, doc, None, headers, extra={"rule_id" if not wid else "alert_id": rid})
         return _j(200, {"ok": True, "audited": audited, "note": "The scan has started. New results appear in Findings within a few minutes."})
     if route == "custom" and method == "GET":
@@ -1396,7 +1399,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             return _j(200, {"enabled": True, "files": custom.list_files(store, doc), "checks": (doc or {}).get("custom_checks") or []})
         except Exception as e:  # noqa: BLE001
             log.exception("could not list the custom bucket")
-            return _j(502, {"error": f"could not read the custom bucket: {type(e).__name__}: {str(e)[:200]}"})
+            return _j(502, {"error": f"could not read the custom bucket: {_why(e)}"})
     if route == "compartments" and method == "GET":
         if getattr(svc, "ctx", None) is None:
             return _j(501, {"error": "compartments are not available here"})
@@ -1405,7 +1408,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
             tree = CompartmentTree.load(svc.ctx)
         except Exception as e:  # noqa: BLE001
             log.exception("could not list compartments")
-            return _j(502, {"error": f"could not list compartments: {type(e).__name__}: {str(e)[:200]}"})
+            return _j(502, {"error": f"could not list compartments: {_why(e)}"})
         items = sorted(tree.by_id.values(), key=lambda c: c.path.lower())
         return _j(200, {"root": tree.root_id, "compartments": [{"id": c.id, "name": c.name, "parent_id": c.parent_id, "path": c.path} for c in items]})
     if route == "custom-source" and method == "GET":

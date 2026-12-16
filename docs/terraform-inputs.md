@@ -12,7 +12,7 @@ These inputs support existing deployments, migration, or operator tuning. Consol
 | `enable_viewer` | `true` | Creates the viewer and API Gateway. The default configuration redirects viewer users to domain sign-in. The viewer requires the signed-in gateway in both access modes. |
 | `enable_admin` | `true` | Creates the signed-in Admin routes. Requires viewer setup. |
 | `admin_domain_wide_access` | `true` | Uses one configured Identity Domain for shared portal sign-in. Keep `admin_group_name` and `admin_default_domain_url` blank in this mode. |
-| `admin_group_name` | Blank | Display name of the group assigned to a Terraform-created Admin OAuth app in the alternate group-restricted mode. Requires leaving the default single-domain mode. Review the viewer routes before switching. |
+| `admin_group_name` | Blank | With domain-wide access disabled, set the exact portal group display name. The managed app requires assignment. Both portal Functions check membership. Administrators also need the stack administrators group. For a customer-managed app, require group assignment and include the group name in signed claims. |
 | `admin_default_domain_url` | Blank | Legacy second Identity Domain for shared sign-in. Requires a Terraform-managed app and Vault and cannot be combined with `admin_domain_wide_access=true`. |
 | `admin_vault_id` | Blank | Reuses an existing Vault for a Terraform-created OAuth app's secret. Blank provisions a Vault. |
 | `admin_key_id` | Blank | OCID of the encryption key in the specified Vault. Required with `admin_vault_id` when creating the app secret. |

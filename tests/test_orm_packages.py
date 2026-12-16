@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import re
@@ -9,9 +10,32 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_orm_stack import build
+from package_release import PACKAGES, package
 
 
 class ResourceManagerPackages(unittest.TestCase):
+    def test_release_directories_match_public_packages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            assets, deploy = Path(tmp) / "assets", Path(tmp) / "deploy"
+            revision = "b" * 40
+            package(revision, assets, deploy)
+            self.assertEqual((deploy / "REVISION").read_text().strip(), revision)
+            sums = (assets / "SHA256SUMS").read_text().splitlines()
+            self.assertEqual(len(sums), 4)
+            for component, (filename, _) in PACKAGES.items():
+                target = assets / filename
+                self.assertIn(f"{hashlib.sha256(target.read_bytes()).hexdigest()}  {filename}", sums)
+                if component == "terraform":
+                    continue
+                with ZipFile(target) as archive:
+                    for name in archive.namelist():
+                        content = (deploy / component / name).read_bytes()
+                        if name == "compass_package.tf":
+                            self.assertIn(b'source = "../../release"', content)
+                            self.assertIn(revision.encode(), archive.read(name))
+                        else:
+                            self.assertEqual(content, archive.read(name))
+
     def test_addon_contains_one_target_and_no_core_resources(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = Path(tmp) / "relay.zip"

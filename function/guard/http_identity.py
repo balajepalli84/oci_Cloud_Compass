@@ -49,10 +49,9 @@ def _domain_members(domain, group_id, minute):
             for value in (m.value, getattr(m, "ocid", None)) if value}
 
 
-def _administrator(claims, directory_check):
-    group_id = os.environ.get("COMPASS_ADMIN_GROUP_ID")
-    identifiers = {v for v in (os.environ.get("COMPASS_ADMIN_GROUP"), group_id,
-                               os.environ.get("COMPASS_ADMIN_GROUP_OCID")) if v}
+def _in_group(claims, prefix, directory_check):
+    group_id = os.environ.get(prefix + "_ID")
+    identifiers = {v for v in (os.environ.get(prefix), group_id, os.environ.get(prefix + "_OCID")) if v}
     groups = claims.get("groups") or []
     for group in groups if isinstance(groups, list) else [groups]:
         values = (group.get(k) for k in ("value", "display", "id", "name", "ocid")) if isinstance(group, dict) else (group,)
@@ -63,7 +62,7 @@ def _administrator(claims, directory_check):
             members = _domain_members(os.environ["COMPASS_OIDC_DOMAIN"], group_id, int(time.monotonic() // 60))
             return any(claims.get(k) in members for k in ("sub", "user_id", "user_ocid"))
         except Exception:
-            logging.getLogger(__name__).warning("Could not verify administrator group membership")
+            logging.getLogger(__name__).warning("Could not verify group membership")
     return False
 
 
@@ -80,7 +79,9 @@ def authenticate(method, url, headers):
         key = keys.get_signing_key_from_jwt(token).key
         claims = jwt.decode(token, key, algorithms=["RS256"], audience=audience, issuer=issuer,
                             options={"require": ["exp", "iat", "iss", "aud", "sub"]})
-        if claims.get("azp", audience) != audience or not claims["sub"]:
+        if isinstance(claims["aud"], list) and len(claims["aud"]) > 1 and "azp" not in claims:
+            return 401, {}
+        if claims.get("azp", audience) != audience or not isinstance(claims["sub"], str) or not claims["sub"].strip():
             return 401, {}
     except jwt.PyJWKClientConnectionError:
         return 503, {}
@@ -94,7 +95,10 @@ def authenticate(method, url, headers):
     member = (method == "GET" and ((route is None and "/api/admin/" not in path) or route in MEMBER_GET)
               or method == "POST" and route in MEMBER_POST
               or method == "PUT" and route == "activity-ignores")
-    administrator = _administrator(claims, route == "whoami" or not member)
+    if os.getenv("COMPASS_PORTAL_GROUP") or os.getenv("COMPASS_PORTAL_GROUP_ID"):
+        if not _in_group(claims, "COMPASS_PORTAL_GROUP", True):
+            return 403, {}
+    administrator = _in_group(claims, "COMPASS_ADMIN_GROUP", route == "whoami" or not member)
     if method != "GET":
         content = headers.get("fn-http-h-content-type") or headers.get("content-type") or ""
         values = content if isinstance(content, (list, tuple)) else [content]

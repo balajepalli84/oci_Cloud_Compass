@@ -102,7 +102,9 @@ locals {
   overview_snapshot_route = local.admin_enabled && (local.v3_read || var.nosql_current_findings_ready)
   overview_summary_bucket = local.overview_snapshot_route ? (local.pages_enabled ? oci_objectstorage_bucket.page["overview"].name : oci_objectstorage_bucket.overview_summary[0].name) : ""
   finops_snapshot_routes  = local.admin_domain_access && (local.focus_reader || var.finops_web_bucket != "")
-  dashboard_objects = merge(local.overview_snapshot_route ? {
+  # Object routes bypass the Function's membership check. Retain storage on access changes.
+  overview_direct = local.overview_snapshot_route && local.admin_domain_access
+  dashboard_objects = merge(local.overview_direct ? {
     "overview" = { bucket = local.overview_summary_bucket, object = "overview/chart-summary.json" }
     } : {}, local.finops_snapshot_routes ? {
     for days in [7, 14, 30] : "finops-${days}" => {

@@ -1,7 +1,6 @@
 # Hosted history viewer: API Gateway -> `viewer` function (FN_ROLE=api) -> findings and history buckets.
 # One URL serves both the page and its read-only API, so the browser needs no CORS and no keys.
-# This deployment has NO authentication (by request): anyone who can reach the URL can read scan results.
-# The Admin screen lives in a second deployment (admin_auth.tf) that requires sign-in.
+# The public deployment redirects to the signed-in portal. Both Functions verify identity.
 
 locals {
   viewer_enabled   = var.enable_viewer && local.functions_enabled
@@ -105,16 +104,18 @@ resource "oci_functions_function" "viewer" {
   memory_in_mbs      = var.viewer_memory_mb
   timeout_in_seconds = var.viewer_timeout_seconds
   config = merge(local.common_config, local.admin_config, {
-    FN_ROLE                = "api"
-    OVERVIEW_DIRECT_JSON   = tostring(local.overview_snapshot_route)
-    FINOPS_DIRECT_JSON     = tostring(local.finops_snapshot_routes)
-    COMPASS_OIDC_DOMAIN    = local.admin_login_domain
-    COMPASS_OIDC_AUDIENCE  = local.admin_client_id
-    COMPASS_DOMAIN_WIDE    = tostring(local.admin_domain_access)
-    COMPASS_ADMIN_GROUP    = try(oci_identity_domains_group.compass_admins[0].display_name, "")
-    COMPASS_ADMIN_GROUP_ID = try(oci_identity_domains_group.compass_admins[0].id, "")
-    USE_AUDIT              = "false"
-    FINOPS_SHARED_SESSION  = tostring(local.admin_domain_access && (var.finops_web_bucket != "" || local.focus_reader))
+    FN_ROLE                 = "api"
+    OVERVIEW_DIRECT_JSON    = tostring(local.overview_direct)
+    FINOPS_DIRECT_JSON      = tostring(local.finops_snapshot_routes)
+    COMPASS_OIDC_DOMAIN     = local.admin_login_domain
+    COMPASS_OIDC_AUDIENCE   = local.admin_client_id
+    COMPASS_PORTAL_GROUP    = local.portal_group
+    COMPASS_PORTAL_GROUP_ID = local.portal_group_id
+    COMPASS_DOMAIN_WIDE     = tostring(local.admin_domain_access)
+    COMPASS_ADMIN_GROUP     = try(oci_identity_domains_group.compass_admins[0].display_name, "")
+    COMPASS_ADMIN_GROUP_ID  = try(oci_identity_domains_group.compass_admins[0].id, "")
+    USE_AUDIT               = "false"
+    FINOPS_SHARED_SESSION   = tostring(local.admin_domain_access && (var.finops_web_bucket != "" || local.focus_reader))
     },
     local.use_nosql ? { NOSQL_CURRENT_FINDINGS_READY = tostring(var.nosql_current_findings_ready) } : {},
   local.v3_read_env)
@@ -152,6 +153,8 @@ resource "oci_functions_function" "admin" {
     FN_ROLE                      = "admin"
     COMPASS_OIDC_DOMAIN          = local.admin_login_domain
     COMPASS_OIDC_AUDIENCE        = local.admin_client_id
+    COMPASS_PORTAL_GROUP         = local.portal_group
+    COMPASS_PORTAL_GROUP_ID      = local.portal_group_id
     COMPASS_DOMAIN_WIDE          = tostring(local.admin_domain_access)
     COMPASS_ADMIN_GROUP          = try(oci_identity_domains_group.compass_admins[0].display_name, "")
     COMPASS_ADMIN_GROUP_ID       = try(oci_identity_domains_group.compass_admins[0].id, "")
@@ -203,6 +206,10 @@ resource "oci_functions_function" "admin" {
     precondition {
       condition     = !var.admin_domain_wide_access || (var.admin_group_name == "" && var.admin_default_domain_url == "")
       error_message = "For one domain-wide OAuth app, set admin_domain_url and leave admin_group_name and admin_default_domain_url empty."
+    }
+    precondition {
+      condition     = local.admin_domain_access || local.portal_group != ""
+      error_message = "Set admin_group_name for restricted sign-in or explicitly enable admin_domain_wide_access."
     }
     precondition {
       condition     = var.finops_web_bucket == "" || (local.admin_domain_access && local.use_nosql && var.finops_web_bucket_compartment_id != "" && var.finops_budget_bucket_compartment_id != "")

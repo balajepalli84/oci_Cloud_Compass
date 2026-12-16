@@ -14,7 +14,7 @@ ARCHIVE = "release/compass-console-release.zip"
 
 def main():
     npm = "npm.cmd" if os.name == "nt" else "npm"
-    for args in (["ci"], ["run", "build"]):
+    for args in (["ci", "--ignore-scripts"], ["run", "build"]):
         subprocess.run([npm, *args], cwd=ROOT / "ui", check=True)
     shutil.copyfile(ROOT / "ui/dist/index.html", ROOT / "function/guard/web/index.html")
     destination = ROOT / ARCHIVE
@@ -42,7 +42,7 @@ def main():
                         if name.endswith("/") or "__pycache__/" in name:
                             continue
                         parts = name.split("/")
-                        if ".." in parts or name.startswith("/") or "\\\\" in name:
+                        if ".." in parts or name.startswith("/") or "\\" in name or ":" in name:
                             raise ValueError(f"Invalid wheel entry {name}")
                         if parts[0].endswith(".data"):
                             if parts[1] in ("purelib", "platlib"):

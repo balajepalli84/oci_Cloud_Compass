@@ -1335,16 +1335,14 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
                                                                q.get("value", [None])[0], bounds).decode()
             except ValueError as e:
                 return 400, "application/json", json.dumps({"error": str(e)})
-            except Exception as e:  # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 log.exception("viewer part %s failed", part)
-                code = getattr(e, "code", "") or getattr(e, "status", "")
-                return 500, "application/json", json.dumps({"error": f"{type(e).__name__} {code}: {str(e)[:400]}"})
+                return 500, "application/json", json.dumps({"error": "Could not load this section."})
         try:
             return 200, "application/json", data_response(svc, days, include_policy_statements).decode()
-        except Exception as e:  # noqa: BLE001 - show the cause in the page instead of an opaque 502
+        except Exception:  # noqa: BLE001
             log.exception("viewer data failed")
-            code = getattr(e, "code", "") or getattr(e, "status", "")
-            return 500, "application/json", json.dumps({"error": f"{type(e).__name__} {code}: {str(e)[:400]}"})
+            return 500, "application/json", json.dumps({"error": "Could not load dashboard data."})
     settings = json.dumps(_capabilities(svc, path)).replace("<", "\\u003c")
     bootstrap = f'<script type="application/json" id="compass-capabilities">{settings}</script>'
     return 200, "text/html; charset=utf-8", _page().replace("<head>", "<head>" + bootstrap, 1)
