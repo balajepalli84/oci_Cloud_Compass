@@ -927,7 +927,8 @@ def _process_type(svc, ruleset, tree, run_id: str, rtype: str, items: list[Hit],
     # the actor up in the Audit log (retrying pending entries) instead of recording "unknown".
     events = EventIndex(with_actor, broad=broad_actor) if (with_actor or broad_actor) else None
     res_in_scope = [r for r in resources if r["compartment_id"] in tracked]
-    stats = recorder.process(res_in_scope, sorted(comps), set(), prior, only=only, events=events, event_driven=True)
+    stats = recorder.process(res_in_scope, sorted(comps), set(), prior, only=only, events=events,
+                             event_driven=True, preserve=collector.preserve_ids(prior))
     stats["events"] = len(items)
     return stats
 

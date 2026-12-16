@@ -4,7 +4,7 @@ from collections import defaultdict
 
 import oci
 
-from .base import Collector, IGNORED_STATES, g, list_all, register
+from .base import Collector, g, list_all, register
 
 
 @register
@@ -36,7 +36,7 @@ class ComputeInstance(Collector):
         compute = self.client(oci.core.ComputeClient)
         vn = self.client(oci.core.VirtualNetworkClient)
         instances = [i for i in list_all(compute.list_instances, comp.id)
-                     if i.lifecycle_state not in IGNORED_STATES]
+                     if not self.skip_deletion(i)]
         if not instances:
             return []
         by_instance = defaultdict(list)

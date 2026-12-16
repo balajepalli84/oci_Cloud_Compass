@@ -19,11 +19,16 @@ def test_audit_rechecks_scan_finding_using_current_tags(monkeypatch):
                               "violation_when": {"attr": "owner", "op": "eq", "value": ""}}]})
     tree = Mock(by_id={"comp": object()})
     tree.resolve_scope.return_value = ({"comp"}, [])
-    collector = Mock()
+    collector = Mock(deletions={}, vault_deletions={})
     monkeypatch.setitem(audit_recheck.REGISTRY, "vcn", lambda *args, **kw: collector)
     monkeypatch.setattr(audit_recheck, "record_batch", Mock())
-    for i, (owner, expected) in enumerate([("Finance", "RESOLVED"), ("", "OPEN")]):
-        collector.collect.return_value = ([{"id": rid, "owner": owner, "compartment_id": "comp", "region": "iad"}], [])
+    for i, (owner, expected) in enumerate([("Finance", "RESOLVED"), ("", "OPEN"),
+                                           ("PENDING_DELETION", "NOT_CHECKED"), ("DELETED", "RESOLVED")]):
+        if i < 2:
+            collector.collect.return_value = ([{"id": rid, "owner": owner, "compartment_id": "comp", "region": "iad"}], [])
+        else:
+            collector.collect.return_value = ([], [])
+            collector.deletions[("comp", rid)] = {"id": rid, "compartment_id": "comp", "lifecycle_state": owner}
         assert audit_recheck.recheck(svc, rule, tree, rid, "iad", f"20261204T21300{i}Z-evt-1", time.time()+30) == 1
         assert svc.v3.scan.call_args.args[2][0]["status"] == expected
         checked = svc.v3.scan.call_args.args[2][0]["checked_at"]

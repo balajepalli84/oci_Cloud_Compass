@@ -6,6 +6,7 @@ import os
 from urllib.parse import quote
 from datetime import datetime, timezone
 
+from .collectors.base import TERMINAL_STATES
 from .ruleset import SEV_RANK, Rule
 
 MAX_SNAPSHOT_BYTES = 12000
@@ -68,6 +69,28 @@ def build_plugin_finding(rule: Rule, v, run_id: str, region: str, resource: dict
     }
 
 
+def deletion_update(old, deletions, vault_deletions, checked):
+    """Only an exact, in-scope terminal observation can close a finding."""
+    data = deletions.get((old.get("compartment_id"), old.get("resource_id")))
+    if not data:
+        vault = vault_deletions.get(old.get("vault_id"))
+        if not vault:
+            return None
+        # A vault transition blocks key inspection. Never assert the key itself is deleted.
+        return {"status": "NOT_CHECKED", "observed_at": checked,
+                "scan_evidence": {"result": "vault_deletion", "vault": vault},
+                "message": f"Vault {vault['lifecycle_state']}. Key status unconfirmed. {old.get('message') or ''}"}
+    state = data["lifecycle_state"]
+    update = {"resource": data, "checked_at": checked}
+    if state in TERMINAL_STATES:
+        return {**update, "status": "RESOLVED", "resolved_at": checked,
+                "resolution_evidence": {"result": "resource_deleted", "configuration": data}}
+    result = {"FAILED_DELETION": "deletion_failed", "CANCELLING_DELETION": "deletion_cancelling"}.get(
+        state, "pending_deletion")
+    return {**update, "status": "ERROR" if result == "deletion_failed" else "NOT_CHECKED",
+            "observed_at": checked, "scan_evidence": {"result": result, "configuration": data}}
+
+
 def diff(current: dict[str, dict], prev_open: dict[str, dict], active_rule_ids: set[str],
          errored_compartments: set[str], now: str, errored_rules: set[tuple[str, str | None]] = frozenset(),
          unconfirmed_keys: set[str] = frozenset()) -> tuple[list[dict], list[dict], dict[str, dict]]:
@@ -88,6 +111,8 @@ def diff(current: dict[str, dict], prev_open: dict[str, dict], active_rule_ids: 
         next_open[key] = {k: f.get(k) for k in (
             "rule_id", "resource_id", "resource_name", "severity", "region", "resource_type",
             "compartment_id", "compartment_path", "first_seen", "rule_name", "message", "check")}
+        if f.get("resource_type") == "kms_key" and (f.get("resource") or {}).get("vault_id"):
+            next_open[key]["vault_id"] = f["resource"]["vault_id"]
     for key, old in prev_open.items():
         if key in current:
             continue

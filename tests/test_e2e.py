@@ -37,7 +37,7 @@ class FakeInstances(Collector):
     def list_in_compartment(self, comp):
         if comp.id in FAIL:
             raise RuntimeError("boom")
-        return [self.make(i["id"], i["name"], comp.id, "RUNNING", None, None, has_public_ip=i["public_ip"],
+        return [self.make(i["id"], i["name"], comp.id, i.get("state", "RUNNING"), None, None, has_public_ip=i["public_ip"],
                           vnics=[{"public_ip": "1.1.1.1" if i["public_ip"] else None, "subnet_name": i["subnet"]}])
                 for i in INSTANCES.get(self.region, {}).get(comp.id, [])]
 
@@ -202,6 +202,36 @@ def test_missing_resource_is_not_resolved_and_can_be_seen_again(monkeypatch):
     again, _ = scan(svc)
     restored = next(r for r in findings(svc, again["run_id"]) if r["key"] == "NET-001|i-1")
     assert restored["status"] == "OPEN" and restored["first_seen"] == observation["first_seen"]
+
+
+def test_lifecycle_cancellation_error_and_confirmed_deletion(monkeypatch):
+    from guard.viewer import _finding_observation
+
+    svc = make_services()
+    instance = INSTANCES["us-ashburn-1"][WEB][0]
+
+    def observe(state):
+        monkeypatch.setitem(instance, "state", state)
+        run, _ = scan(svc)
+        return next((f for f in findings(svc, run["run_id"]) if f["key"] == "NET-001|i-1"), None)
+
+    first = observe("RUNNING")
+    for state in ("PENDING_DELETION", "SCHEDULING_DELETION", "CANCELLING_DELETION", "FAILED_DELETION",
+                  "DELETING", "TERMINATING"):
+        row = observe(state)
+        assert row["status"] == ("ERROR" if state == "FAILED_DELETION" else "NOT_CHECKED")
+        assert row["scan_evidence"]["configuration"]["lifecycle_state"] == state
+        assert _finding_observation(row, "file")["meta"]["state"] == state
+        assert row["first_seen"] == first["first_seen"]
+    restored = observe("RUNNING")
+    assert restored["status"] == "OPEN" and restored["first_seen"] == first["first_seen"]
+    FAIL.add(WEB)
+    assert observe("DELETED")["status"] == "ERROR"
+    FAIL.clear()
+    gone = observe("TERMINATED")
+    assert gone["status"] == "RESOLVED" and gone["resolution_evidence"]["result"] == "resource_deleted"
+    assert gone["resolution_evidence"]["configuration"]["id"] == "i-1"
+    assert observe("TERMINATED") is None
 
 
 def test_invalid_rules_alert_and_no_scan():

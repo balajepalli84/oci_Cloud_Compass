@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import oci
 
-from .base import Collector, IGNORED_STATES, g, iso, list_all, register
+from .base import Collector, g, iso, list_all, register
 
 
 def _age_days(times):
@@ -40,7 +40,7 @@ class IamPolicy(Collector):
             if e.status == 404:
                 return None
             raise
-        return None if p.lifecycle_state in IGNORED_STATES else self._build(p)
+        return None if self.skip_deletion(p) else self._build(p)
 
 
 @register
@@ -108,14 +108,14 @@ class IamUser(Collector):
     def list_in_compartment(self, comp):
         ident = self.client(oci.identity.IdentityClient)
         tenancy = self.ctx.tenancy_id
-        users = [u for u in list_all(ident.list_users, tenancy) if u.lifecycle_state not in IGNORED_STATES]
+        users = [u for u in list_all(ident.list_users, tenancy) if not self.skip_deletion(u)]
         groups = {gr.id: gr.name for gr in list_all(ident.list_groups, tenancy)}
         return self.pmap(lambda u: self._detail(ident, u, groups), users)
 
     def collect_compartment(self, comp):
         ident = self.client(oci.identity.IdentityClient)
         tenancy = self.ctx.tenancy_id
-        users = [u for u in list_all(ident.list_users, tenancy) if u.lifecycle_state not in IGNORED_STATES]
+        users = [u for u in list_all(ident.list_users, tenancy) if not self.skip_deletion(u)]
         groups = {gr.id: gr.name for gr in list_all(ident.list_groups, tenancy)}
         def read(user):
             credentials, credential_error = self.resource_result(tenancy, user.id, lambda: self._credentials(ident, user),
@@ -140,7 +140,7 @@ class IamUser(Collector):
             if e.status == 404:
                 return None
             raise
-        if u.lifecycle_state in IGNORED_STATES:
+        if self.skip_deletion(u):
             return None
         groups = {gr.id: gr.name for gr in list_all(ident.list_groups, self.ctx.tenancy_id)}
         return self._detail(ident, u, groups)
@@ -161,7 +161,7 @@ class IamGroup(Collector):
         so this is one call per group (run in parallel)."""
         ident = ident or self.client(oci.identity.IdentityClient)
         tenancy = self.ctx.tenancy_id
-        groups = [gr for gr in list_all(ident.list_groups, tenancy) if gr.lifecycle_state not in IGNORED_STATES]
+        groups = [gr for gr in list_all(ident.list_groups, tenancy) if not self.skip_deletion(gr)]
         users = {u.id: u.name for u in list_all(ident.list_users, tenancy)}
 
         def members(gr):

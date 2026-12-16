@@ -377,7 +377,8 @@ class ChangeRecorder:
     # ---- main ----
     def process(self, resources: list[dict], comps: list[str], errored: set[str],
                 prior: dict[str, dict | None], only: set[str] | None = None,
-                events: "EventIndex | None" = None, *, event_driven: bool = False) -> dict:
+                events: "EventIndex | None" = None, *, event_driven: bool = False,
+                preserve: set[str] = frozenset()) -> dict:
         """Diff `resources` against the recorded state of `comps` and record the differences.
 
         only    event path: just these resource ids were looked at. Others keep their recorded state
@@ -439,7 +440,7 @@ class ChangeRecorder:
             for rid, prev in prev_items.items():
                 if rid in cur:
                     continue
-                if only is not None and rid not in only:
+                if rid in preserve or (only is not None and rid not in only):
                     items[rid] = prev
                     continue
                 rec = self._record("DELETED", None, prev, prev["seq"] + 1, prev.get("last_change_id"), [])

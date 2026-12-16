@@ -178,6 +178,9 @@ def run_worker(svc: Services, payload: dict) -> dict:
                 if collector.tenancy_level else [c for c in mine if c in track_ids]
             prior = recorder.load_states(track_mine)
             extra.update(c for c, st in prior.items() if st and st.get("items"))
+        if rtype in ("vault", "kms_key"):
+            planned = set(mine)
+            collector.previous = [row for row in prev.values() if row.get("compartment_id") in planned]
         collection_time = F.now_iso()
         resources, errors = collector.collect(mine, deadline=deadline, extra_ids=extra)
         errored = {e["compartment_id"] for e in errors if not e.get("resource_id")}
@@ -244,16 +247,20 @@ def run_worker(svc: Services, payload: dict) -> dict:
     failed_by_name = {(e["compartment_id"], e["resource_name"]): e["error"]
                       for e in errors if e.get("resource_name")}
     unconfirmed = {}
+    deleted = {}
     for key, old in prev.items():
         rule, compartment, rid = old.get("rule_id"), old.get("compartment_id"), old.get("resource_id")
         if key in current or rule not in stats:
             continue
         resource = by_id.get(rid)
+        update = None
+        if not is_scan_plugin and resource is None and compartment in mine and compartment in scope[rule]:
+            update = F.deletion_update(old, collector.deletions, collector.vault_deletions, collection_time)
         error = (unavailable_checks.get((rule, rid))
                  or failed.get((rule, compartment, rid)) or failed.get((rule, None, None))
                  or failed.get((None, compartment, rid)) or failed.get((None, compartment, None))
                  or failed_by_name.get((compartment, old.get("resource_name")))
-                 or (coverage_failures.get(compartment) if resource is None else None))
+                 or (coverage_failures.get(compartment) if resource is None and not update else None))
         if error:
             state, evidence = "ERROR", {"result": "scan_error", "message": error}
         elif (resource or old).get("compartment_id") not in scope[rule]:
@@ -261,6 +268,12 @@ def run_worker(svc: Services, payload: dict) -> dict:
         elif compartment not in mine:
             state, evidence = "NOT_CHECKED", {"result": "outside_scan_plan"}
         elif is_scan_plugin:
+            continue
+        elif update:
+            if update["status"] == "RESOLVED":
+                deleted[key] = update
+            else:
+                unconfirmed[key] = {**old, "key": key, **update}
             continue
         elif resource is None:
             state, evidence = "NOT_FOUND", {"result": "resource_not_collected"}
@@ -270,6 +283,9 @@ def run_worker(svc: Services, payload: dict) -> dict:
     new, resolved, next_open = F.diff(current, prev, set(stats), errored, now, errored_rules, unconfirmed.keys())
     if resolved or new:
         for finding in resolved:
+            if finding["key"] in deleted:
+                finding.update(deleted[finding["key"]])
+                continue
             evidence = {"result": "no_matching_violation"}
             if finding["resource_id"] in by_id:
                 evidence["configuration"] = by_id[finding["resource_id"]]
@@ -347,7 +363,8 @@ def run_worker(svc: Services, payload: dict) -> dict:
     if recorder is not None:
         try:
             summary["changes"] = recorder.process(
-                [r for r in resources if r["compartment_id"] in track_ids], track_mine, incomplete, prior)
+                [r for r in resources if r["compartment_id"] in track_ids], track_mine, incomplete, prior,
+                preserve=collector.preserve_ids(prior))
         except Exception as e:  # noqa: BLE001
             summary["changes_error"] = f"{type(e).__name__}: {str(e)[:300]}"
             svc.store.put_json(f"summaries/{part}.json", summary)

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import oci
 
-from .base import Collector, IGNORED_STATES, g, list_all, register
+from .base import Collector, g, list_all, register
 
 
 @register
@@ -27,7 +27,7 @@ class IdentityDomain(Collector):
 
     def _domains(self, ident, compartment_id):
         try:
-            return [d for d in list_all(ident.list_domains, compartment_id) if d.lifecycle_state not in IGNORED_STATES]
+            return [d for d in list_all(ident.list_domains, compartment_id) if not self.skip_deletion(d)]
         except oci.exceptions.ServiceError as e:
             if e.status == 404:
                 return []
@@ -61,7 +61,7 @@ class IntegrationInstance(Collector):
         client = self.client(oci.integration.IntegrationInstanceClient)
         out = []
         for i in list_all(client.list_integration_instances, comp.id):
-            if i.lifecycle_state in IGNORED_STATES:
+            if self.skip_deletion(i):
                 continue
             details = oci.util.to_dict(i.network_endpoint_details) if i.network_endpoint_details else None
             out.append(self.make(i.id, i.display_name, i.compartment_id, i.lifecycle_state, i.time_created, i,
@@ -81,7 +81,7 @@ class AnalyticsInstance(Collector):
         client = self.client(oci.analytics.AnalyticsClient)
         out = []
         for a in list_all(client.list_analytics_instances, comp.id):
-            if a.lifecycle_state in IGNORED_STATES:
+            if self.skip_deletion(a):
                 continue
             endpoint = a.network_endpoint_details
             out.append(self.make(a.id, a.name, a.compartment_id, a.lifecycle_state, a.time_created, a,
@@ -103,7 +103,7 @@ class FileSystem(Collector):
         out = []
         for ad in self.availability_domains():
             for f in list_all(client.list_file_systems, comp.id, ad):
-                if f.lifecycle_state in IGNORED_STATES:
+                if self.skip_deletion(f):
                     continue
                 out.append(self.make(f.id, f.display_name, f.compartment_id, f.lifecycle_state, f.time_created, f,
                                      kms_key_id=f.kms_key_id or None, uses_customer_managed_key=bool(f.kms_key_id),

@@ -72,6 +72,65 @@ def test_subscription_stops_on_first_positive_and_preserves_timeout():
         sources.has_active_subscription(ctx, "home")
 
 
+def test_missing_vault_requires_positive_deletion_evidence(monkeypatch):
+    from guard.collectors import security
+    from guard.findings import deletion_update
+
+    vault = NS(id="v", display_name="vault", compartment_id="c", time_created=None,
+               lifecycle_state="DELETED", vault_type="DEFAULT", management_endpoint=None)
+    api = Mock()
+    api.list_vaults.return_value = NS(data=[], next_page=None)
+    api.get_vault.return_value = NS(data=vault)
+    monkeypatch.setattr(security, "oci", Mock())
+    collector = security.Vault(Mock(), "region", NS(by_id={}), prune=False)
+    collector.ctx.client.return_value = api
+    old = {"compartment_id": "c", "resource_id": "v"}
+    collector.previous = [old, old]
+    assert collector.collect_compartment(NS(id="c"))[0][0]["lifecycle_state"] == "DELETED"
+    api.get_vault.assert_called_once_with("v")
+    collector.tree.get = lambda cid: NS(id=cid)
+    assert collector.collect(["c"]) == ([], [])
+    assert deletion_update(old, collector.deletions, {}, "now")["status"] == "RESOLVED"
+    assert deletion_update(dict(old, compartment_id="other"), collector.deletions, {}, "now") is None
+    error = {"resource_id": "v", "compartment_id": "c", "code": "NotAuthorizedOrNotFound", "http_status": "404"}
+    collector.resource_result = Mock(return_value=(None, error))
+    assert collector.collect(["c"]) == ([], [error])
+    assert not collector.deletions
+
+
+def test_vault_and_key_deletions_stay_distinct(monkeypatch):
+    from guard.collectors import security
+    from guard.findings import deletion_update, diff
+
+    monkeypatch.setattr(security, "oci", Mock())
+    api = Mock()
+    api.search_resources.return_value = NS(data=[], next_page=None)
+    vault = NS(id="v", compartment_id="parent", lifecycle_state="PENDING_DELETION",
+               time_of_deletion="2027-01-05T00:00:00Z", management_endpoint="endpoint")
+    api.get_vault.return_value = NS(data=vault)
+    key = NS(id="key", compartment_id="child", lifecycle_state="PENDING_DELETION",
+             time_of_deletion="2027-01-02T00:00:00Z")
+    api.list_keys.return_value = NS(data=[key], next_page=None)
+    current = {"finding": {"resource_type": "kms_key", "resource_id": "key", "compartment_id": "child",
+                           "rule_id": "r", "resource": {"vault_id": "v"}}}
+    old = diff(current, {}, {"r"}, set(), "then")[2]["finding"]
+    assert old["vault_id"] == "v"
+    for state in ("PENDING_DELETION", "DELETED", "ACTIVE"):
+        vault.lifecycle_state = state
+        collector = security.KmsKey(Mock(), "region", NS(get=lambda cid: NS(id=cid)), prune=False)
+        collector.ctx.client.return_value = api
+        collector.previous = [old]
+        assert collector.collect(["child"]) == ([], [])
+        update = deletion_update(old, collector.deletions, collector.vault_deletions, "now")
+        assert update["status"] == "NOT_CHECKED"
+        if state == "ACTIVE":
+            assert update["scan_evidence"]["configuration"]["time_of_deletion"] == key.time_of_deletion
+        else:
+            api.list_keys.assert_not_called()
+            assert update["scan_evidence"]["vault"]["lifecycle_state"] == state
+        api.get_key.assert_not_called()
+
+
 def test_repeated_vault_errors_keep_each_scope_and_request_id():
     errors = [dict(code="NotAuthorizedOrNotFound", operation="list_keys", resource_id="vault-one",
                    request_id=f"req-{i}", compartment_id=f"comp-{i}") for i in range(3)]

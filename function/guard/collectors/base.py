@@ -20,8 +20,17 @@ import oci
 log = logging.getLogger("guard.collect")
 
 REGISTRY: dict[str, type["Collector"]] = {}
-IGNORED_STATES = {"TERMINATED", "TERMINATING", "DELETED", "DELETING", "PENDING_DELETION",
-                  "SCHEDULING_DELETION", "FAILED_DELETION"}
+TERMINAL_STATES = {"TERMINATED", "DELETED"}
+IGNORED_STATES = TERMINAL_STATES | {"TERMINATING", "DELETING", "PENDING_DELETION",
+                                    "SCHEDULING_DELETION", "CANCELLING_DELETION", "FAILED_DELETION"}
+
+
+def deletion_metadata(obj):
+    """Only retain lifecycle evidence, never credentials or resource contents."""
+    data = {"id": obj.id, "compartment_id": g(obj, "compartment_id"), "lifecycle_state": obj.lifecycle_state}
+    if g(obj, "time_of_deletion"):
+        data["time_of_deletion"] = iso(obj.time_of_deletion)
+    return data
 
 
 def error_details(exc):
@@ -100,6 +109,33 @@ class Collector:
         self.ctx, self.region, self.tree, self.prune_enabled = ctx, region, tree, prune
         self._cache: dict = {}
         self._lock = threading.Lock()
+        self.previous = ()
+        self.deletions = {}
+        self.vault_deletions = {}
+
+    def skip_deletion(self, obj):
+        """Remember OCI evidence before collectors skip expensive or unavailable detail calls."""
+        if isinstance(obj, dict):
+            if obj.get("lifecycle_state") not in IGNORED_STATES:
+                return False
+            data = {k: obj[k] for k in ("id", "compartment_id", "lifecycle_state", "time_of_deletion") if k in obj}
+        else:
+            if obj.lifecycle_state not in IGNORED_STATES:
+                return False
+            data = deletion_metadata(obj)
+        with self._lock:
+            self.deletions[(data["compartment_id"], data["id"])] = data
+        return True
+
+    def preserve_ids(self, prior):
+        """A scheduled deletion must not create a DELETED change record."""
+        held = {rid for (_, rid), d in self.deletions.items() if d["lifecycle_state"] not in TERMINAL_STATES}
+        if self.vault_deletions:
+            for state in prior.values():
+                for rid, prev in (state or {}).get("items", {}).items():
+                    if prev["item"].get("vault_id") in self.vault_deletions:
+                        held.add(rid)
+        return held
 
     # ---- helpers -------------------------------------------------------
     def client(self, cls, **kw):
@@ -125,6 +161,8 @@ class Collector:
     def make(self, rid: str, name: str, compartment_id: str, state: str | None = None,
              created: Any = None, tags_from: Any = None, **attrs) -> dict:
         ft, dt = plain_tags(tags_from)
+        if state in IGNORED_STATES and g(tags_from, "time_of_deletion"):
+            attrs["time_of_deletion"] = iso(tags_from.time_of_deletion)
         comp = self.tree.by_id.get(compartment_id)
         return {
             "id": rid, "name": name, "resource_type": self.resource_type, "region": self.region,
@@ -213,6 +251,8 @@ class Collector:
 
         extra_ids are always scanned even if Search says they are empty (compartments that held
         resources last time, so deletions are noticed)."""
+        self.deletions.clear()
+        self.vault_deletions.clear()
         wanted = sorted(compartment_ids)
         if self.tenancy_level:
             ids = [self.ctx.tenancy_id]
@@ -231,7 +271,7 @@ class Collector:
             for f in as_completed(futs):
                 try:
                     collected, failed = f.result()
-                    resources.extend(r for r in collected if r.get("lifecycle_state") not in IGNORED_STATES)
+                    resources.extend(r for r in collected if not self.skip_deletion(r))
                     errors.extend(failed)
                 except Exception as e:  # noqa: BLE001
                     code = getattr(e, "code", None) or type(e).__name__
