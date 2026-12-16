@@ -17,8 +17,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Audit every pinned Linux dependency
-        run: pipx run --spec pip-audit==2.10.1 pip-audit --no-deps --strict -r release/linux-python312.lock
+        # Audit exact versions without resolving wheels for the runner's Python.
+        # build_release.py independently enforces every hash for Linux CPython 3.12.
+        run: pipx run --spec pip-audit==2.10.1 pip-audit --disable-pip --require-hashes --strict -r release/linux-python312.lock
       - name: Audit production UI dependencies
+        if: "!cancelled()"
         run: npm --prefix ui audit --omit=dev --audit-level=high
   verify:
     runs-on: ubuntu-latest
