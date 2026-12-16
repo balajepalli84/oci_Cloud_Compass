@@ -12,6 +12,11 @@ output "audit_bucket" {
   value       = local.admin_enabled ? local.data_names.audit : null
 }
 
+output "bundled_application_sha256" {
+  description = "SHA-256 of the stack-managed archive. Individual Function overrides may use different code."
+  value       = local.functions_enabled && var.code_object == "" ? local.bundled_release_sha256 : null
+}
+
 output "code_bucket" {
   description = "Upload the scanner zip here, then set the code_object variable to the object name."
   value       = oci_objectstorage_bucket.code.name

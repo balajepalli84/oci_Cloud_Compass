@@ -36,6 +36,25 @@ class ResourceManagerPackages(unittest.TestCase):
                         else:
                             self.assertEqual(content, archive.read(name))
 
+    def test_core_packages_protect_persistent_storage(self):
+        for home in (True, False):
+            package = io.BytesIO()
+            build("c" * 40, package, home_region_only=home)
+            with ZipFile(package) as archive:
+                files = [archive.read(p).decode() for p in archive.namelist()
+                         if "/" not in p and p.endswith(".tf")]
+            config = "\n".join(files)
+            resources = re.findall(
+                r'resource "(oci_nosql_table(?:_replica)?|oci_objectstorage_bucket)" "(\w+)" \{(.*?)^\}',
+                config, re.DOTALL | re.MULTILINE)
+            protected = {"config", "findings", "history", "audit", "table_audit", "custom",
+                         "relay_registry", "page", "v3_evidence"}
+            self.assertTrue(protected <= {n for t, n, _ in resources if t == "oci_objectstorage_bucket"})
+            self.assertTrue(any(t == "oci_nosql_table" for t, _, _ in resources))
+            for kind, name, body in resources:
+                if kind != "oci_objectstorage_bucket" or name in protected:
+                    self.assertRegex(body, r"prevent_destroy\s*=\s*true", f"{kind}.{name}")
+
     def test_addon_contains_one_target_and_no_core_resources(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = Path(tmp) / "relay.zip"
