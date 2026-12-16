@@ -49,6 +49,9 @@ variable "nosql_current_findings_ready" {
   description = "Serve premerged findings after backfilling the retained scan observations."
 }
 
+# Run the saved plan with parallelism 1 in Resource Manager. A pause after
+# each create and before each index drop spaces DDL across resource types.
+# A shell failure must not taint a durable table or force its replacement.
 resource "oci_nosql_table_replica" "data" {
   for_each = local.use_nosql ? {
     for pair in setproduct(toset(local.nosql_resource_tables), setsubtract(var.nosql_replica_regions, toset([var.region]))) :
@@ -60,6 +63,10 @@ resource "oci_nosql_table_replica" "data" {
   depends_on       = [oci_nosql_index.date, oci_nosql_index.resource_date]
   lifecycle {
     prevent_destroy = true
+  }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
   }
 }
 
@@ -86,6 +93,10 @@ resource "oci_nosql_table" "data" {
   lifecycle {
     prevent_destroy = true
   }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }
 
 resource "oci_nosql_index" "resource_date" {
@@ -99,6 +110,15 @@ resource "oci_nosql_index" "resource_date" {
       column_name = keys.value
     }
   }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
+  provisioner "local-exec" {
+    when       = destroy
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }
 
 resource "oci_nosql_index" "date" {
@@ -108,6 +128,15 @@ resource "oci_nosql_index" "date" {
   name             = "document_date"
   keys {
     column_name = "eventday"
+  }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
+  provisioner "local-exec" {
+    when       = destroy
+    command    = "sleep 16"
+    on_failure = continue
   }
 }
 
@@ -122,6 +151,15 @@ resource "oci_nosql_index" "catalog" {
       column_name = keys.value
     }
   }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
+  provisioner "local-exec" {
+    when       = destroy
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }
 
 resource "oci_nosql_index" "current_findings" {
@@ -134,5 +172,14 @@ resource "oci_nosql_index" "current_findings" {
   }
   keys {
     column_name = "eventday"
+  }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
+  provisioner "local-exec" {
+    when       = destroy
+    command    = "sleep 16"
+    on_failure = continue
   }
 }

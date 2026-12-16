@@ -32,10 +32,15 @@ def register_group(group, scope, stages):
         if set(ctx.compartment_ids) != set(ctx.tree.by_id):
             raise ValueError("Oracle Best Practices requires full compartment coverage.")
         errors = set()
+        causes = set()
 
         class Report(CIS_Report):
             def _compass_collection_error(self, collector, exc):
                 errors.add(collector)
+                # Include only diagnostic fields, never headers or response bodies.
+                operation = getattr(exc, "operation_name", None) or collector
+                code = getattr(exc, "code", None) or type(exc).__name__
+                causes.add(f"{operation}: {code}")
 
         auth = ctx._oci
         report = Report({**auth.config, "tenancy": ctx.tenancy_id, "region": ctx.home_region}, auth.signer,
@@ -55,7 +60,9 @@ def register_group(group, scope, stages):
             getattr(report, "_CIS_Report__" + stage)()
         errors.update(str(record.get("id")) for record in report._CIS_Report__errors)
         if errors:
-            raise RuntimeError("Oracle Best Practices inventory incomplete: " + ", ".join(sorted(errors))[:400])
+            reason = ", ".join(sorted(causes))[:130]
+            summary = (reason + ". " if reason else "") + ", ".join(sorted(errors))
+            raise RuntimeError("Oracle Best Practices inventory incomplete: " + summary[:400])
         for control in report.obp_foundations_checks.values():
             code = control["id"]
             if not code.startswith(PREFIXES[group]) or control["Status"] is not False:

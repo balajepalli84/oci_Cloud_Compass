@@ -406,7 +406,11 @@ def test_cp_9():
 def test_cp_9_3():
     dbs = [NS(id="d1", db_name="ORCL", lifecycle_state="AVAILABLE", db_backup_config=NS(auto_backup_enabled=False)),
            NS(id="d2", db_name="OK", lifecycle_state="AVAILABLE", db_backup_config=NS(auto_backup_enabled=True))]
-    ctx = Ctx({oci.database.DatabaseClient: NS(list_databases=lambda **k: resp(dbs))})
+    def databases(*, compartment_id, db_home_id):
+        assert db_home_id == "home"
+        return resp(dbs)
+    homes = [NS(id="home", lifecycle_state="AVAILABLE"), NS(id="gone", lifecycle_state="TERMINATED")]
+    ctx = Ctx({oci.database.DatabaseClient: NS(list_db_homes=lambda **k: resp(homes), list_databases=databases)})
     assert [v.check for v in run("CP-9.3", {}, ctx)] == ["d1"]
 
 

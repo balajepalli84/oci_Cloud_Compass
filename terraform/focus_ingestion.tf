@@ -66,6 +66,10 @@ resource "oci_nosql_table" "focus_charges" {
   lifecycle {
     prevent_destroy = true
   }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }
 
 resource "oci_identity_policy" "focus_source" {

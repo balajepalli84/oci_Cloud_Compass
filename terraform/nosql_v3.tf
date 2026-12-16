@@ -79,6 +79,10 @@ resource "oci_nosql_table" "v3_top" {
       error_message = "Set v3_cursor_key to a shared random secret before enabling v3 reads."
     }
   }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }
 
 resource "oci_nosql_table" "v3_child" {
@@ -91,6 +95,10 @@ resource "oci_nosql_table" "v3_child" {
   depends_on     = [oci_nosql_table.v3_top]
   lifecycle {
     prevent_destroy = true
+  }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
   }
 }
 
@@ -105,6 +113,10 @@ resource "oci_nosql_table" "v3_grandchild" {
   lifecycle {
     prevent_destroy = true
   }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }
 
 resource "oci_nosql_index" "v3" {
@@ -117,6 +129,15 @@ resource "oci_nosql_index" "v3" {
     content {
       column_name = keys.value
     }
+  }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
+  provisioner "local-exec" {
+    when       = destroy
+    command    = "sleep 16"
+    on_failure = continue
   }
 }
 

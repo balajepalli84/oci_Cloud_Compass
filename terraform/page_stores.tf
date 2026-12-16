@@ -42,6 +42,10 @@ resource "oci_nosql_table" "page" {
     max_storage_in_gbs = try(var.page_capacity[each.key].gb, 5)
   }
   lifecycle { prevent_destroy = true }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }
 
 resource "oci_nosql_index" "page" {
@@ -52,6 +56,15 @@ resource "oci_nosql_index" "page" {
   dynamic "keys" {
     for_each = each.value.columns
     content { column_name = keys.value }
+  }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
+  provisioner "local-exec" {
+    when       = destroy
+    command    = "sleep 16"
+    on_failure = continue
   }
 }
 

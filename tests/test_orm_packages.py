@@ -66,6 +66,14 @@ class ResourceManagerPackages(unittest.TestCase):
                 files = [archive.read(p).decode() for p in archive.namelist()
                          if "/" not in p and p.endswith(".tf")]
             config = "\n".join(files)
+            self.assertNotIn("\r\n", config)
+            self.assertIn("retry_duration_seconds = 600", config)
+            ddl = re.findall(r'^resource "oci_nosql_(table|index|table_replica)" "\w+" \{(.*?)^\}',
+                             config, re.DOTALL | re.MULTILINE)
+            self.assertTrue(ddl)
+            for kind, block in ddl:
+                self.assertEqual(block.count('"sleep 16"'), 2 if kind == "index" else 1)
+                self.assertEqual("when       = destroy" in block, kind == "index")
             resources = re.findall(
                 r'resource "(oci_nosql_table(?:_replica)?|oci_objectstorage_bucket)" "(\w+)" \{(.*?)^\}',
                 config, re.DOTALL | re.MULTILINE)

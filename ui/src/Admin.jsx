@@ -777,7 +777,7 @@ function ScanOverview({ status, error, dirty, onRun, onRefresh }) {
     {(needsAttention || reviewError || (canReview && !details)) && <details key={runId} className="scan-error-details">
       <summary>View scan error details</summary>
     {needsAttention && <ul className="scan-warnings">
-      {workerErrors > 0 && <li>{details ? <>{workerErrors.toLocaleString()} scan {workerErrors === 1 ? "error" : "errors"} across {details.affected_jobs.toLocaleString()} jobs.</> :
+      {workerErrors > 0 && <li>{details ? <>{details.groups.length} issue groups · {workerErrors.toLocaleString()} failed checks across {details.affected_jobs.toLocaleString()} jobs.</> :
         <>At least {workerErrors.toLocaleString()} scan {workerErrors === 1 ? "error was" : "errors were"} reported.</>}</li>}
       {details?.unread_jobs > 0 && <li>Could not read {details.unread_jobs} job {details.unread_jobs === 1 ? "result" : "results"}.</li>}
       {incomplete && !dispatchFailed && <li>The last full scan did not report all jobs as finished.</li>}

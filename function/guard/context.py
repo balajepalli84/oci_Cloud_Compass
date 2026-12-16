@@ -5,6 +5,7 @@ In OCI Functions the resource principal is used. For local runs set OCI_AUTH=con
 """
 from __future__ import annotations
 
+import logging
 import os
 import threading
 
@@ -68,6 +69,16 @@ class OciContext:
                 kw.update(kwargs)
                 self._clients[key] = widen_pool(cls(cfg, signer=self.signer, **kw))
             return self._clients[key]
+
+    def close_clients(self):
+        """Release pooled sockets between jobs on a warm worker, keeping its signer."""
+        with self._lock:
+            clients, self._clients = self._clients, {}
+        for client in clients.values():
+            try:
+                client.base_client.session.close()
+            except Exception:
+                logging.getLogger(__name__).warning("Could not close %s session", type(client).__name__)
 
     @property
     def home_region(self) -> str:

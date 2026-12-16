@@ -46,6 +46,9 @@ def build(revision, destination, *, home_region_only=False, regional_addon=False
         for name in files:
             path = ROOT / name
             data = path.read_bytes()
+            if path.suffix == ".tf":
+                # Windows CRLFs in heredocs cause spurious NoSQL schema updates.
+                data = data.replace(b"\r\n", b"\n")
             if (regional_addon or regional_rollout) and path.name == ".terraform.lock.hcl":
                 blocks = re.findall(rb'provider "registry\.terraform\.io/oracle/oci" \{[^}]+\}', data)
                 if len(blocks) != 1:

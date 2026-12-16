@@ -121,7 +121,7 @@ class IamUser(Collector):
             credentials, credential_error = self.resource_result(tenancy, user.id, lambda: self._credentials(ident, user),
                                                                  resource_name=user.name)
             if credential_error:
-                if credential_error["code"] not in ("DomainNotFound", "NotAuthorizedOrNotFound"):
+                if credential_error["code"] not in ("DomainNotFound", "NotAuthorizedOrNotFound", "IdcsConversionError"):
                     return None, credential_error
                 credential_error["unavailable_fields"] = self.credential_fields
                 credentials = (None, None, None, None)

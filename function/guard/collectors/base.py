@@ -11,7 +11,7 @@ import logging
 import traceback
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from datetime import datetime
 from typing import Any, Iterable
 
@@ -106,13 +106,21 @@ class Collector:
         return self.ctx.client(cls, self.region, **kw)
 
     def cached(self, key, fn):
+        # A compartment fan-out shares one lookup per collector, including failures.
+        # Keep failures local to this job and preserve each affected scope.
         with self._lock:
-            if key in self._cache:
-                return self._cache[key]
-        value = fn()
-        with self._lock:
-            self._cache[key] = value
-        return value
+            pending = self._cache.get(key)
+            if pending is None:
+                pending = self._cache[key] = Future()
+                owner = True
+            else:
+                owner = False
+        if owner:
+            try:
+                pending.set_result(fn())
+            except BaseException as exc:
+                pending.set_exception(exc)
+        return pending.result()
 
     def make(self, rid: str, name: str, compartment_id: str, state: str | None = None,
              created: Any = None, tags_from: Any = None, **attrs) -> dict:

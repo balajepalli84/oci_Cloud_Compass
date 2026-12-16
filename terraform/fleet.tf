@@ -66,6 +66,10 @@ resource "oci_nosql_table" "fleet" {
     max_storage_in_gbs = each.key == "runs" ? 10 : 1
   }
   lifecycle { prevent_destroy = true }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }
 resource "oci_functions_function" "fleet" {
   for_each           = toset(local.fleet_master ? ["export", "ingest"] : local.fleet_enabled ? ["export"] : [])
