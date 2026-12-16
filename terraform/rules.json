@@ -1512,7 +1512,7 @@
       "id": "HRA-1.1",
       "name": "Identity domain administrators",
       "plugin": "risk_domain_admin",
-      "description": "Reports confidential applications, direct administrators and users in administrator groups across active identity domains.",
+      "description": "Reports confidential applications with recognized administrative roles, direct domain administrators and users in domain administrator groups.",
       "severity": "HIGH",
       "enabled": true,
       "categories": [

@@ -6,6 +6,7 @@ import re
 
 import oci
 
+from guard.pa_catalog import DOMAIN_ADMIN, ELEVATED_APP_ROLES
 from guard.plugin_api import Violation, scan_check
 
 
@@ -83,23 +84,20 @@ def group_members(client, group):
 
 @scan_check("risk_domain_admin", scope="tenancy")
 def domain_admin(ctx):
-    """Confidential applications, users and groups assigned Identity Domain Administrator."""
+    """Domain administrators and confidential clients with verified administrative grants."""
     for domain, client in domains(ctx):
-        roles = scim_pages(client.list_app_roles, filter='displayName eq "Identity Domain Administrator"',
+        roles = scim_pages(client.list_app_roles, filter="adminRole eq true",
                            attributes="id,displayName,adminRole")
-        roles = [role for role in roles if role.admin_role]
+        roles = [role for role in roles if role.id and role.admin_role and role.display_name in ELEVATED_APP_ROLES]
         role_names = {role.id: role.display_name for role in roles}
         seen_apps = set()
         app_permissions = {}
-        confidential = {}
         for app in scim_pages(client.list_apps,
-                              attributes="id,ocid,meta,displayName,name,active,clientType,isOAuthClient,grantedAppRoles,allowedScopes,trustScope"):
+                              attributes="id,ocid,meta,displayName,name,active,clientType,grantedAppRoles,allowedScopes,trustScope"):
             if (app.client_type or "").lower() != "confidential":
                 continue
-            if getattr(app, "is_o_auth_client", None) is not False:
-                confidential[app.id] = app
             app_permissions[app.id] = {
-                "application_roles": [{"role":g.display or role_names.get(g.value) or g.value, "application":g.app_name,
+                "application_roles": [{"role":role_names.get(g.value) or g.display or g.value, "application":g.app_name,
                                        "id":g.value} for g in app.granted_app_roles or []],
                 "oauth_scopes": [scope.fqs for scope in getattr(app,"allowed_scopes",None) or [] if scope.fqs],
                 "scope_trust":getattr(app,"trust_scope",None), "active":getattr(app,"active",None)}
@@ -107,7 +105,10 @@ def domain_admin(ctx):
                 if grant.value in role_names:
                     seen_apps.add((app.id, grant.value))
                     yield finding(domain, app, "Confidential application", role_names[grant.value], grant.value, {**app_permissions[app.id], "role_id":grant.value, "source_label":"Direct role assignment in " + domain.display_name})
+        # Only domain-wide administrator membership expands to users and groups.
         for role in roles:
+            if role.display_name != DOMAIN_ADMIN:
+                continue
             start = 1
             while True:
                 members = client.get_app_role(role.id, attributes=f"members[startIndex={start}&count=100]").data.members or []
@@ -138,12 +139,6 @@ def domain_admin(ctx):
                 if len(members) < 100:
                     break
                 start += len(members)
-        privileged_ids = {app_id for app_id, _ in seen_apps}
-        for app_id, app in confidential.items():
-            if app_id not in privileged_ids and app_permissions[app_id]["application_roles"]:
-                yield finding(domain, app, "Confidential application", "Client secret rotation review", "client-secret-review", app_permissions[app_id])
-
-
 
 
 def policy_groups(policies):

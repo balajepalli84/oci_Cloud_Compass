@@ -304,8 +304,8 @@ export function PrivilegedAccess({api,Table,Drawer,ResourceTimeline,changeOverri
   }
   return <section className="privileged-view"><h2>Privileged Access</h2>{error && <p role="alert">{error}</p>}
     <details className="card"><summary>What gets flagged?</summary><ul>
-      <li>Identity domain administrators, confidential applications with that role, and tenancy-wide administrators or policy managers.</li>
-      <li>Confidential application secrets with a missing rotation date or a confirmed rotation more than 90 days ago.</li>
+      <li>Identity domain administrators, confidential applications with verified administrative roles, and tenancy-wide administrators or policy managers.</li>
+      <li>Privileged application secrets with a missing rotation date or a confirmed rotation more than 90 days ago.</li>
       <li>Policies that admit or endorse cross-tenancy access.</li>
       <li>Successful Audit changes in the past 30 days: a KMS key was disabled, KMS or cross-tenancy access changed, a quota increased or a restriction was removed, or a service limit increase was requested.</li>
       <li>Successful service limit increases requested in the past 90 days, with previous and approved values.</li>
