@@ -52,16 +52,16 @@ def test_deletion_state_survives_nosql_projection(sink, monkeypatch):
     scan(svc)
     key = "NET-001|i-1"
     first = open_keys(sink)[key]["first_seen"]
-    for state, status in (("PENDING_DELETION", "OPEN"), ("DELETED", "RESOLVED")):
+    for state, expected in (("PENDING_DELETION", "NOT_CHECKED"), ("DELETED", "NOT_FOUND")):
         monkeypatch.setitem(INSTANCES["us-ashburn-1"][WEB][0], "state", state)
         scan(svc)
-        row = open_keys(sink, status)[key]
+        row = open_keys(sink)[key]
         assert row["summary"]["lifecycle"] == state
         assert row["first_seen"] == first
-        if status == "OPEN":
-            assert row["state"] == "NOT_CHECKED" and not row["resolved_at"]
-        else:
-            assert row["resolved_at"]
+        assert row["state"] == expected and not row["resolved_at"]
+        active, _ = sink.repos.findings.list(sink.tid, rule="NET-001", confirmed_open=True)
+        assert key not in {item["fkey"] for item in active}
+        assert key not in open_keys(sink, "RESOLVED")
 
 
 def test_scan_check_finding_never_replaces_a_scanned_resource(sink):
