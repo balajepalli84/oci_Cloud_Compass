@@ -70,7 +70,7 @@ def build_plugin_finding(rule: Rule, v, run_id: str, region: str, resource: dict
 
 
 def deletion_update(old, deletions, vault_deletions, checked):
-    """Only an exact, in-scope terminal observation can close a finding."""
+    """Retain the evidence and finding identity when a resource disappears."""
     data = deletions.get((old.get("compartment_id"), old.get("resource_id")))
     if not data:
         vault = vault_deletions.get(old.get("vault_id"))
@@ -83,8 +83,8 @@ def deletion_update(old, deletions, vault_deletions, checked):
     state = data["lifecycle_state"]
     update = {"resource": data, "checked_at": checked}
     if state in TERMINAL_STATES:
-        return {**update, "status": "RESOLVED", "resolved_at": checked,
-                "resolution_evidence": {"result": "resource_deleted", "configuration": data}}
+        return {**update, "status": "NOT_FOUND", "observed_at": checked,
+                "scan_evidence": {"result": "resource_deleted", "configuration": data}}
     result = {"FAILED_DELETION": "deletion_failed", "CANCELLING_DELETION": "deletion_cancelling"}.get(
         state, "pending_deletion")
     return {**update, "status": "ERROR" if result == "deletion_failed" else "NOT_CHECKED",

@@ -53,6 +53,7 @@ class KmsKey(Collector):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.vault_errors = {}
+        self.verified_lists = set()
         self.unverified = set()
 
     def preserve_ids(self, prior):
@@ -129,8 +130,10 @@ class KmsKey(Collector):
             mgmt = self._mgmt(vault.management_endpoint)
             keys, error = self.resource_result(comp.id, vault.id, lambda: list_all(mgmt.list_keys, comp.id))
             if error:
-                errors.append({**error, "incomplete_compartment": True, "vault_name": vault.display_name})
+                errors.append({**error, "operation": "list_keys", "incomplete_compartment": True, "vault_name": vault.display_name})
                 continue
+            with self._lock:
+                self.verified_lists.add((comp.id, vault.id))
             for key in keys:
                 if self.skip_deletion(key):
                     continue

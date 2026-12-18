@@ -1,3 +1,4 @@
+import ResizableTable from "./ResizableTable.jsx";
 import React, {useEffect, useState} from "react";
 
 const currentCycle = () => new Date().toISOString().slice(0,10);
@@ -29,10 +30,10 @@ function TenancyDetail({api, row, cycle, Drawer, close}) {
     {error && <p role="alert">{error}</p>}
     {snap?.run && !data && !error && <p>Loading run…</p>}
     {data && <><h3>{data.state} run · {data.cycle} UTC</h3><p>{data.run}</p>
-      {data.state==="Complete" && <table><thead><tr>{["Rule","Severity","Open","New","Resolved","Suppressed"].map(x=><th key={x}>{x}</th>)}</tr></thead>
+      {data.state==="Complete" && <ResizableTable layout="fleet-run"><thead><tr>{["Rule","Severity","Open","New","Resolved","Suppressed"].map(x=><th key={x}>{x}</th>)}</tr></thead>
       <tbody>{[...data.rules].sort((a,b)=>b.open-a.open).map(r=><tr key={r.id}><td>{row.portal ?
         <a href={row.portal.replace(/\/$/,"")+"/#filters="+encodeURIComponent(JSON.stringify({q:r.id,findingView:"OPEN",days:7}))}
-          target="_blank" rel="noreferrer">{r.id}</a> : r.id}</td><td>{r.severity}</td><td>{r.open}</td><td>{r.new}</td><td>{r.resolved}</td><td>{r.suppressed}</td></tr>)}</tbody></table>}</>}
+          target="_blank" rel="noreferrer">{r.id}</a> : r.id}</td><td>{r.severity}</td><td>{r.open}</td><td>{r.new}</td><td>{r.resolved}</td><td>{r.suppressed}</td></tr>)}</tbody></ResizableTable>}</>}
     <h3>Recent reports</h3>
     {history.error && <p role="alert">{history.error}</p>}
     {history.data?.runs.map(r=><p key={r.run}><button className="btn ghost" onClick={()=>setChosen(r)}>{r.run}</button> {r.state} · {r.completed}/{r.planned} jobs</p>)}
@@ -70,9 +71,9 @@ function RuleList({api, cycle, tenancies, choose, revision}) {
   if(result.cycle!==cycle || result.revision!==revision)return <p>Loading assessed rules…</p>;
   if(result.error)return <p role="alert">{result.error}</p>;
   if(!result.rows.length)return <p>No assessed rules from complete reports in this cycle.</p>;
-  return <table><thead><tr>{["Rule and version","Severity","Affected","Assessed","Open"].map(x=><th key={x}>{x}</th>)}</tr></thead>
+  return <ResizableTable layout="fleet-rules"><thead><tr>{["Rule and version","Severity","Affected","Assessed","Open"].map(x=><th key={x}>{x}</th>)}</tr></thead>
     <tbody>{result.rows.map(r=><tr key={r.id+r.version}><td><button className="btn ghost" onClick={()=>choose(r)}>{r.id}</button> <small>{r.version}</small></td>
-      <td>{r.severity}</td><td>{r.sources.length}</td><td>{r.assessed}</td><td>{r.open}</td></tr>)}</tbody></table>;
+      <td>{r.severity}</td><td>{r.sources.length}</td><td>{r.assessed}</td><td>{r.open}</td></tr>)}</tbody></ResizableTable>;
 }
 
 function Trend({api, cycle, revision, selectCycle}) {
@@ -82,9 +83,9 @@ function Trend({api, cycle, revision, selectCycle}) {
     <option value="">Choose a range</option><option value="7">7 cycles</option><option value="30">30 cycles</option>
   </select></label>
   {error && <p role="alert">{error}</p>}{days && !error && !data && <p>Loading history…</p>}
-  {data && days && <table><thead><tr><th>UTC cycle</th><th>Complete / expected</th><th>Open Critical</th><th>Open High</th></tr></thead>
+  {data && days && <ResizableTable layout="fleet-history"><thead><tr><th>UTC cycle</th><th>Complete / expected</th><th>Open Critical</th><th>Open High</th></tr></thead>
     <tbody>{data.days.map(d=><tr key={d.cycle}><td><button className="btn ghost" onClick={()=>selectCycle(d.cycle)}>{d.cycle}</button></td>
-      <td>{d.reported} / {d.expected}</td><td>{d.reported ? d.critical : "—"}</td><td>{d.reported ? d.high : "—"}</td></tr>)}</tbody></table>}</section>;
+      <td>{d.reported} / {d.expected}</td><td>{d.reported ? d.critical : "—"}</td><td>{d.reported ? d.high : "—"}</td></tr>)}</tbody></ResizableTable>}</section>;
 }
 
 export default function Fleet({api,Drawer}){
@@ -116,9 +117,9 @@ export default function Fleet({api,Drawer}){
         <div className="fleet-controls"><label>Search <input value={query} placeholder="Tenancy, owner or environment" onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label>
         <label>Latest attempt <select value={state} onChange={e=>{setState(e.target.value);setPage(0);}}>{["All",...states].map(x=><option key={x}>{x}</option>)}</select></label>
         {(severity||rule) && <button className="btn" onClick={()=>{setSeverity("");setRule(null);}}>Clear {severity || rule.id} filter</button>}</div>
-        <div className="fleet-scroll"><table><thead><tr>{["Tenancy","Owner","Environment","Latest attempt","Critical","High","Complete run (UTC)"].map(c=><th key={c}>{c}</th>)}</tr></thead>
+        <div className="fleet-scroll"><ResizableTable layout="fleet-tenancies"><thead><tr>{["Tenancy","Owner","Environment","Latest attempt","Critical","High","Complete run (UTC)"].map(c=><th key={c}>{c}</th>)}</tr></thead>
         <tbody>{filtered.slice(start,start+25).map(t=><tr key={t.source}><td><button className="btn ghost" onClick={()=>setSelected(t)}>{t.name}</button></td><td>{t.owner}</td>
-          <td>{t.environment}</td><td>{t.state}</td><td>{t.complete?.counts?.CRITICAL ?? "—"}</td><td>{t.complete?.counts?.HIGH ?? "—"}</td><td>{t.complete?.run || "—"}</td></tr>)}</tbody></table></div>
+          <td>{t.environment}</td><td>{t.state}</td><td>{t.complete?.counts?.CRITICAL ?? "—"}</td><td>{t.complete?.counts?.HIGH ?? "—"}</td><td>{t.complete?.run || "—"}</td></tr>)}</tbody></ResizableTable></div>
         {!filtered.length && <p>{rows.length?"No tenancies match.":"No tenancies enrolled for this cycle."}</p>}
         <div className="fleet-controls"><span>{filtered.length ? start+1 : 0}–{Math.min(start+25,filtered.length)} of {filtered.length}</span>
           <button className="btn" disabled={!start} onClick={()=>setPage(n=>n-1)}>Previous</button>

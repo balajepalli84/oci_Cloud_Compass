@@ -47,3 +47,33 @@ test('category survives a stale cursor and stale rows are discarded', async (t) 
   assert.equal(state, 'ready');
   assert.deepEqual(result.rows.map(row => row.key), ['3']);
 });
+
+test('transient failures retry the same cursor and preserve earlier rows', async t => {
+  const { apiAvailable, streamApi } = await import('../ui/src/data.js');
+  const original = globalThis.fetch;
+  globalThis.window = {location:{protocol:'https:',href:'https://example.test/'}};
+  t.after(()=>{delete globalThis.window;globalThis.fetch=original;});
+  const reads = [];
+  globalThis.fetch = async input => {
+    const url = new URL(input);
+    if (url.pathname.endsWith('health')) return Response.json({ok:true,current_findings:true,finding_search:true});
+    reads.push(url.search);
+    if (reads.length === 2 || reads.length === 3) return new Response(null,{status:504});
+    const first = reads.length === 1;
+    return Response.json({current:Array.from({length:50},(_,i)=>({
+      key:String((first ? 0 : 50)+i),status:'OPEN',metadata:{rule_id:'NET-1'}
+    })),rules:{},manual:{},anchor:'2026-12-18',next:first ? {page:'p2'} : null});
+  };
+  await apiAvailable();
+  let data, progress;
+  await streamApi(0, (_,result,info)=>{data=result;progress=info;}, {only:['findings'],findingSearch:{view:'OPEN'}});
+  await progress.loadMore();
+  assert.equal(progress.state,'error');
+  assert.equal(data.rows.length,50);
+  assert.equal(progress.more,true);
+  await progress.loadMore();
+  assert.equal(progress.state,'ready');
+  assert.equal(new Set(data.rows.map(r=>r.key)).size,100);
+  assert.equal(reads.length,4);
+  assert.equal(new Set(reads.slice(1)).size,1);
+});

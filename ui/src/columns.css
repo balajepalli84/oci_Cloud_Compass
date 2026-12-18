@@ -1,0 +1,23 @@
+.column-viewport { min-width: 0; max-width: 100%; overflow-x: auto; }
+.column-viewport > table > thead > tr:first-child > th { padding-right: 15px; }
+:where(.column-viewport > table > thead > tr:first-child > th) { position: relative; }
+.column-viewport > table[data-sized=true] > :is(thead,tbody) > tr > :is(td,th) {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+.column-grip {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  width: 12px;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+}
+.column-grip::after { content: ""; width: 2px; height: 58%; background: #94a7be; border-radius: 2px; }
+.column-grip:is(:hover,:focus-visible,:active)::after { width: 4px; height: 90%; background: #305bcb; }
+.column-grip:focus-visible { outline: 2px solid #305bcb; outline-offset: -2px; }
+@media print { .column-grip { display: none; } }

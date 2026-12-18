@@ -12,6 +12,7 @@ ui/dist/
 *.tfvars
 *.tfvars.json
 *.pem
+!function/guard/db/mysql_endpoint.pem
 *.key
 .env
 .env.*

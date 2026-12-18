@@ -1,3 +1,4 @@
+import ResizableTable from "./ResizableTable.jsx";
 import writeXlsxFile from "write-excel-file";
 import React, { useEffect, useRef, useState } from "react";
 import { lookupPage } from "./data.js";
@@ -71,12 +72,12 @@ export default function IndexedLookup({ findings, days }) {
     </form>
     {error && <p role="alert">{error}</p>}
     {busy && <p role="status">Loading…</p>}
-    {page && <><table><thead><tr>{(findings ? ["Rule", "Severity", "Scan status", "Resource"] :
+    {page && <><ResizableTable layout={findings ? "lookup-findings" : "lookup-activity"}><thead><tr>{(findings ? ["Rule", "Severity", "Scan status", "Resource"] :
       ["Time", "Operation", "Actor", "Resource"]).map(label => <th key={label}>{label}</th>)}</tr></thead>
       <tbody>{page.rows.map(row => <tr key={row.key || row.event_id}>{(findings ?
         [row.rule, row.severity, row.status, row.name || row.key] :
         [row.event_time, row.operation, row.actor?.principal_name || row.actor?.principal_id, row.resource?.name || row.resource?.id])
-        .map((cell, i) => <td key={i}>{cell || "—"}</td>)}</tr>)}</tbody></table>
+        .map((cell, i) => <td key={i}>{cell || "—"}</td>)}</tr>)}</tbody></ResizableTable>
       {findings && <button className="btn" disabled={busy} onClick={exportFindings}>Download field matches as Excel</button>}
       {!page.rows.length && <p>No matches.</p>}
       {page.after && <button className="btn" disabled={busy} onClick={() => fetchPage(page.after)}>Next page</button>}</>}

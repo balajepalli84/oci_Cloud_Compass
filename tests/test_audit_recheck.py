@@ -23,7 +23,7 @@ def test_audit_rechecks_scan_finding_using_current_tags(monkeypatch):
     monkeypatch.setitem(audit_recheck.REGISTRY, "vcn", lambda *args, **kw: collector)
     monkeypatch.setattr(audit_recheck, "record_batch", Mock())
     for i, (owner, expected) in enumerate([("Finance", "RESOLVED"), ("", "OPEN"),
-                                           ("PENDING_DELETION", "NOT_CHECKED"), ("DELETED", "RESOLVED")]):
+                                           ("PENDING_DELETION", "NOT_CHECKED"), ("DELETED", "NOT_FOUND")]):
         if i < 2:
             collector.collect.return_value = ([{"id": rid, "owner": owner, "compartment_id": "comp", "region": "iad"}], [])
         else:

@@ -33,7 +33,9 @@ def main():
             out.writestr(entry, data, compress_type=ZIP_DEFLATED, compresslevel=7)
         with ZipFile(result, "w") as out:
             for path in sorted((ROOT / "function").rglob("*")):
-                if path.is_file() and "__pycache__" not in path.parts and path.suffix in {".py", ".txt", ".json", ".html"}:
+                if path.is_file() and "__pycache__" not in path.parts and (
+                        path.suffix in {".py", ".txt", ".json", ".html"} or
+                        path == ROOT / "function/guard/db/mysql_endpoint.pem"):
                     write(out, path.relative_to(ROOT).as_posix(), path.read_bytes().replace(b"\r\n", b"\n"))
             installed = set()
             for wheel in sorted(wheels.glob("*.whl")):

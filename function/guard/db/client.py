@@ -164,6 +164,10 @@ def connect(prefix: str, *, endpoint: str | None = None, region: str | None = No
             compartment: str | None = None, profile: str = "DEFAULT", timeout_ms: int | None = None) -> Db:
     """Local store when an http endpoint is given, otherwise OCI with resource principals inside a
     function or the OCI config file elsewhere."""
+    from .backend import selected_mysql
+    if selected_mysql():
+        from .mysql import MySQL
+        return MySQL(prefix)
     endpoint = endpoint or os.environ.get("COMPASS_NOSQL_ENDPOINT")
     local = endpoint and endpoint.startswith("http://")
     resource_principal = not local and bool(os.environ.get("OCI_RESOURCE_PRINCIPAL_VERSION"))

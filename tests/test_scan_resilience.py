@@ -90,7 +90,7 @@ def test_missing_vault_requires_positive_deletion_evidence(monkeypatch):
     api.get_vault.assert_called_once_with("v")
     collector.tree.get = lambda cid: NS(id=cid)
     assert collector.collect(["c"]) == ([], [])
-    assert deletion_update(old, collector.deletions, {}, "now")["status"] == "RESOLVED"
+    assert deletion_update(old, collector.deletions, {}, "now")["status"] == "NOT_FOUND"
     assert deletion_update(dict(old, compartment_id="other"), collector.deletions, {}, "now") is None
     error = {"resource_id": "v", "compartment_id": "c", "code": "NotAuthorizedOrNotFound", "http_status": "404"}
     collector.resource_result = Mock(return_value=(None, error))

@@ -1,0 +1,516 @@
+{
+  "compass_fleet_daily": {
+    "keys": [
+      "cycle",
+      "sid"
+    ],
+    "columns": [
+      "cycle",
+      "sid",
+      "source",
+      "latest",
+      "complete"
+    ],
+    "structured": [
+      "latest",
+      "complete"
+    ],
+    "ttl": 90
+  },
+  "compass_fleet_registry": {
+    "keys": [
+      "publisher"
+    ],
+    "columns": [
+      "publisher",
+      "source",
+      "info"
+    ],
+    "structured": [
+      "info"
+    ],
+    "ttl": null
+  },
+  "compass_fleet_runs": {
+    "keys": [
+      "sid",
+      "run"
+    ],
+    "columns": [
+      "sid",
+      "source",
+      "run",
+      "checksum",
+      "received",
+      "report"
+    ],
+    "structured": [
+      "report"
+    ],
+    "ttl": 90
+  },
+  "compass_page_profiles": {
+    "keys": [
+      "docid",
+      "segment"
+    ],
+    "columns": [
+      "docid",
+      "segment",
+      "kind",
+      "name",
+      "rootkey",
+      "slicekey",
+      "stamp",
+      "versionid",
+      "bytecount",
+      "blobid",
+      "parts",
+      "content"
+    ],
+    "structured": [],
+    "ttl": null
+  },
+  "compass_page_changes": {
+    "keys": [
+      "tid",
+      "rkey",
+      "rtime",
+      "cid"
+    ],
+    "columns": [
+      "tid",
+      "rkey",
+      "rtime",
+      "cid",
+      "changed_at",
+      "detected_at",
+      "seq",
+      "op",
+      "paths",
+      "diff",
+      "diff_ref",
+      "run_id",
+      "actor",
+      "time_source",
+      "record",
+      "rtype",
+      "service",
+      "cmp_key",
+      "facets"
+    ],
+    "structured": [
+      "paths",
+      "diff",
+      "actor",
+      "record",
+      "facets"
+    ],
+    "ttl": 365
+  },
+  "compass_page_activity": {
+    "keys": [
+      "tid",
+      "rkey",
+      "rtime",
+      "eid"
+    ],
+    "columns": [
+      "tid",
+      "rkey",
+      "rtime",
+      "eid",
+      "event_time",
+      "service",
+      "operation",
+      "category",
+      "actor_key",
+      "actor",
+      "cmp_key",
+      "region",
+      "request_id",
+      "record",
+      "facets"
+    ],
+    "structured": [
+      "actor",
+      "record",
+      "facets"
+    ],
+    "ttl": 365
+  },
+  "compass_page_findings": {
+    "keys": [
+      "tid",
+      "rkey",
+      "fid"
+    ],
+    "columns": [
+      "tid",
+      "rkey",
+      "fid",
+      "fkey",
+      "rule_id",
+      "rule_check",
+      "cis_control",
+      "cis_level",
+      "status",
+      "severity",
+      "sev_rank",
+      "state",
+      "first_seen",
+      "last_seen",
+      "resolved_at",
+      "last_run",
+      "segments",
+      "rtype",
+      "service",
+      "region",
+      "cmp_key",
+      "message",
+      "summary",
+      "facets"
+    ],
+    "structured": [
+      "segments",
+      "summary",
+      "facets"
+    ],
+    "ttl": null
+  },
+  "compass_v3_rollup": {
+    "keys": [
+      "tid",
+      "day",
+      "dim"
+    ],
+    "columns": [
+      "tid",
+      "day",
+      "dim",
+      "counts",
+      "updated"
+    ],
+    "structured": [
+      "counts"
+    ],
+    "ttl": 800
+  },
+  "compass_v3_resource.event": {
+    "keys": [
+      "tid",
+      "rkey",
+      "rtime",
+      "eid"
+    ],
+    "columns": [
+      "tid",
+      "rkey",
+      "rtime",
+      "eid",
+      "event_time",
+      "service",
+      "operation",
+      "category",
+      "actor_key",
+      "actor",
+      "cmp_key",
+      "region",
+      "request_id",
+      "record",
+      "facets"
+    ],
+    "structured": [
+      "actor",
+      "record",
+      "facets"
+    ],
+    "ttl": 365
+  },
+  "compass_v3_resource.change": {
+    "keys": [
+      "tid",
+      "rkey",
+      "rtime",
+      "cid"
+    ],
+    "columns": [
+      "tid",
+      "rkey",
+      "rtime",
+      "cid",
+      "changed_at",
+      "detected_at",
+      "seq",
+      "op",
+      "paths",
+      "diff",
+      "diff_ref",
+      "run_id",
+      "actor",
+      "time_source",
+      "record",
+      "rtype",
+      "service",
+      "cmp_key",
+      "facets"
+    ],
+    "structured": [
+      "paths",
+      "diff",
+      "actor",
+      "record",
+      "facets"
+    ],
+    "ttl": 365
+  },
+  "compass_v3_resource.finding.check": {
+    "keys": [
+      "tid",
+      "rkey",
+      "fid",
+      "at"
+    ],
+    "columns": [
+      "tid",
+      "rkey",
+      "fid",
+      "at",
+      "run_id",
+      "status",
+      "state",
+      "evidence_ref"
+    ],
+    "structured": [],
+    "ttl": 90
+  },
+  "compass_v3_resource.finding": {
+    "keys": [
+      "tid",
+      "rkey",
+      "fid"
+    ],
+    "columns": [
+      "tid",
+      "rkey",
+      "fid",
+      "fkey",
+      "rule_id",
+      "rule_check",
+      "cis_control",
+      "cis_level",
+      "status",
+      "severity",
+      "sev_rank",
+      "state",
+      "first_seen",
+      "last_seen",
+      "resolved_at",
+      "last_run",
+      "segments",
+      "rtype",
+      "service",
+      "region",
+      "cmp_key",
+      "message",
+      "summary",
+      "facets"
+    ],
+    "structured": [
+      "segments",
+      "summary",
+      "facets"
+    ],
+    "ttl": null
+  },
+  "compass_v3_resource": {
+    "keys": [
+      "tid",
+      "rkey"
+    ],
+    "columns": [
+      "tid",
+      "rkey",
+      "ocid",
+      "rtype",
+      "service",
+      "region",
+      "name",
+      "cmp_key",
+      "compartment_id",
+      "compartment_path",
+      "lifecycle",
+      "first_seen",
+      "last_seen",
+      "deleted_at",
+      "config_hash",
+      "config",
+      "config_ref",
+      "facets"
+    ],
+    "structured": [
+      "config",
+      "facets"
+    ],
+    "ttl": null
+  },
+  "compass_v3_tenant.run": {
+    "keys": [
+      "tid",
+      "run_at",
+      "part"
+    ],
+    "columns": [
+      "tid",
+      "run_at",
+      "part",
+      "run_id",
+      "status",
+      "body"
+    ],
+    "structured": [
+      "body"
+    ],
+    "ttl": 400
+  },
+  "compass_v3_tenant.admin_log": {
+    "keys": [
+      "tid",
+      "rtime",
+      "id"
+    ],
+    "columns": [
+      "tid",
+      "rtime",
+      "id",
+      "at",
+      "actor",
+      "action",
+      "target",
+      "detail"
+    ],
+    "structured": [
+      "actor",
+      "detail"
+    ],
+    "ttl": 2555
+  },
+  "compass_v3_tenant.doc": {
+    "keys": [
+      "tid",
+      "name",
+      "rev"
+    ],
+    "columns": [
+      "tid",
+      "name",
+      "rev",
+      "saved",
+      "saved_by",
+      "body",
+      "body_ref"
+    ],
+    "structured": [
+      "body"
+    ],
+    "ttl": null
+  },
+  "compass_v3_tenant": {
+    "keys": [
+      "tid"
+    ],
+    "columns": [
+      "tid",
+      "tenancy_ocid",
+      "name",
+      "home_region",
+      "regions",
+      "status",
+      "retention",
+      "created"
+    ],
+    "structured": [
+      "regions",
+      "retention"
+    ],
+    "ttl": null
+  },
+  "compass_v2_history": {
+    "keys": [
+      "docid",
+      "segment"
+    ],
+    "columns": [
+      "docid",
+      "segment",
+      "kind",
+      "name",
+      "rootkey",
+      "slicekey",
+      "stamp",
+      "versionid",
+      "bytecount",
+      "blobid",
+      "parts",
+      "content",
+      "eventday",
+      "resourcekeys"
+    ],
+    "structured": [
+      "resourcekeys"
+    ],
+    "ttl": null
+  },
+  "compass_v2_findings": {
+    "keys": [
+      "docid",
+      "segment"
+    ],
+    "columns": [
+      "docid",
+      "segment",
+      "kind",
+      "name",
+      "rootkey",
+      "slicekey",
+      "stamp",
+      "versionid",
+      "bytecount",
+      "blobid",
+      "parts",
+      "content",
+      "eventday",
+      "resourcekeys"
+    ],
+    "structured": [
+      "resourcekeys"
+    ],
+    "ttl": null
+  },
+  "compass_v2_activity": {
+    "keys": [
+      "docid",
+      "segment"
+    ],
+    "columns": [
+      "docid",
+      "segment",
+      "kind",
+      "name",
+      "rootkey",
+      "slicekey",
+      "stamp",
+      "versionid",
+      "bytecount",
+      "blobid",
+      "parts",
+      "content",
+      "eventday",
+      "resourcekeys"
+    ],
+    "structured": [
+      "resourcekeys"
+    ],
+    "ttl": null
+  }
+}

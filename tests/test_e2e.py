@@ -198,8 +198,15 @@ def test_missing_resource_is_not_resolved_and_can_be_seen_again(monkeypatch):
     observation = next(r for r in findings(svc, missing["run_id"]) if r["key"] == "NET-001|i-1")
     assert observation["status"] == "NOT_FOUND"
     assert observation["scan_evidence"]["result"] == "resource_not_collected"
+    def queue(run):
+        return [item for name, raw in svc.store.data.items()
+                if name.startswith("summaries/") and f"run={run['run_id']}/" in name
+                for item in json.loads(raw).get("health", []) if item.get("key") == "NET-001|i-1"]
+
+    assert queue(missing)[0]["resolution"] == "inaccessible"
     monkeypatch.setitem(INSTANCES["us-ashburn-1"], WEB, rows)
     again, _ = scan(svc)
+    assert not queue(again)
     restored = next(r for r in findings(svc, again["run_id"]) if r["key"] == "NET-001|i-1")
     assert restored["status"] == "OPEN" and restored["first_seen"] == observation["first_seen"]
 
@@ -229,9 +236,10 @@ def test_lifecycle_cancellation_error_and_confirmed_deletion(monkeypatch):
     assert observe("DELETED")["status"] == "ERROR"
     FAIL.clear()
     gone = observe("TERMINATED")
-    assert gone["status"] == "RESOLVED" and gone["resolution_evidence"]["result"] == "resource_deleted"
-    assert gone["resolution_evidence"]["configuration"]["id"] == "i-1"
-    assert observe("TERMINATED") is None
+    assert gone["status"] == "NOT_FOUND" and gone["scan_evidence"]["result"] == "resource_deleted"
+    assert gone["scan_evidence"]["configuration"]["id"] == "i-1"
+    assert observe("TERMINATED")["inaccessible"]["count"] == 1
+    assert observe("RUNNING")["first_seen"] == first["first_seen"]
 
 
 def test_invalid_rules_alert_and_no_scan():

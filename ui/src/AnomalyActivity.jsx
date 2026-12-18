@@ -1,3 +1,4 @@
+import ResizableTable from "./ResizableTable.jsx";
 import React, {useEffect, useState} from "react";
 import ResourceOcid,{OcidText} from "./ResourceOcid.jsx";
 
@@ -218,11 +219,11 @@ function CostActivity({api,Table,Drawer,search,searchFilters,savedView}) {
         <p>{money(selected.previous)} → {money(selected.current)} · <strong>{money(selected.increase)} increase</strong></p>
       </section>
       <h3>Spend changes by compartment and region</h3>
-      <table className="dt"><thead><tr><th>Compartment</th><th>Region</th><th>Previous spend</th><th>Current spend</th><th>Change</th></tr></thead>
+      <ResizableTable layout="spend-change" className="dt"><thead><tr><th>Compartment</th><th>Region</th><th>Previous spend</th><th>Current spend</th><th>Change</th></tr></thead>
         <tbody>{selected.locations.map(row=><tr key={JSON.stringify([row.compartmentId || row.compartment,row.region])}>
           <td>{row.compartmentId ? <ResourceOcid id={row.compartmentId} name={row.compartment} region={row.region} short/> : row.compartment}</td>
           <td>{row.region}</td><td>{money(row.previous)}</td><td>{money(row.current)}</td><td>{money(row.increase)}</td>
-        </tr>)}</tbody></table>
+        </tr>)}</tbody></ResizableTable>
     </Drawer>}
   </section>;
 }

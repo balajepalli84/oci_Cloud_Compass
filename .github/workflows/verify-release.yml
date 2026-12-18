@@ -36,7 +36,7 @@ jobs:
       - name: Build application and UI against the pinned Linux runtime
         run: python scripts/build_release.py
       - name: Test UI behavior
-        run: node --test tests/*.test.mjs
+        run: node --test tests/*.test.mjs ui/tests/*.test.mjs
       - name: Validate the Resource Manager stack
         working-directory: terraform
         run: |

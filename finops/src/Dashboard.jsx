@@ -1,3 +1,4 @@
+import ResizableTable from "../../ui/src/ResizableTable.jsx";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ChartLayout from './chart-layout.jsx';
 import { billingWindow, browserTimeZone, localTimestamp } from './billing-time.mjs';
@@ -131,7 +132,7 @@ function UnmappedCharges({ onActivity, rows, currency, tenancies, OcidLabel }) {
       {rows?.length > 0 && <span className="charge-count">{number.format(rows.length)} groups</span>}
     </summary>
     {rows?.length ? <div className="charge-scroll">
-      <table>
+      <ResizableTable layout="charges">
         <thead><tr><th scope="col">Tenancy</th><th scope="col">Reported compartment</th>
           <th scope="col">Service</th><th scope="col">Region</th><th scope="col">Charge days (UTC)</th>
           <th scope="col">Resources</th><th scope="col">Net spend</th></tr></thead>
@@ -157,7 +158,7 @@ function UnmappedCharges({ onActivity, rows, currency, tenancies, OcidLabel }) {
             <td>{money(amount, currency)}</td>
           </tr>;
         })}</tbody>
-      </table>
+      </ResizableTable>
     </div> : <p className="muted sub">Affected tenancies include {tenancies.join(', ')}. No non-zero charge details are available.</p>}
   </details>;
 }
@@ -431,7 +432,7 @@ function Budget({ rows, asOf }) {
     {rows.length ? <>
       <div className="budget-key"><span>Actual</span><span>Forecast</span><span>Budget limit</span></div>
       <div className="budget-scroll">
-        <table className="budget-table">
+        <ResizableTable layout="budgets" className="budget-table">
           <thead><tr><th scope="col">Budget</th><th scope="col">Actual</th><th scope="col">Forecast</th><th scope="col">Limit</th></tr></thead>
           <tbody>{rows.map((row, index) => {
             const { current, forecast, limit } = row;
@@ -455,7 +456,7 @@ function Budget({ rows, asOf }) {
               <td className={overLimit ? 'over-limit' : ''}>{number(forecast)}{share(forecast)}</td><td>{number(limit)}</td>
             </tr>;
           })}</tbody>
-        </table>
+        </ResizableTable>
       </div>
       <p className="budget-foot">Budget totals follow tenancy and compartment targets. They cover the full budget cycle.</p>
     </> : <p className="empty">No budget snapshot matches this tenancy and compartment scope.</p>}

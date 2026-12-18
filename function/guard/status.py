@@ -355,6 +355,8 @@ def scan_errors(svc) -> dict:
     prefix = f"summaries/{_part(run_id)}/run={run_id}/"
     paths = {row["id"]: row.get("path") for row in (_get(st, f"runs/{run_id}/compartments.json") or [])}
     groups = {}
+    followups = []
+    omitted = 0
     total = shown = unread = affected = 0
     reviewed = 0
     with ThreadPoolExecutor(max_workers=10) as pool:
@@ -367,6 +369,10 @@ def scan_errors(svc) -> dict:
             if not isinstance(job, dict):
                 unread += 1
                 continue
+            omitted += job.get("health_omitted", 0)
+            for item in job.get("health", []):
+                followups.append({**item, "region": job.get("region"), "resource_type": job.get("resource_type"),
+                                  "compartment": paths.get(item.get("compartment_id")) or item.get("compartment_id")})
             errors = list(job.get("errors") or [])
             total += max(len(errors), job.get("errors_total") or 0)
             attribution = job.get("changes") or {}
@@ -425,7 +431,7 @@ def scan_errors(svc) -> dict:
                 shown += 1
     return {"run_id": run_id, "total": total, "affected_jobs": affected, "unread_jobs": unread,
             "jobs_reviewed": reviewed - unread, "jobs_expected": full.get("workers") or 0,
-            "missing_details": total - shown,
+            "missing_details": total - shown, "health": followups, "health_omitted": omitted,
             "groups": sorted(groups.values(), key=lambda group: (-len(group["entries"]), group["kind"], group["resource_type"]))}
 
 

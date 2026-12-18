@@ -123,7 +123,11 @@ def service_logs(ctx, region: str) -> list[dict]:
         for group in _search(ctx, region, "query loggroup resources"):
             if getattr(group, "lifecycle_state", None) in {"DELETED", "DELETING"}:
                 continue
-            for log in ctx.list_all(logging_client.list_logs, group.identifier):
+            try:
+                logs = ctx.list_all(logging_client.list_logs, group.identifier)
+            except oci.exceptions.ServiceError as exc:
+                raise LogInventoryUnavailable(f"Cannot read logs for {group.identifier} in {region}: {exc}") from exc
+            for log in logs:
                 if log.lifecycle_state != "ACTIVE" or log.log_type != "SERVICE" or not log.configuration:
                     continue
                 source = log.configuration.source

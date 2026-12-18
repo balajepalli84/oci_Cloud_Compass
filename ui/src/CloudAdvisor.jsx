@@ -1,3 +1,4 @@
+import ResizableTable from "./ResizableTable.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import ResourceOcid from "./ResourceOcid.jsx";
 import { Pending } from "./ActionButton.jsx";
@@ -164,8 +165,8 @@ function AdvisoryDetail({row, api, Drawer, ResourceTimeline, indexed, changeOver
       {facts.map(([label,value])=><React.Fragment key={label}><dt>{label}</dt><dd>{value}</dd></React.Fragment>)}
     </dl>
     {row.attachments?.length > 0 && <><div className="sec">Affected attachments ({row.attachments.length})</div>
-      <table className="dt"><thead><tr><th>Type</th><th>Name</th><th>Certificate</th></tr></thead>
-      <tbody>{row.attachments.map(a=><tr key={JSON.stringify([a.kind,a.name])}><td>{a.kind}</td><td>{a.name}</td><td>{a.certificate}</td></tr>)}</tbody></table></>}
+      <ResizableTable layout="attachments" className="dt"><thead><tr><th>Type</th><th>Name</th><th>Certificate</th></tr></thead>
+      <tbody>{row.attachments.map(a=><tr key={JSON.stringify([a.kind,a.name])}><td>{a.kind}</td><td>{a.name}</td><td>{a.certificate}</td></tr>)}</tbody></ResizableTable></>}
     <div className="sec">Why this was flagged</div><p>{rule.why}</p>{evidence && <p>{row.evidence}</p>}
     <div className="sec">Recommended action</div><p>{rule.action}</p>
     <a className="compass-link" href={guidance(rule)} target="_blank" rel="noreferrer">{row.attachments ? "Load balancer certificate management" : "Oracle guidance"} ↗</a>
