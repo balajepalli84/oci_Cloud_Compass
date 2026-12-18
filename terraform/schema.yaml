@@ -7,6 +7,8 @@ variableGroups:
     variables:
       - compartment_ocid
       - admin_domain_url
+      - admin_domain_wide_access
+      - admin_group_name
       - activate_ingestion
       - enable_focus_ingestion
       - notification_emails
@@ -29,8 +31,6 @@ variableGroups:
       - admin_code_object
       - admin_create_app
       - admin_default_domain_url
-      - admin_domain_wide_access
-      - admin_group_name
       - admin_session_hours
       - audit_lock_time
       - audit_retention_days
@@ -177,6 +177,16 @@ variables:
     title: Identity Domain URL
     description: Copy the HTTPS Domain URL from Identity & Security → Domains → your sign-in domain.
     required: true
+  admin_domain_wide_access:
+    type: boolean
+    title: Allow all signed-in domain users
+    description: Domain members can read findings and change their status. Clear this option to restrict portal access to a group.
+    default: true
+  admin_group_name:
+    type: string
+    title: Portal access group
+    description: For restricted access, enter the exact Identity Domain group display name. Leave blank for domain-wide access.
+    required: false
   audit_region_name:
     type: string
     visible: false

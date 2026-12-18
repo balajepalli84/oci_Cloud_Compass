@@ -302,6 +302,18 @@ def _part(run_id: str) -> str:
 
 
 def _scan_issue_guidance(code: str, resource_type: str, operation: str | None, error: str) -> tuple[str, str, str]:
+    if "too many open files" in error.lower():
+        return ("Worker connection limit reached", "The worker ran out of file handles while opening a connection.",
+                "Retry the affected scan after worker connections have been released. Check worker concurrency if this repeats.")
+    if code == "IdcsConversionError":
+        return ("Identity domain rejected credential lookup", "IAM could not retrieve the user's credential metadata.",
+                "Check the identity domain status, network restrictions and scanner permissions. Other user attributes can still be checked.")
+    if operation == "list_logs" and code in {"NotAuthorizedOrNotFound", "NotAuthorized", "Forbidden"}:
+        return ("Regional log inventory unavailable", "A log group returned an access or lookup error.",
+                "Check log group status and the worker's read access in this region. The affected checks remain incomplete.")
+    if "Oracle Best Practices inventory incomplete" in error:
+        return ("Incomplete Oracle Best Practices inventory", "One or more inventory calls failed.",
+                "Inspect the listed collectors and OCI errors in the worker logs for this region. Retry after restoring access or capacity.")
     if code == "DomainNotFound":
         return ("Identity domain unavailable", "OCI could not find the identity domain associated with this user’s credentials.",
                 "In Identity & Security → Domains, verify the user’s assigned domain and its status. If the domain is active, ask its administrator to verify the user’s identity mapping and share the OCI request ID.")
@@ -323,7 +335,7 @@ def _scan_issue_guidance(code: str, resource_type: str, operation: str | None, e
                     "Open the vault in this region and check its status, compartment, and key list. If an administrator can list the keys, verify the scanner’s key permissions in that compartment.")
         return ("OCI access or resource lookup failed", "OCI could not find the resource or did not authorize this operation.",
                 "Confirm the resource exists in the listed region and compartment, then verify the scanner’s permission for this operation.")
-    if code in ("Timeout", "ReadTimeout", "ConnectTimeout", "TimeoutError"):
+    if code in ("Timeout", "ReadTimeout", "ConnectTimeout", "TimeoutError") or "exceeded the time budget" in error:
         return ("Request timed out", "The service did not reply before the scan request timed out.",
                 "Retry the scan. If it repeats, check the worker logs for the affected region.")
     if code in ("AttributeError", "TypeError"):
@@ -343,6 +355,8 @@ def scan_errors(svc) -> dict:
     prefix = f"summaries/{_part(run_id)}/run={run_id}/"
     paths = {row["id"]: row.get("path") for row in (_get(st, f"runs/{run_id}/compartments.json") or [])}
     groups = {}
+    followups = []
+    omitted = 0
     total = shown = unread = affected = 0
     reviewed = 0
     with ThreadPoolExecutor(max_workers=10) as pool:
@@ -355,6 +369,10 @@ def scan_errors(svc) -> dict:
             if not isinstance(job, dict):
                 unread += 1
                 continue
+            omitted += job.get("health_omitted", 0)
+            for item in job.get("health", []):
+                followups.append({**item, "region": job.get("region"), "resource_type": job.get("resource_type"),
+                                  "compartment": paths.get(item.get("compartment_id")) or item.get("compartment_id")})
             errors = list(job.get("errors") or [])
             total += max(len(errors), job.get("errors_total") or 0)
             attribution = job.get("changes") or {}
@@ -383,10 +401,16 @@ def scan_errors(svc) -> dict:
                     kind = "Audit attribution unavailable"
                     reason = "Compass could not retrieve or publish the Audit evidence for this change."
                     action = "Review the operation, compartment and OCI request ID below."
-                framework = (kind in {"OCI request throttled (429)", "OCI calls paused after repeated failures",
+                framework = (kind in {"Worker connection limit reached", "OCI request throttled (429)", "OCI calls paused after repeated failures",
                                       "Request timed out", "Scanner error", "Change history could not be saved"}
                              or bool(re.search(r"too.?many.?requests|\b429\b|time.?out|timed out|time budget|circuitbreaker|functioninvoke|out of memory", error, re.I)))
                 category = "Scan framework" if framework else "Resource checks"
+                # Group a single vault outage across shards without dropping per-compartment evidence.
+                if resource_type == "kms_key" and operation == "list_keys" and issue.get("resource_id"):
+                    label = issue.get("vault_name") or "Vault"
+                    kind = f"{kind} · {label} ({job.get('region')}, …{issue['resource_id'][-8:]})"
+                if kind == "Worker connection limit reached":
+                    kind = f"{kind} · {job.get('region')}"
                 group = groups.setdefault((category, kind, resource_type), {
                     "category": category,
                     "kind": kind, "resource_type": resource_type, "action": action, "entries": [],
@@ -407,7 +431,7 @@ def scan_errors(svc) -> dict:
                 shown += 1
     return {"run_id": run_id, "total": total, "affected_jobs": affected, "unread_jobs": unread,
             "jobs_reviewed": reviewed - unread, "jobs_expected": full.get("workers") or 0,
-            "missing_details": total - shown,
+            "missing_details": total - shown, "health": followups, "health_omitted": omitted,
             "groups": sorted(groups.values(), key=lambda group: (-len(group["entries"]), group["kind"], group["resource_type"]))}
 
 

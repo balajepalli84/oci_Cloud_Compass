@@ -9,6 +9,7 @@ import json
 import time
 
 import oci
+import oci.ons
 
 CACHE_SECONDS = 600
 _cache: dict = {}
@@ -53,6 +54,17 @@ def tag_default_values(ctx) -> list[str]:
 
 
 # ---------------------------------------------------------------- notifications and events (per region)
+def has_active_subscription(ctx, region: str) -> bool:
+    """CIS 4.2 needs one positive match, not an exhaustive regional inventory."""
+    ons = ctx.client(oci.ons.NotificationDataPlaneClient, region=region)
+    for cid in _compartments(ctx):
+        if ctx.time_remaining() <= 0:
+            raise TimeoutError("Notifications inventory exceeded the scan time budget")
+        if any(s.lifecycle_state == "ACTIVE" for s in ctx.list_all(ons.list_subscriptions, cid)):
+            return True
+    return False
+
+
 def subscriptions(ctx, region: str) -> list[dict]:
     """Every Notifications subscription in the region: {id, topic_id, lifecycle_state, protocol}."""
     def load():
@@ -109,7 +121,13 @@ def service_logs(ctx, region: str) -> list[dict]:
         logging_client = ctx.client(oci.logging.LoggingManagementClient, region=region)
         out = []
         for group in _search(ctx, region, "query loggroup resources"):
-            for log in ctx.list_all(logging_client.list_logs, group.identifier):
+            if getattr(group, "lifecycle_state", None) in {"DELETED", "DELETING"}:
+                continue
+            try:
+                logs = ctx.list_all(logging_client.list_logs, group.identifier)
+            except oci.exceptions.ServiceError as exc:
+                raise LogInventoryUnavailable(f"Cannot read logs for {group.identifier} in {region}: {exc}") from exc
+            for log in logs:
                 if log.lifecycle_state != "ACTIVE" or log.log_type != "SERVICE" or not log.configuration:
                     continue
                 source = log.configuration.source

@@ -8,9 +8,12 @@ terraform {
   }
 }
 
+# NoSQL schema requests share the regional tenancy limit. Retry 429s from
+# concurrent workloads and in-place updates, which skip create provisioners.
 provider "oci" {
-  region              = var.region
-  config_file_profile = var.oci_config_profile
+  retry_duration_seconds = 600
+  region                 = var.region
+  config_file_profile    = var.oci_config_profile
 }
 
 # IAM resources (dynamic groups, policies) can only be created in the tenancy home region.

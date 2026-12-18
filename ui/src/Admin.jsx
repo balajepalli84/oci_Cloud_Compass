@@ -1,9 +1,13 @@
+import ResizableTable from "./ResizableTable.jsx";
 import { FunctionTemplateSteps, FunctionTemplatePermissions } from "./FunctionTemplateGuide.jsx";
 import { sentence } from "./ruleText.js";
 import { Fragment, createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import ActionButton, { Pending } from "./ActionButton.jsx";
 import { AuditCoverage, NotificationSample, RuleTest } from "./Operations.jsx";
 import AuditReport from "./AuditReport.jsx";
+import Health from "./Health.jsx";
+import { reproduction } from "./reproduction.js";
+import { accessProblem } from "./health.js";
 import { AdvisoryRules, advisoryRules } from "./CloudAdvisor.jsx";
 import ResourceOcid, { OcidText } from "./ResourceOcid.jsx";
 import { hasCategory, parseCategories } from "./categories.js";
@@ -424,7 +428,7 @@ function AuditEventEditor({ onClose, onAdded }) {
         <div className="mute">Audit events from the last hour</div>
         {result.truncated && <p className="mute">Some regions returned partial results. Run Preview again to retry.</p>}
         <div className="tblwrap">
-          <table className="fntbl" aria-label="Audit matches by region">
+          <ResizableTable layout="audit-matches" className="fntbl" aria-label="Audit matches by region">
             <thead><tr><th scope="col">Region</th><th scope="col">Matches</th><th scope="col">Preview status</th><th scope="col">Alert delivery</th></tr></thead>
             <tbody>{(result.regions || [result]).map((row) => <tr key={row.region}>
               <td>{row.region}</td>
@@ -432,7 +436,7 @@ function AuditEventEditor({ onClose, onAdded }) {
               <td>{row.error ? <span className="err">{row.error}</span> : row.truncated ? "Partial search" : "Searched"}</td>
               <td>{row.monitored === false ? "Not configured" : "Monitored"}</td>
             </tr>)}</tbody>
-          </table>
+          </ResizableTable>
         </div>
         {!!result.matches.length && <>
           <Field label="Event type"><select value={eventType} onChange={(e) => setEventType(e.target.value)}>
@@ -686,14 +690,24 @@ function Where({ locs, keys, title = "Where is it saved?" }) {
   );
 }
 
-function ScanErrorGroup({ group }) {
+function LocalCheck({entry}) {
+  const code = reproduction(entry);
+  return code && <details>
+    <summary>Reproduce this OCI call in Python</summary>
+    <p>Install the oci package and set OCI_PROFILE to your local profile. Use the same tenancy and region. Your permissions may differ from the scanner’s. This read-only example runs the SDK call, without the rest of the scan.</p>
+    <CopyButton className="btn ghost" text={code}>Copy Python</CopyButton>
+    <pre>{code}</pre>
+  </details>;
+}
+
+function ScanErrorGroup({ group, compact = false }) {
   const [limit, setLimit] = useState(12);
   const { entries, kind, resource_type: type, action } = group;
   return <details className="scan-error-group">
-    <summary><b>{kind}</b> · {type.replaceAll("_", " ")} · {entries.length.toLocaleString()}</summary>
-    <p>{action}</p>
+    <summary>{compact ? "View affected resources and technical details" : <><b>{kind}</b> · {type.replaceAll("_", " ")} · {entries.length.toLocaleString()}</>}</summary>
+    {!compact && <p>{action}</p>}
     <div className="scan-error-scroll">
-      <table className="dt">
+      <ResizableTable layout="scan-issues" className="dt">
         <thead><tr><th scope="col">Region / job</th><th scope="col">Compartment / rule</th><th scope="col">Technical details</th></tr></thead>
         <tbody>{entries.slice(0, limit).map((entry, i) => <tr key={i}>
           <td>{entry.region || "—"}{entry.shard != null && <div className="mute">Shard {entry.shard}</div>}</td>
@@ -708,6 +722,7 @@ function ScanErrorGroup({ group }) {
               {entry.reason && <><dt>Possible reason</dt><dd>{entry.reason}</dd></>}
               <dt>What to do</dt><dd>{entry.action || action}</dd>
             </dl>
+            <LocalCheck entry={entry}/>
             <details><summary>Original error message</summary>
               <pre><OcidText value={entry.error}/></pre>
               <dl className="scan-error-triage">{[["Error code",entry.code],["Exception",entry.exception_type],["HTTP status",entry.http_status],["OCI operation",entry.operation],["OCI message",entry.service_message],["Request ID",entry.request_id],["Unavailable fields",entry.unavailable_fields?.join(", ")]].filter(([,v])=>v).map(([k,v])=><Fragment key={k}><dt>{k}</dt><dd><OcidText value={v}/></dd></Fragment>)}</dl>
@@ -716,7 +731,7 @@ function ScanErrorGroup({ group }) {
             </details>
           </details></td>
         </tr>)}</tbody>
-      </table>
+      </ResizableTable>
     </div>
     {entries.length > limit && <button className="btn ghost" onClick={() => setLimit(limit + 12)}>Show more ({(entries.length - limit).toLocaleString()} left)</button>}
   </details>;
@@ -755,13 +770,43 @@ function ScanOverview({ status, error, dirty, onRun, onRefresh }) {
   const workerErrors = details?.total ?? lastWorkerErrors;
   const unassessed = runId && status?.cis_scan?.run_id === runId ? status.cis_scan.unassessed || [] : [];
   const recovery = full?.retry_429;
-  const needsAttention = !!(recovery?.failed || unassessed.length || startFailed || dispatchFailed || failures.length || workerErrors || incomplete || full?.warnings?.length || details?.unread_jobs);
-  const headline = active ? "Scan in progress" : error ? "Scan status unavailable" : !status ? "Loading scan status…" :
-    needsAttention ? "Scan needs attention" : details && finished != null && !reviewError ? "Scan finished" : full ? "Scan recorded" : "No full scan recorded";
-  return <section className="scan-overview" aria-label="Scan status">
+  const scan = [];
+  const reviewing = canReview && !details && !reviewError;
+  const partial = details && (details.unread_jobs || details.missing_details || details.health_omitted ||
+    details.jobs_reviewed < details.jobs_expected);
+  const coverage = partial || incomplete || startFailed || dispatchFailed || failures.length || unassessed.length ||
+    full?.warnings?.length || (workerErrors && !details?.groups?.length && !reviewing && !fullRunning);
+  const needsAttention = !!(coverage || workerErrors || recovery?.failed);
+  if (error || reviewError) scan.push({state:"attention", title:"Scan results", label:"Unavailable",
+    impact:"Compass could not read the latest scan.", action:"Refresh status. If this continues, check Admin access to scan results.", detail:error || reviewError});
+  if (active || reviewing || (!status && !error)) scan.push({state:"progress", title:"Security scan", label:"Checking",
+    impact:active ? "A scan is running." : "Reading scan results.", action:"Wait for the latest results."});
+  if (status && !full && !active) scan.push({state:"attention", title:"Security scan", label:"Not checked",
+    impact:"No full scan has been recorded.", action:"Run a full scan to check your resources."});
+  if (recovery?.jobs) {
+    const running = recovery.phase === "recovering";
+    const cleared = !running && !recovery.failed && recovery.succeeded === recovery.jobs;
+    scan.push({state:running ? "progress" : cleared ? "history" : "attention", title:"Throttled scan jobs",
+      label:running ? "Retrying" : cleared ? "Recovered" : "Incomplete",
+      impact:recovery.succeeded + " of " + recovery.jobs + " jobs cleared throttling.",
+      action:recovery.failed ? "Check worker limits and rerun the scan after traffic falls." : "Check scan coverage for any remaining issues."});
+  }
+  for (const group of details?.groups || []) {
+    const inaccessible = group.entries.some(entry => accessProblem(entry.code) || accessProblem(entry.http_status));
+    const first = group.entries[0];
+    scan.push({state:"attention", title:group.kind, label:inaccessible ? "Inaccessible" : "Failed", at:full.started_at,
+      impact:[group.resource_type === "kms_key" ? "Vault keys" : group.resource_type.replaceAll("_"," "),
+        group.entries.length === 1 && first?.resource_name, group.entries.length === 1 && first?.region,
+        group.entries.length === 1 ? "1 affected check" : group.entries.length + " affected checks"].filter(Boolean).join(" · "),
+      action:group.action, content:<ScanErrorGroup group={group} compact/>});
+  }
+  if (coverage) scan.push({state:"attention", title:"Scan coverage", label:startFailed ? "Startup failed" : "Incomplete",
+    impact:unassessed.length ? unassessed.length + " controls could not be assessed." : "Some scan results are missing or need review.",
+    action:"Open scan evidence below. Check failed jobs and permissions, then run a full scan."});
+  return <section className="scan-overview" aria-label="Health & Operations">
     <div className="scan-overview-main">
       <div>
-        <h2 aria-live="polite">{headline}</h2>
+        <h2>Health &amp; Operations</h2>
         {full && <p>Last full scan started <time dateTime={full.started_at}>{when(full.started_at)}</time>
           {finished != null && <> · {finished} of {full.workers} jobs finished</>}</p>}
         {active && active.kind !== "recovery" && <p>{active.kind === "full" ? "Full scan" : "Targeted scan"} · {active.finished} of {active.workers} jobs finished</p>}
@@ -769,15 +814,17 @@ function ScanOverview({ status, error, dirty, onRun, onRefresh }) {
         {error && <p className="err">{error}</p>}
       </div>
       <div className="scan-actions">
-        {error && <ActionButton className="btn ghost" working="Checking status…" onClick={onRefresh}>Retry status</ActionButton>}
+        <ActionButton className="btn ghost" working="Checking status…" onClick={async () => { await onRefresh(); setRetry(n => n+1); }}>Refresh status</ActionButton>
         <ActionButton className="btn" pending={!!active} startedAt={active?.started_at} working={active ? "Running…" : "Starting…"} disabled={dirty} onClick={onRun}
-          title={dirty ? "Save your changes before running a scan" : "Run all saved rules and change alerts"}>Run now</ActionButton>
+          title={dirty ? "Save your changes before running a scan" : "Run all saved rules and change alerts"}>Run full scan</ActionButton>
       </div>
     </div>
-    {(needsAttention || reviewError || (canReview && !details)) && <details key={runId} className="scan-error-details">
-      <summary>View scan error details</summary>
+    <Health status={status} details={details} scan={scan}/>
+    {(needsAttention || reviewError) && <details key={runId} className="scan-error-details">
+      <summary>Scan evidence and job details</summary>
+      {details?.health_omitted > 0 && <p>{details.health_omitted} past resource checks exceeded the history limit.</p>}
     {needsAttention && <ul className="scan-warnings">
-      {workerErrors > 0 && <li>{details ? <>{workerErrors.toLocaleString()} scan {workerErrors === 1 ? "error" : "errors"} across {details.affected_jobs.toLocaleString()} jobs.</> :
+      {workerErrors > 0 && <li>{details ? <>{details.groups.length} issue groups · {workerErrors.toLocaleString()} failed checks across {details.affected_jobs.toLocaleString()} jobs.</> :
         <>At least {workerErrors.toLocaleString()} scan {workerErrors === 1 ? "error was" : "errors were"} reported.</>}</li>}
       {details?.unread_jobs > 0 && <li>Could not read {details.unread_jobs} job {details.unread_jobs === 1 ? "result" : "results"}.</li>}
       {incomplete && !dispatchFailed && <li>The last full scan did not report all jobs as finished.</li>}
@@ -868,8 +915,8 @@ function HowItWorks({ capture }) {
         <li>The resource's OCID is taken from the entry. The function reads that one resource's current configuration and compares it with the copy saved last time. Every difference becomes a change record, with Previous and New values.</li>
         <li>Each change record is checked against your alerts (resource type, created / deleted / changed, fields). A match sends the email.</li>
       </ol>
-      <div className="tblwrap"><table className="fntbl"><thead><tr><th>Resource type</th><th>Audit service</th><th>Operations that trigger a check</th></tr></thead>
-        <tbody>{Object.entries(capture || {}).map(([t, c]) => <tr key={t}><td><b>{nice(t)}</b></td><td className="mono">{c.service}</td><td>{c.events.map((e) => e.op).join(", ")}</td></tr>)}</tbody></table></div>
+      <div className="tblwrap"><ResizableTable layout="audit-services" className="fntbl"><thead><tr><th>Resource type</th><th>Audit service</th><th>Operations that trigger a check</th></tr></thead>
+        <tbody>{Object.entries(capture || {}).map(([t, c]) => <tr key={t}><td><b>{nice(t)}</b></td><td className="mono">{c.service}</td><td>{c.events.map((e) => e.op).join(", ")}</td></tr>)}</tbody></ResizableTable></div>
       <div className="mute">Resource types not in this table are checked only by the scan.</div>
     </div>
   );
@@ -904,7 +951,7 @@ function FnStatus({ f, st }) {
   return (
     <div className="fstat">
       <div><span className="ok">Last completed</span> {c ? <>{ago(c.at)} <span className="mute">({when(c.at)}{where(c) ? ` · ${where(c)}` : ""})</span></> : <span className="mute">never</span>}</div>
-      <div><span className={x ? "bad" : ""}>Last failed</span> {x ? <>{ago(x.at)} <span className="mute">({where(x)})</span> <code>{x.error}</code></> : <span className="mute">never</span>}</div>
+      {x && <div><span className={t(x) > t(c) ? "bad" : "mute"}>Most recent failure</span> {ago(x.at)} <span className="mute">{where(x)}</span></div>}
       {unfinished && <div className={hung ? "bad" : "mute"}>{hung ? "Started " + ago(a.at) + " and never reported back: it timed out or crashed (" + where(a) + ")." : "Running now, started " + ago(a.at) + "."}</div>}
       {build && <div className="mute">Build {build}{st?.build && build !== st.build ? ` (the Admin function runs ${st.build})` : ""}</div>}
       {(fs.recent_failures || []).length > 0 && <Expander label={`Recent failures (${fs.recent_failures.length})`}>
@@ -1112,14 +1159,14 @@ function CustomChecks({ checks, rules, onUpdate, dirty, pending, reload }) {
       <p className="team-checks-intro">Python checks supplied by contributors or written by your team.</p>
       {pending.map(item => <PendingCheck key={item.file} item={item} reload={reload} dirty={dirty} />)}
       {checks.length === 0 ? <p className="team-checks-empty">Your team hasn’t added any checks yet.</p> :
-        <div className="tblwrap"><table className="fntbl" aria-label="Checks written by your team"><thead><tr><th scope="col">Check</th><th scope="col">Rules using it</th><th scope="col">File version</th><th scope="col">IAM policies</th><th scope="col">Approved by</th></tr></thead><tbody>
+        <div className="tblwrap"><ResizableTable layout="team-checks" className="fntbl" aria-label="Checks written by your team"><thead><tr><th scope="col">Check</th><th scope="col">Rules using it</th><th scope="col">File version</th><th scope="col">IAM policies</th><th scope="col">Approved by</th></tr></thead><tbody>
           {checks.map((c) => <tr key={c.name}><td><b>{c.name}</b>{c.description && <div className="mute">{c.description}</div>}</td>
             <td>{rulesByCheck.has(c.name) ? <ul className="check-rule-list">{rulesByCheck.get(c.name).map((r) =>
               <li key={r.id}><b>{r.id}</b>{r.name && r.name !== r.id && <> · {r.name}</>}{r.enabled === false && <span className="mute"> (disabled)</span>}</li>)}</ul> : <span className="mute">No rules yet</span>}</td>
             <td><code title={c.sha256}>{c.file}</code><div><button className="btn ghost sm" disabled={dirty} onClick={() => onUpdate(c)}>Upload new version</button></div></td>
             <td>{c.policy?.statements?.length ? <div className="mute">{c.policy.statements.map((x, i) => <div key={i}><code>{x}</code></div>)}</div> : <span className="mute">None added</span>}</td>
             <td>{c.approved_by || <span className="mute">Unknown</span>}{c.approved_at && <time className="mute" dateTime={c.approved_at}>{new Date(c.approved_at).toLocaleString()}</time>}</td></tr>)}
-        </tbody></table></div>}
+        </tbody></ResizableTable></div>}
     </Expander>
   );
 }
@@ -1300,7 +1347,7 @@ function AuditTrail({ st }) {
     <div>
       <div className="mute">{d.table_audit_bucket && <>NoSQL change records are kept in the write-once bucket <code>{d.table_audit_bucket}</code>. </>}{d.total} record{d.total === 1 ? "" : "s"}{d.total > d.records.length ? `, newest ${d.records.length} shown` : ""}.</div>
       {!d.records.length ? <div className="card mute">No changes have been saved yet.</div> :
-        <table className="dt"><thead><tr><th>When</th><th>Who</th><th>What</th><th>From</th></tr></thead><tbody>
+        <ResizableTable layout="admin-audit" className="dt"><thead><tr><th>When</th><th>Who</th><th>What</th><th>From</th></tr></thead><tbody>
           {d.records.map((r) => <tr key={r.id}><td>{new Date(r.at).toLocaleString()}</td><td>{r.by}</td>
             <td><b>{{ suppress: "Suppressed a finding", unsuppress: "Removed a suppression", resolve: "Marked a finding resolved", reopen: "Reopened a finding by hand", clear: "Cleared a finding status", "finding-ownership": "Updated finding tracker", "resource-tracker": "Updated resource tracker", "updated Activity ignore list": "Updated Activity field suppressions", "run rule": `Scanned rule ${r.rule_id || ""} now`, "run all": "Ran every rule and alert now", save: "Saved" }[r.action] || r.action || "Saved"}</b>{r.changes.length === 0 && r.action === "save" && <span className="mute"> (no rule changes)</span>}
               <details><summary>{r.changes.length} change{r.changes.length === 1 ? "" : "s"}: {r.changes.slice(0, 3).map(line).join("; ")}{r.changes.length > 3 ? "…" : ""}</summary>
@@ -1308,7 +1355,7 @@ function AuditTrail({ st }) {
                   {c.kind === "row" && <div className="mute">Row <OcidText value={c.id} />{c.segment ? ` · segment ${c.segment}` : ""}</div>}
                   {c.before !== undefined && <pre>Before: <OcidText value={JSON.stringify(c.before, null, 1)} /></pre>}{c.after !== undefined && <pre>After: <OcidText value={JSON.stringify(c.after, null, 1)} /></pre>}</div>)}
                 <div className="mute">Record {r.id}</div></details></td>
-            <td>{[r.source, r.source_ip].filter(Boolean).join(" · ") || "—"}</td></tr>)}</tbody></table>}
+            <td>{[r.source, r.source_ip].filter(Boolean).join(" · ") || "—"}</td></tr>)}</tbody></ResizableTable>}
     </div>
   );
 }
@@ -1408,17 +1455,6 @@ export default function Admin({ Badge, Drawer, category, categoryLabel, onCatego
   return (<UI.Provider value={{ Badge, Drawer }}>
     <div className="adminbar"><AuditReport job={reportJob} category={category} categoryLabel={categoryLabel} /></div>
     <ScanOverview status={st} error={stErr} dirty={dirty} onRun={runEverything} onRefresh={loadStatus} />
-    {st?.validator && <Expander label="Validator errors">
-      {st.validator.readError ? <p className="err">{st.validator.readError}</p> : <>
-        <p>{st.validator.lastRun ? "Last checked " + when(st.validator.lastRun) : "Waiting for the first hourly check."}</p>
-        {Date.now() - Date.parse(st.validator.lastRun) > 90 * 60000 && <p className="err">The hourly validator report is overdue.</p>}
-        {st.validator.lastRun && !st.validator.errors?.length && <p>No cache errors recorded.</p>}
-        {(st.validator.errors || []).map(issue => <div className="fail" key={issue.at + issue.layer}>
-          <b>{issue.layer}</b> &middot; {when(issue.at)} &middot; {issue.recovered ? "Recovered on retry" : "Failed after retry"}
-          <div>{issue.first}</div>{issue.error && issue.error !== issue.first && <div>Retry returned {issue.error}</div>}
-        </div>)}
-      </>}
-    </Expander>}
     {catalog.audit_alert_setup && <AuditCoverage api={adminApi} />}
     {msg && <div className="okmsg">{msg}</div>}
     {warn && <div className="err">{warn}</div>}

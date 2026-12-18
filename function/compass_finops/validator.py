@@ -25,13 +25,21 @@ def read_report():
     return json.loads(result.data.content), result.headers["etag"]
 
 
-def publish(at, errors):
+def publish(at, errors, checks=None):
     storage, _ = cost.clients()
     for attempt in range(3):
         report, etag = read_report()
         history = [item for item in report["errors"] if item["at"] != at]
         updated = {"lastRun": max(at, report.get("lastRun") or at),
                    "errors": sorted(history + errors, key=lambda item: item["at"], reverse=True)[:200]}
+        if updated["lastRun"] == at:
+            updated["checks"] = checks or {}
+            for label, result in updated["checks"].items():
+                previous = report.get("checks", {}).get(label, {}).get("lastSuccess")
+                if previous and not result.get("lastSuccess"):
+                    result["lastSuccess"] = previous
+        else:
+            updated["checks"] = report.get("checks", {})
         try:
             storage.put_object(os.environ["FINOPS_NAMESPACE"], os.environ["VALIDATOR_REPORT_BUCKET"],
                                REPORT, json.dumps(updated).encode(), content_type="application/json",
@@ -42,25 +50,43 @@ def publish(at, errors):
                 raise
 
 
-def probe(label, check, at, errors):
+def probe(label, check, at, errors, checks=None):
     first = None
     for attempt in range(2):
         try:
-            check()
+            evidence = check()
         except Exception as exc:
             reason = f"{getattr(exc, 'code', type(exc).__name__)}: {getattr(exc, 'message', str(exc))}"[:600]
             if getattr(exc, "request_id", None):
                 reason += f" (request {exc.request_id})"
             LOG.warning("Validator %s attempt %s failed: %s", label, attempt + 1, reason)
-            if attempt == 0:
+            if attempt == 0 and not isinstance(exc, InvocationErrors):
                 first = reason
                 time.sleep(1)
                 continue
-            errors.append(dict(at=at, layer=label, first=first, error=reason, recovered=False))
+            issue = dict(at=at, layer=label, first=first or reason, error=reason, recovered=False)
+            if isinstance(exc, InvocationErrors):
+                issue.update(events=exc.events, lastSuccess=exc.success, metric=True)
+            errors.append(issue)
+            if checks is not None:
+                checks[label] = {"passed": False, "lastSuccess": issue.get("lastSuccess")}
         else:
+            if checks is not None:
+                checks[label] = {"passed": True}
+                if isinstance(evidence, dict) and "lastSuccess" in evidence:
+                    checks[label]["lastSuccess"] = evidence["lastSuccess"]
             if first:
                 errors.append(dict(at=at, layer=label, first=first, recovered=True))
         return
+
+
+class InvocationErrors(ValueError):
+    """A second read of the same historical metric cannot retry an invocation."""
+
+    def __init__(self, events, success):
+        self.events = sorted(events, key=lambda event: event["at"], reverse=True)[:65]
+        self.success = success
+        super().__init__(", ".join(f"{e['at']}: {e['count']} {e['type']}" for e in self.events))
 
 
 def require(condition, message):
@@ -77,6 +103,10 @@ def validate():
     storage, _ = cost.clients()
     location = os.environ["FINOPS_NAMESPACE"], os.environ["FINOPS_WEB_BUCKET"]
     errors = []
+    checks = {}
+
+    def inspect(label, check):
+        probe(label, check, at, errors, checks)
 
     def document(key):
         with storage.get_object(*location, key).data as stream:
@@ -101,6 +131,7 @@ def validate():
                 "Missing or invalid billing dates")
         require(isinstance(result["budgets"], list), "Invalid dashboard budgets")
         fresh(result["budgetAsOf"])
+        return {"lastSuccess": saved["generatedAt"]}
 
     def budgets():
         data = document(cost.CHILD_BUDGET_LOOKUP)
@@ -119,6 +150,7 @@ def validate():
         key = ["period:priced:" + day, "fileKey:" + revisions[day][1], "chunk:0"]
         row = db.get_row(cost.TABLE, key, compartment_id=os.environ["FINOPS_COMPARTMENT"], consistency="ABSOLUTE").data.value
         require(row and cost.unpack(row["payload"]), f"No readable priced charges for {day}")
+        return {"lastSuccess": stamp.isoformat()}
 
     def rolling(week):
         saved = document(cost.rolling_key(week))
@@ -142,20 +174,33 @@ def validate():
     def invocations(function_id):
         client = oci.monitoring.MonitoringClient({}, signer=oci.auth.signers.get_resource_principals_signer())
         problems = []
-        for category in ("Error", "Throttled"):
+        success = None
+        for category in ("Error", "Throttled", "Success"):
             query = f'FunctionResponseCount[1m]{{resourceId = "{function_id}", responseType = "{category}"}}.sum()'
             details = oci.monitoring.models.SummarizeMetricsDataDetails(
                 namespace="oci_faas", query=query, start_time=now-timedelta(hours=1, minutes=5), end_time=now)
             series = client.summarize_metrics_data(os.environ["VALIDATOR_APP_COMPARTMENT"], details).data
             for metric in series:
-                problems.extend(f"{point.timestamp}: {point.value:g} {category}" for point in metric.aggregated_datapoints if point.value)
-        require(not problems, ", ".join(problems))
+                dimensions = {k.lower(): v for k, v in (metric.dimensions or {}).items()}
+                for point in metric.aggregated_datapoints:
+                    if not point.value:
+                        continue
+                    stamp = point.timestamp.isoformat()
+                    if category == "Success":
+                        success = max(success or stamp, stamp)
+                    else:
+                        problems.append({"at": stamp, "count": int(point.value), "type": category,
+                                         "code": str(dimensions.get("errorcode") or "")[:120],
+                                         "message": str(dimensions.get("errormessage") or "")[:300]})
+        if problems:
+            raise InvocationErrors(problems, success)
+        return {"lastSuccess": success}
 
-    probe("Priced import markers", markers, at, errors)
-    probe("Compartment paths", lambda: cost.read_compartment_lookup(storage, *location), at, errors)
-    probe("Compartment budgets", budgets, at, errors)
+    inspect("Priced import markers", markers)
+    inspect("Compartment paths", lambda: cost.read_compartment_lookup(storage, *location))
+    inspect("Compartment budgets", budgets)
     for size in cost.SNAPSHOT_WINDOWS:
-        probe(f"{size}-day dashboard", lambda: preset(size), at, errors)
+        inspect(f"{size}-day dashboard", lambda: preset(size))
     if os.environ.get("FINOPS_CHARGE_STORAGE") != "nosql":
         # During the morning grace period a fresh build may already have replaced yesterday's slots.
         try:
@@ -165,11 +210,11 @@ def validate():
             end = due.date()
         weeks = {cost.charge_week((end - timedelta(days=n)).isoformat()) for n in range(-1, cost.ROLLING_DAYS)}
         for week in sorted(weeks):
-            probe(f"Rolling week {week}", lambda: rolling(week), at, errors)
-    probe("Service cost anomalies", anomalies, at, errors)
+            inspect(f"Rolling week {week}", lambda: rolling(week))
+    inspect("Service cost anomalies", anomalies)
     for name, function_id in json.loads(os.environ["VALIDATOR_FUNCTIONS"]).items():
-        probe(name + " invocation errors", lambda: invocations(function_id), at, errors)
-    publish(at, errors)
+        inspect(name + " invocation errors", lambda: invocations(function_id))
+    publish(at, errors, checks)
     if any(not issue["recovered"] for issue in errors):
-        raise RuntimeError("Cache validation failed. See Validator errors in Admin.")
+        raise RuntimeError("See Health & Operations in Admin for checks that need attention.")
     return {"lastRun": at, "recovered": len(errors)}

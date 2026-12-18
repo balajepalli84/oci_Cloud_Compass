@@ -78,7 +78,7 @@ class FakeSL(Collector):
     def list_in_compartment(self, comp):
         if comp.id in FAIL:
             raise RuntimeError("boom")
-        return [self.make(i["id"], i["name"], comp.id, "AVAILABLE", i.get("created"), None,
+        return [self.make(i["id"], i["name"], comp.id, i.get("state", "AVAILABLE"), i.get("created"), None,
                           ingress_rules=copy.deepcopy(i["ingress_rules"]), oldest_api_key_age_days=i.get("age", 1))
                 for i in SECURITY_LISTS.get(comp.id, [])]
 
@@ -292,6 +292,18 @@ def test_last_resource_in_a_compartment_deleted_is_still_noticed():
     svc = make()
     scan(svc)
     SECURITY_LISTS[WEB].clear()                             # compartment now empty (Search would prune it)
+    scan(svc)
+    assert [r["operation"] for r in change_records(svc).values()] == ["DELETED"]
+
+
+def test_pending_change_is_held_until_deletion_is_confirmed():
+    svc = make()
+    scan(svc)
+    for state in ("DELETING", "PENDING_DELETION", "CANCELLING_DELETION", "AVAILABLE"):
+        SECURITY_LISTS[WEB][0]["state"] = state
+        scan(svc)
+        assert not change_records(svc)
+    SECURITY_LISTS[WEB][0]["state"] = "DELETED"
     scan(svc)
     assert [r["operation"] for r in change_records(svc).values()] == ["DELETED"]
 

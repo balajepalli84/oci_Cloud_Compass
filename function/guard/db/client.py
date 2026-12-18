@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import logging
 import os
+import random
+import threading
+import time
 from dataclasses import dataclass
 
 from borneo import (Consistency, GetRequest, NoSQLHandle, NoSQLHandleConfig, PrepareRequest, PutOption,
                     PutRequest, QueryRequest, TableRequest, TimeToLive, WriteMultipleRequest)
-from borneo.exception import InvalidAuthorizationException
+from borneo.exception import InvalidAuthorizationException, OperationThrottlingException
 
 _TYPES = ((bool, "BOOLEAN"), (int, "LONG"), (float, "DOUBLE"), (str, "STRING"))
 
@@ -38,8 +41,14 @@ class Put:
         return req
 
 
+# Share the cloud DDL budget across Db instances within a process.
+_ddl_lock = threading.Lock()
+_next_ddl = 0.0
+
+
 class Db:
-    def __init__(self, handle: NoSQLHandle, prefix: str, fresh_handle=None):
+    def __init__(self, handle: NoSQLHandle, prefix: str, fresh_handle=None, *, local=False):
+        self._local = local
         if not prefix.replace("_", "").isalnum():
             raise ValueError("Invalid table prefix.")
         self.handle, self.prefix = handle, prefix
@@ -108,7 +117,25 @@ class Db:
         return saved
 
     def execute_ddl(self, statement: str) -> None:
-        self.handle.do_table_request(TableRequest().set_statement(statement), 60_000, 500)
+        global _next_ddl
+
+        def submit():
+            self.handle.do_table_request(TableRequest().set_statement(statement), 60_000, 500)
+
+        if self._local:
+            return submit()
+        with _ddl_lock:
+            for attempt in range(5):
+                delay = _next_ddl - time.monotonic()
+                if delay > 0:
+                    time.sleep(delay)
+                _next_ddl = time.monotonic() + 16
+                try:
+                    return submit()
+                except OperationThrottlingException:
+                    if attempt == 4:
+                        raise
+                    _next_ddl = time.monotonic() + min(16 * 2**attempt, 64) + random.uniform(0, 3)
 
 
 def _declare(binds: dict) -> str:
@@ -137,6 +164,10 @@ def connect(prefix: str, *, endpoint: str | None = None, region: str | None = No
             compartment: str | None = None, profile: str = "DEFAULT", timeout_ms: int | None = None) -> Db:
     """Local store when an http endpoint is given, otherwise OCI with resource principals inside a
     function or the OCI config file elsewhere."""
+    from .backend import selected_mysql
+    if selected_mysql():
+        from .mysql import MySQL
+        return MySQL(prefix)
     endpoint = endpoint or os.environ.get("COMPASS_NOSQL_ENDPOINT")
     local = endpoint and endpoint.startswith("http://")
     resource_principal = not local and bool(os.environ.get("OCI_RESOURCE_PRINCIPAL_VERSION"))
@@ -158,4 +189,4 @@ def connect(prefix: str, *, endpoint: str | None = None, region: str | None = No
             config.set_timeout(timeout_ms)
         return NoSQLHandle(config)
 
-    return Db(open_handle(), prefix, fresh_handle=open_handle if resource_principal else None)
+    return Db(open_handle(), prefix, fresh_handle=open_handle if resource_principal else None, local=bool(local))

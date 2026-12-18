@@ -1,0 +1,18 @@
+.ops { margin-top: 14px; overflow-wrap: anywhere; }
+.ops-stamps, .ops-tabs, .ops-issue > header { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; }
+.ops-stamps { color: #475b76; font-size: 13px; }
+.ops-tabs { margin: 14px 0 10px; gap: 6px; }
+.ops-tabs button { background: transparent; border: 1px solid #c1cfe2; border-radius: 6px; color: #203952; font: inherit; padding: 7px 12px; cursor: pointer; }
+.ops-tabs button[aria-pressed=true] { background: #173958; color: white; border-color: #173958; }
+.ops-tabs strong { padding-left: 5px; }
+.ops-issue { background: white; border: 1px solid #d5dfeb; padding: 14px; margin-top: 8px; border-radius: 8px; }
+.ops-issue > header { position: static; padding: 0; background: transparent; color: #18344c; border: none; box-shadow: none; min-height: 0; height: auto; }
+.ops-issue small { color: #526780; }
+.ops-state { border-radius: 5px; font-size: 12px; font-weight: 650; padding: 3px 8px; background: #eaf0f7; color: #344e6e; }
+.ops-state.attention { background: #fff1db; color: #8c3e02; }
+.ops-state[data-verified=true] { background: #daf5e7; color: #12563a; }
+.ops-action { margin-top: 6px; font-weight: 550; color: #18344c; }
+.ops-issue details { margin-top: 9px; }
+.ops-issue summary { cursor: pointer; color: #174c88; }
+.ops-issue details > div { padding: 8px 0; }
+.ops-issue pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }

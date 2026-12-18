@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import oci
 
-from .base import age_days, Collector, IGNORED_STATES, g, iso, list_all, register
+from .base import age_days, Collector, IGNORED_STATES, deletion_metadata, g, iso, list_all, register
 
 
 @register
@@ -13,12 +13,27 @@ class Vault(Collector):
     attributes = {"vault_type": "DEFAULT | VIRTUAL_PRIVATE | EXTERNAL", "management_endpoint": "endpoint",
                   "is_private": "virtual private vault"}
 
+    def _build(self, v):
+        return self.make(v.id, v.display_name, v.compartment_id, v.lifecycle_state, v.time_created, v,
+                         vault_type=v.vault_type, management_endpoint=v.management_endpoint,
+                         is_private=v.vault_type == "VIRTUAL_PRIVATE")
+
     def list_in_compartment(self, comp):
         kv = self.client(oci.key_management.KmsVaultClient)
-        return [self.make(v.id, v.display_name, v.compartment_id, v.lifecycle_state, v.time_created, v,
-                          vault_type=v.vault_type, management_endpoint=v.management_endpoint,
-                          is_private=v.vault_type == "VIRTUAL_PRIVATE")
-                for v in list_all(kv.list_vaults, comp.id)]
+        return [self._build(v) for v in list_all(kv.list_vaults, comp.id)]
+
+    def collect_compartment(self, comp):
+        resources, errors = self.list_in_compartment(comp), []
+        expected = {r["resource_id"] for r in self.previous if r["compartment_id"] == comp.id}
+        for rid in sorted(expected - {r["id"] for r in resources}):
+            # Lists can omit a vault during deletion. A 404 is still ambiguous.
+            kv = self.client(oci.key_management.KmsVaultClient)
+            vault, error = self.resource_result(comp.id, rid, lambda: kv.get_vault(rid).data)
+            if error:
+                errors.append(error)
+            elif vault.id == rid and vault.compartment_id == comp.id:
+                resources.append(self._build(vault))
+        return resources, errors
 
 
 @register
@@ -35,6 +50,15 @@ class KmsKey(Collector):
         "current_key_version_age_days": "days since the current key version was created",
     }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.vault_errors = {}
+        self.verified_lists = set()
+        self.unverified = set()
+
+    def preserve_ids(self, prior):
+        return super().preserve_ids(prior) | self.unverified
+
     def _vaults(self):
         def load():
             search = self.client(oci.resource_search.ResourceSearchClient)
@@ -44,7 +68,16 @@ class KmsKey(Collector):
                 oci.resource_search.models.StructuredSearchDetails(type="Structured", query="query vault resources"),
                 limit=1000)}
             # Search can retain stale vault IDs. The vault service returns its live metadata.
-            return [vault for cid in sorted(compartments) for vault in list_all(kv.list_vaults, cid)]
+            vaults = [vault for cid in sorted(compartments) for vault in list_all(kv.list_vaults, cid)]
+            # A previous key may belong to the last vault in a compartment absent from Search.
+            known = {r["vault_id"] for r in self.previous if r.get("vault_id")}
+            for rid in sorted(known - {v.id for v in vaults}):
+                vault, error = self.resource_result(None, rid, lambda: kv.get_vault(rid).data)
+                if error:
+                    self.vault_errors[rid] = error
+                elif vault.id == rid:
+                    vaults.append(vault)
+            return vaults
         return self.cached("vaults", load)
 
     supports_get_one = True
@@ -64,38 +97,51 @@ class KmsKey(Collector):
     def _detail(self, mgmt, key_id):
         d = mgmt.get_key(key_id).data
         created = None
-        if d.current_key_version:
+        if d.lifecycle_state not in IGNORED_STATES and d.current_key_version:
             created = g(mgmt.get_key_version(key_id, d.current_key_version).data, "time_created")
         return self._build(d, created)
+
+    def _available_vaults(self):
+        for vault in self._vaults():
+            if vault.lifecycle_state in IGNORED_STATES:
+                with self._lock:
+                    self.vault_deletions[vault.id] = deletion_metadata(vault)
+            elif vault.management_endpoint:
+                yield vault
+            else:
+                with self._lock:
+                    self.vault_errors[vault.id] = {"resource_id": vault.id,
+                                                   "error": "Vault has no management endpoint"}
 
     def _mgmt(self, endpoint: str):
         return self.client(oci.key_management.KmsManagementClient, service_endpoint=endpoint)
 
     def list_in_compartment(self, comp):
         resources = []
-        for vault in self._vaults():
-            if vault.lifecycle_state in IGNORED_STATES or not vault.management_endpoint:
-                continue
+        for vault in self._available_vaults():
             mgmt = self._mgmt(vault.management_endpoint)
             resources.extend(self._detail(mgmt, key.id) for key in list_all(mgmt.list_keys, comp.id)
-                             if key.lifecycle_state not in IGNORED_STATES)
+                             if not self.skip_deletion(key))
         return resources
 
     def collect_compartment(self, comp):
         resources, errors = [], []
-        for vault in self._vaults():
-            if vault.lifecycle_state in IGNORED_STATES or not vault.management_endpoint:
-                continue
+        for vault in self._available_vaults():
             mgmt = self._mgmt(vault.management_endpoint)
             keys, error = self.resource_result(comp.id, vault.id, lambda: list_all(mgmt.list_keys, comp.id))
             if error:
-                errors.append({**error, "incomplete_compartment": True, "vault_name": vault.display_name})
+                errors.append({**error, "operation": "list_keys", "incomplete_compartment": True, "vault_name": vault.display_name})
                 continue
+            with self._lock:
+                self.verified_lists.add((comp.id, vault.id))
             for key in keys:
-                if key.lifecycle_state in IGNORED_STATES:
+                if self.skip_deletion(key):
                     continue
                 resource, error = self.resource_result(comp.id, key.id, lambda: self._detail(mgmt, key.id))
                 (errors if error else resources).append(error or resource)
+        for rid in {r["vault_id"] for r in self.previous if r.get("compartment_id") == comp.id and r.get("vault_id")}:
+            if rid in self.vault_errors:
+                errors.append({**self.vault_errors[rid], "compartment_id": comp.id, "incomplete_compartment": True})
         return resources, errors
 
     def get_one(self, rid: str):
@@ -103,7 +149,7 @@ class KmsKey(Collector):
         endpoint prefix, which narrows the search to one vault; otherwise every vault is tried."""
         parts = rid.split(".")
         prefix = parts[4].lower() if len(parts) > 5 else ""
-        vaults = [v for v in self._vaults() if v.management_endpoint]
+        vaults = list(self._available_vaults())
         likely = [v for v in vaults if prefix and prefix in v.management_endpoint.lower()]
         for v in likely or vaults:
             try:
@@ -113,7 +159,10 @@ class KmsKey(Collector):
                 if e.status == 404:
                     continue
                 raise
-            return None if d.lifecycle_state in IGNORED_STATES else self._detail(mgmt, rid)
+            return None if self.skip_deletion(d) else self._detail(mgmt, rid)
+        # Missing keys and inaccessible endpoints are indistinguishable on a point lookup.
+        with self._lock:
+            self.unverified.add(rid)
         return None
 
 

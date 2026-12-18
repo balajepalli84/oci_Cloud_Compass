@@ -45,16 +45,28 @@ def recheck(svc, ruleset, tree, resource_id, region, run_id, deadline, inventory
             inventory = {}
         if cache_key not in inventory:
             checked = findings.now_iso()
+            collector.previous = [row["summary"] for row in rows]
             resources, errors = collector.collect([compartment], deadline=deadline)
-            inventory[cache_key] = ({r["id"]: r for r in resources}, errors, checked)
-        resources, errors, checked = inventory[cache_key]
+            inventory[cache_key] = ({r["id"]: r for r in resources}, errors, checked,
+                                    collector.deletions, collector.vault_deletions)
+        resources, errors, checked, deletions, vault_deletions = inventory[cache_key]
         if any(error.get("resource_id") in (None, resource_id) or error.get("incomplete_compartment") for error in errors):
             raise RuntimeError(f"Incomplete {kind} collection for Audit finding recheck")
         resource = resources.get(resource_id)
-        if not resource:
-            continue
+        observed_compartment = resource["compartment_id"] if resource else compartment
         for rule in rules:
-            if resource["compartment_id"] not in ruleset.scope(rule, tree)[0]:
+            if observed_compartment not in ruleset.scope(rule, tree)[0]:
+                continue
+            if not resource:
+                for row in rows:
+                    if row["rule_id"] != rule.id:
+                        continue
+                    prior_finding = {**row["summary"], "key": row["fkey"], "rule_id": rule.id,
+                                     "check": row.get("rule_check"), "severity": row["severity"],
+                                     "message": row["message"], "first_seen": keys.from_ms(row["first_seen"])}
+                    update = findings.deletion_update(prior_finding, deletions, vault_deletions, checked)
+                    if update:
+                        observations.append({**prior_finding, **update, "run_id": run_id})
                 continue
             if rule.plugin:
                 ctx = PluginContext(svc.ctx, region, tree, rule.id, rule.settings, deadline=deadline)

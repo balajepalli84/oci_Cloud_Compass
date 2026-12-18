@@ -241,5 +241,9 @@ def handle(payload) -> dict:
                 note(svc.store, payload)
         raise
     finally:
-        if journal:
-            journal.flush()
+        try:
+            if journal:
+                journal.flush()
+        finally:
+            if role == "worker":
+                svc.ctx.close_clients()

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import oci
 
-from .base import Collector, IGNORED_STATES, g, list_all, register
+from .base import Collector, g, list_all, register
 
 
 @register
@@ -43,7 +43,7 @@ class AutonomousDatabase(Collector):
     def list_in_compartment(self, comp):
         db = self.client(oci.database.DatabaseClient)
         return [self._build(a) for a in list_all(db.list_autonomous_databases, comp.id)
-                if a.lifecycle_state not in IGNORED_STATES]
+                if not self.skip_deletion(a)]
 
     def get_one(self, rid: str):
         db = self.client(oci.database.DatabaseClient)
@@ -53,7 +53,7 @@ class AutonomousDatabase(Collector):
             if e.status == 404:
                 return None
             raise
-        return None if a.lifecycle_state in IGNORED_STATES else self._build(a)
+        return None if self.skip_deletion(a) else self._build(a)
 
 
 @register
@@ -73,7 +73,7 @@ class DbSystem(Collector):
         db = self.client(oci.database.DatabaseClient)
         out = []
         for d in list_all(db.list_db_systems, comp.id):
-            if d.lifecycle_state in IGNORED_STATES:
+            if self.skip_deletion(d):
                 continue
             s = self.subnet_info(d.subnet_id) or {}
             out.append(self.make(

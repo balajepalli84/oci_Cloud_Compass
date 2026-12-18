@@ -1,3 +1,4 @@
+import ResizableTable from "./ResizableTable.jsx";
 import writeXlsxFile from 'write-excel-file';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CloudAdvisor } from "./CloudAdvisor.jsx";
@@ -119,7 +120,11 @@ function DataTable({ resourceSearch = false, rows, cols, q, rowText, onRow, defa
     const timer = setTimeout(() => onMore(findingsPaging ? PAGE_SIZE : FINDINGS_INITIAL_LIMIT), 250);
     return () => clearTimeout(timer);
   }, [searching, loading, more, onMore, findingsPaging, q, filters, scope]);
-  useEffect(() => setPage(1), [q, filters, sort, scope]);
+  const navigation = useRef(0);
+  useEffect(() => {
+    navigation.current++;
+    setPage(1);
+  }, [q, filters, sort, scope]);
   const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const visiblePage = Math.min(page, pageCount);
   const start = (visiblePage - 1) * PAGE_SIZE;
@@ -166,7 +171,11 @@ function DataTable({ resourceSearch = false, rows, cols, q, rowText, onRow, defa
   }
   const lastPartialPage = visiblePage === pageCount && shown.length < start + PAGE_SIZE;
   const next = async () => {
-    if (visiblePage === pageCount && more) await onMore();
+    const request = ++navigation.current;
+    if (visiblePage === pageCount && more) {
+      const ok = await onMore();
+      if (ok === false || request !== navigation.current) return;
+    }
     if (!lastPartialPage || visiblePage < pageCount) setPage(visiblePage + 1);
   };
   return (
@@ -199,7 +208,7 @@ function DataTable({ resourceSearch = false, rows, cols, q, rowText, onRow, defa
         </>}<button className="btn ghost" disabled={bulk.running} onClick={()=>setBulk(null)}>Cancel</button></div>}
       {exportError && <div role="alert">{exportError}</div>}
       
-      <div className="table-result-space" style={{minHeight: (findingsPaging || exportName || savedView) ? "min(56vh, 34rem)" : undefined}}><table className="dt">
+      <div className="table-result-space" style={{minHeight: (findingsPaging || exportName || savedView) ? "min(56vh, 34rem)" : undefined}}><ResizableTable layout={[exportName || "data", ...cols.map(c => c.key)].join(".")} className="dt">
         <colgroup>{cols.map((c) => <col key={c.key} style={{ width: c.w + "%" }} />)}</colgroup>
         <thead>
           <tr>{cols.map((c) => (
@@ -221,16 +230,16 @@ function DataTable({ resourceSearch = false, rows, cols, q, rowText, onRow, defa
               onKeyDown={e => { if (onRow && e.target === e.currentTarget && ["Enter", " "].includes(e.key)) { e.preventDefault(); onRow(p.r); } }}>{cols.map((c, i) => <td key={c.key} title={String(c.get(p.r) ?? "")}>{c.render ? c.render(p.r) : <OcidText value={String(c.get(p.r) ?? "")} />}</td>)}</tr>))}
           {!shown.length && <tr><td colSpan={cols.length} className="mute">{findingsPaging && !historyError && (loading || searching) ? <Pending key={scope}>Searching findings…</Pending> : resourceSearch && searching ? "Searching resources…" : searching ? "Matches will appear here as history is searched." : loading && !historyError ? "More history is loading…" : more ? "No matches in the loaded pages." : empty}</td></tr>}
         </tbody>
-      </table></div>
+      </ResizableTable></div>
       <div className="foot">
         <span role="status" className="table-search-status">{findingsPaging && (loading || searching) && !historyError ? (shown.length > 0 && <Pending key={scope} announce={false}>Loading findings…</Pending>) : resourceSearch && (searching || loading) && !historyError ? <Pending key={JSON.stringify([scope,q,filters])} announce={false}>{searching ? "Searching resources…" : "Loading resources…"}</Pending> : searching ? "Searching history…" : loading && !historyError ? "Loading records…" : ""}</span>
         {!findingsPaging && !loading && !more && !historyError && <span>{shown.length ? `${start + 1}–${Math.min(start + PAGE_SIZE, shown.length)} of ${shown.length.toLocaleString()}` : "0 rows"}</span>}
         {(findingsPaging || pageCount > 1 || more || historyButtons) && <div className="table-pagination" role="group" aria-label={findingsPaging ? "Findings pages" : "Table pages"}>
-          {findingsPaging && <button className="btn ghost" disabled={visiblePage === 1} onClick={() => setPage(1)}>First page</button>}
-          <button className="btn ghost" disabled={visiblePage === 1} onClick={() => setPage(visiblePage - 1)}>{findingsPaging ? "Previous page" : "Previous"}</button>
+          {findingsPaging && <button className="btn ghost" disabled={visiblePage === 1} onClick={() => { navigation.current++; setPage(1); }}>First page</button>}
+          <button className="btn ghost" disabled={visiblePage === 1} onClick={() => { navigation.current++; setPage(visiblePage - 1); }}>{findingsPaging ? "Previous page" : "Previous"}</button>
           <span aria-live="polite">Page {visiblePage}{!findingsPaging && !loading && !more && !historyError && ` of ${pageCount}`}</span>
           <ActionButton className="btn ghost" disabled={visiblePage === pageCount && (!more || loading)} working="Loading…" onClick={next}>
-            {!findingsPaging && more && lastPartialPage ? "Load older findings" : "Next"}
+            {findingsPaging && historyError && more && visiblePage === pageCount ? "Retry page" : !findingsPaging && more && lastPartialPage ? "Load older findings" : "Next"}
           </ActionButton>
           {historyButtons}
         </div>}
@@ -263,7 +272,7 @@ function DiffTable({ diff, ignored }) {
   if (!diff?.length) return <div className="mute">No field-level values were recorded for this change.</div>;
   return (
     <div className="diff-scroll" tabIndex={0} role="region" aria-label="Field differences">
-      <table className="diff">
+      <ResizableTable layout="resource-diff" className="diff">
         <colgroup><col className="diff-field-column" /><col /><col /></colgroup>
         <thead><tr><th scope="col">Field</th><th scope="col">Previous</th><th scope="col">New</th></tr></thead>
         <tbody>
@@ -278,7 +287,7 @@ function DiffTable({ diff, ignored }) {
             </tr>;
           })}
         </tbody>
-      </table>
+      </ResizableTable>
     </div>
   );
 }
@@ -395,7 +404,7 @@ function SegmentBar({ f }) {
   const t0 = new Date(f.segments[0].from).getTime(), t1 = Math.max(new Date(f.segments.at(-1).to).getTime(), t0 + 1);
   return (<div className="bar">{f.segments.map((s, i) => {
     const a = new Date(s.from).getTime(), b = i === f.segments.length - 1 ? t1 : new Date(f.segments[i + 1].from).getTime();
-    return <i key={i} title={`${s.status.replaceAll("_", " ")} ${fmt(s.from)}`} style={{ flex: Math.max(b - a, 1), background: SCAN_STATUS_COLOR[s.status] || "#667085" }} />;
+    return <i key={i} title={`${s.status === "NOT_FOUND" ? "Inaccessible" : s.status.replaceAll("_", " ")} ${fmt(s.from)}`} style={{ flex: Math.max(b - a, 1), background: SCAN_STATUS_COLOR[s.status] || "#667085" }} />;
   })}</div>);
 }
 // A status an admin just set on this screen, shown before the page is reloaded (the server applies the same rule).
@@ -524,7 +533,7 @@ function ScanEvidence({ findingKey, scan }) {
 const SCAN_STATUS_TEXT = {
   RESOLVED: "The scan found no violation.",
   ERROR: "The scan could not verify this finding.",
-  NOT_FOUND: "The scan did not find the resource.",
+  NOT_FOUND: "Inaccessible. The resource was missing from the scan. See the dead letter queue in Health & Operations.",
   NOT_CHECKED: "The scan did not confirm that this resource was checked.",
 };
 
@@ -757,7 +766,7 @@ function ResourceDrawer({ r, tracker, onClose, openFinding, onTrackerChanged, lo
       {onTrackerChanged && <ResourceTracker key={r.id} resourceId={r.id} resourceName={r.name} tracker={tracker} api={adminApi} onChanged={onTrackerChanged} />}
       <div className="sec">Findings ({r.findingsIncomplete ? "partial" : r.findings.length})</div>
       {r.findings.length ? (
-        <table><tbody>{r.findings.map((f) => (
+        <ResizableTable layout="resource-findings"><thead><tr><th>Severity</th><th>Rule</th><th>Status</th><th>First seen</th><th>Actions</th></tr></thead><tbody>{r.findings.map((f) => (
           <tr key={f.key}>
             <td><Badge v={f.severity} /></td><td>{f.rule_id} {f.rule_name}</td><td><Badge v={f.status} /></td><td className="mute">{fmt(f.firstSeen)}</td>
             <td><div className="row">
@@ -765,7 +774,7 @@ function ResourceDrawer({ r, tracker, onClose, openFinding, onTrackerChanged, lo
               {adminSettings()?.enabled && ["OPEN", "NEW"].includes(f.status) &&
                 <button className="btn ghost" onClick={() => openFinding(f, "suppress")}>Suppress</button>}
             </div></td>
-          </tr>))}</tbody></table>
+          </tr>))}</tbody></ResizableTable>
       ) : <div className="mute">{r.findingsIncomplete ? "Findings for this resource are still incomplete." : "No findings in the loaded period."}</div>}
       <ResourceTimeline key={r.id} resource={r} loadHistory={loadHistory} changeOverrides={changeOverrides} />
     </Drawer>

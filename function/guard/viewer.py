@@ -15,14 +15,14 @@ import json
 import os
 import logging
 import re
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
-from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .finding_history import META, FindingAgg, _finding_observation, aggregate_findings, run_time
+from .change_history import aggregate_changes
 from .activity import identity_values, network_rule_field, summarize_network_rule_change
 from .changes import audit_field_diff, parse_ts
 from .compartments import CompartmentNames
@@ -36,27 +36,7 @@ FINDINGS_PAGE_BYTES = 3_000_000
 _cache: dict = {}
 _compartment_cache: dict = {}
 
-META = ("rule_id", "rule_name", "severity", "resource_type", "resource_id", "resource_name", "region",
-        "compartment_path", "compartment_id", "message")
 FINDINGS_OBJECT = re.compile(r"findings/dt=(\d{4}-\d\d-\d\d)/[^\s?&#]{1,600}\.jsonl")
-
-
-def _finding_observation(row, source):
-    run = row.get("run_id") or ""
-    raw_status = row.get("status")
-    evidence = row.get("scan_evidence") or row.get("resolution_evidence")
-    status = {"resource_not_collected": "NOT_FOUND", "outside_rule_scope": "NOT_CHECKED"}.get(
-        (evidence or {}).get("result"), raw_status if raw_status in ("RESOLVED", "ERROR", "NOT_FOUND", "NOT_CHECKED") else "OPEN")
-    resolved = status == "RESOLVED"
-    at = row.get("checked_at") or row.get("observed_at") or row.get("resolved_at") or run_time(run) or row.get("first_seen")
-    meta = {k: row.get(k) for k in META}
-    observed = (evidence or {}).get("configuration") if evidence else row.get("resource")
-    meta["state"] = (observed or {}).get("lifecycle_state")
-    if row.get("remediation"):
-        meta["remediation"] = row["remediation"]
-    return {"key": row["key"], "run": run, "at": at, "checked_at": row.get("checked_at"), "resolved": resolved, "status": status,
-            "first": row.get("first_seen"), "meta": meta, "source": source,
-            "has_evidence": bool(evidence or row.get("resource"))}
 
 
 def findings_history_page(svc, days, anchor, after="", offset=None):
@@ -462,89 +442,6 @@ def finding_evidence(store, source, key, resolved, archive=None, checked_at=None
             return {**evidence, "configuration": None, "oversized": True}
         return evidence
     return None
-
-
-@lru_cache(maxsize=2048)
-def run_time(run_id: str) -> str | None:
-    try:
-        d = datetime.strptime((run_id or "")[:16], "%Y%m%dT%H%M%SZ")
-    except ValueError:
-        return None
-    return d.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-class FindingAgg:
-    """Reduces scan rows to one small entry per finding as files are read, so memory stays flat no matter how
-    many scans there are (the full rows carry a resource snapshot each and are never kept)."""
-
-    def __init__(self):
-        self.d: dict[str, dict] = {}
-        self.remediation: dict[str, str] = {}
-        self.lock = threading.Lock()
-
-    def add_all(self, rows: list[dict]) -> None:
-        with self.lock:
-            for r in rows:
-                self._add(r)
-
-    def _add(self, r: dict) -> None:
-        key = r.get("key")
-        if not key:
-            return
-        run = r.get("run_id") or ""
-        e = self.d.setdefault(key, {"ev": [], "msg": None, "msg_run": "", "any": None, "any_run": ""})
-        observation = _finding_observation(r, None)
-        e["ev"].append((run, observation["status"], observation["at"], r.get("resolved_at"), r.get("first_seen")))
-        meta = {k: r.get(k) for k in META}
-        meta["state"] = (r.get("resource") or {}).get("lifecycle_state")      # the resource's state at that scan
-        if run >= e["any_run"]:
-            e["any"], e["any_run"] = meta, run
-        if r.get("message") and run >= e["msg_run"]:
-            e["msg"], e["msg_run"] = meta, run
-        if r.get("remediation") and r.get("rule_id") and r["rule_id"] not in self.remediation:
-            self.remediation[r["rule_id"]] = r["remediation"]
-
-    def result(self) -> list[dict]:
-        out = []
-        for key, e in self.d.items():
-            evs = sorted(e["ev"], key=lambda x: (parse_ts(x[2]) or datetime.min.replace(tzinfo=timezone.utc), x[0]))
-            meta = e["msg"] or e["any"]
-            segs: list[dict] = []
-            for run, st, t, _res, _first in evs:
-                if segs and segs[-1]["status"] == st:
-                    segs[-1]["to"], segs[-1]["runs"] = t, segs[-1]["runs"] + 1
-                else:
-                    segs.append({"status": st, "from": t, "to": t, "runs": 1, "first_run": run})
-            last = evs[-1]
-            resolved = last[1] == "RESOLVED"
-            first_seen = sorted(x[4] for x in evs if x[4])
-            out.append({**meta, "key": key, "status": last[1],
-                        "firstSeen": first_seen[0] if first_seen else evs[0][2], "lastSeen": evs[-1][2],
-                        "resolvedAt": (last[3] or last[2]) if resolved else None, "segments": segs})
-        return out
-
-
-def aggregate_findings(rows: list[dict]) -> list[dict]:
-    agg = FindingAgg()
-    agg.add_all(rows)
-    return agg.result()
-
-
-def aggregate_changes(records: list[dict], include_policy_statements: bool = False) -> list[dict]:
-    changes: dict[str, dict] = {}
-    attributions = []
-    for c in records:
-        if c.get("kind") == "attribution":
-            attributions.append(c)
-        elif c.get("kind") == "change":
-            changes[c["change_id"]] = dict(c)
-    for a in attributions:
-        c = changes.get(a.get("change_id"))
-        if c:
-            c.update({k: a.get(k) for k in ("changed_at", "actor", "time_source", "audit_events")})
-    out = [_compact_change(c, include_policy_statements) for c in changes.values()]
-    out.sort(key=lambda c: c.get("changed_at") or "", reverse=True)
-    return out
 
 
 def _read_many(store, names: list[str], parse, consume=None) -> list:
@@ -1335,16 +1232,14 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
                                                                q.get("value", [None])[0], bounds).decode()
             except ValueError as e:
                 return 400, "application/json", json.dumps({"error": str(e)})
-            except Exception as e:  # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 log.exception("viewer part %s failed", part)
-                code = getattr(e, "code", "") or getattr(e, "status", "")
-                return 500, "application/json", json.dumps({"error": f"{type(e).__name__} {code}: {str(e)[:400]}"})
+                return 500, "application/json", json.dumps({"error": "Could not load this section."})
         try:
             return 200, "application/json", data_response(svc, days, include_policy_statements).decode()
-        except Exception as e:  # noqa: BLE001 - show the cause in the page instead of an opaque 502
+        except Exception:  # noqa: BLE001
             log.exception("viewer data failed")
-            code = getattr(e, "code", "") or getattr(e, "status", "")
-            return 500, "application/json", json.dumps({"error": f"{type(e).__name__} {code}: {str(e)[:400]}"})
+            return 500, "application/json", json.dumps({"error": "Could not load dashboard data."})
     settings = json.dumps(_capabilities(svc, path)).replace("<", "\\u003c")
     bootstrap = f'<script type="application/json" id="compass-capabilities">{settings}</script>'
     return 200, "text/html; charset=utf-8", _page().replace("<head>", "<head>" + bootstrap, 1)

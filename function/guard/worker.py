@@ -56,10 +56,12 @@ def run_partition(run_id: str) -> str:
     return f"dt={run_id[:4]}-{run_id[4:6]}-{run_id[6:8]}"
 
 
-def _open_findings(store, prefix, run_id, shard, shards, sharded):
+def _open_findings(store, prefix, run_id, shard, shards, sharded, health=None):
     self_key = f"{prefix}shard={shard}.json"
     saved = store.get_json(self_key) or {}
     if not sharded or saved.get("shards") == shards:
+        if health is not None:
+            health.extend(saved.get("health", []))
         return saved.get("open", {})
 
     # Older scans could assign the same compartment to a different shard after pruning.
@@ -76,11 +78,59 @@ def _open_findings(store, prefix, run_id, shard, shards, sharded):
         states.append((name, state))
     owned = {}
     for name, state in sorted(states, key=lambda entry: entry[1].get("updated", "")):
+        if health is not None:
+            health.extend(item for item in state.get("health", [])
+                          if shard_of(item["compartment_id"], shards) == shard)
         for key, row in state.get("open", {}).items():
             compartment = row.get("compartment_id")
             if (compartment and shard_of(compartment, shards) == shard) or (not compartment and name == self_key):
                 owned[key] = row
     return owned
+
+
+def _resource_health(previous, errors, verified, collected, deletions, now, verified_lists=(), vault_deletions=None, complete=()):
+    """Carry unresolved resource checks across scans, including partial and pruned scans."""
+    def identity(item):
+        return item["compartment_id"], item["resource_id"], item.get("rule_id"), item.get("operation")
+
+    records = {identity(item): dict(item) for item in previous}
+    failed = set()
+    for issue in errors:
+        if not issue.get("resource_id") or not issue.get("compartment_id"):
+            continue
+        key = identity(issue)
+        if key in failed:
+            continue
+        failed.add(key)
+        old = records.get(key, {})
+        if old.get("closed"):
+            old = {}
+        records[key] = {k: issue.get(k) for k in ("compartment_id", "resource_id", "rule_id", "operation", "resource_name", "code")}
+        records[key].update(first=old.get("first", now), last=now, count=old.get("count", 0) + 1)
+        records[key]["resource_name"] = issue.get("vault_name") or issue.get("resource_name")
+    for key, item in records.items():
+        compartment, resource, rule, operation = key
+        if key in failed or item.get("closed"):
+            continue
+        terminal = deletions.get((compartment, resource), {}).get("lifecycle_state")
+        if operation == "list_keys":
+            terminal = (vault_deletions or {}).get(resource, {}).get("lifecycle_state")
+        if terminal in F.TERMINAL_STATES:
+            item.update(closed=now, resolution="deleted")
+        elif operation == "list_keys" and (compartment, resource) in verified_lists:
+            item.update(closed=now, resolution="recovered")
+        elif operation != "list_keys" and (compartment, resource) in collected and (
+                not rule or (rule, resource) in verified):
+            item.update(closed=now, resolution="recovered")
+        elif (compartment in complete and operation != "list_keys" and not terminal
+              and (compartment, resource) not in collected):
+            item.update(resolution="inaccessible", reason="resource_not_collected")
+        elif (compartment, resource) in collected and item.get("resolution") == "inaccessible":
+            item.pop("resolution")
+            item.pop("reason", None)
+    # Keep the most recent closures behind outstanding checks within the worker's evidence limit.
+    ordered = sorted(records.values(), key=lambda x: (not x.get("closed"), x.get("closed") or x["last"]), reverse=True)
+    return ordered[:100], max(0, len(ordered) - 100)
 
 
 def run_worker(svc: Services, payload: dict) -> dict:
@@ -125,9 +175,12 @@ def run_worker(svc: Services, payload: dict) -> dict:
     custom_pending: list = []
     state_prefix = f"state/region={region}/type={rtype}/"
     state_key = f"{state_prefix}shard={shard}.json"
-    prev = _open_findings(svc.store, state_prefix, run_id, shard, shards, sharded)
+    health = []
+    prev = _open_findings(svc.store, state_prefix, run_id, shard, shards, sharded, health)
     previously_open = {(row.get("rule_id"), row.get("resource_id")) for row in prev.values()}
     checked_at = {}
+    tracked = {(item.get("rule_id"), item["resource_id"]) for item in health}
+    verified = set()
 
     def add_violations(rule, violations, resource=None):
         check_time = collection_time if resource is not None else None
@@ -172,12 +225,23 @@ def run_worker(svc: Services, payload: dict) -> dict:
     else:
         collector = REGISTRY[rtype](svc.ctx, region, tree, prune=bool(payload.get("prune", True)))
         extra = {row["compartment_id"] for row in prev.values() if row.get("compartment_id")}
+        extra.update(item["compartment_id"] for item in health if not item.get("closed"))
         if track_ids:
             recorder = ChangeRecorder(svc, ruleset, tree, run_id, region, rtype, deadline)
             track_mine = ([svc.ctx.tenancy_id] if svc.ctx.tenancy_id in track_ids else []) \
                 if collector.tenancy_level else [c for c in mine if c in track_ids]
             prior = recorder.load_states(track_mine)
             extra.update(c for c, st in prior.items() if st and st.get("items"))
+        if rtype in ("vault", "kms_key"):
+            planned = set(mine)
+            collector.previous = [row for row in prev.values() if row.get("compartment_id") in planned]
+            for item in health:
+                if item.get("closed") or item["compartment_id"] not in planned:
+                    continue
+                if rtype == "vault":
+                    collector.previous.append(item)
+                elif item.get("operation") == "list_keys":
+                    collector.previous.append({**item, "vault_id": item["resource_id"]})
         collection_time = F.now_iso()
         resources, errors = collector.collect(mine, deadline=deadline, extra_ids=extra)
         errored = {e["compartment_id"] for e in errors if not e.get("resource_id")}
@@ -217,6 +281,8 @@ def run_worker(svc: Services, payload: dict) -> dict:
                                        "error": f"plugin {rule.plugin}: {type(e).__name__}: {str(e)[:300]}"})
                         errored_rules.add((rule.id, res["compartment_id"]))
                         continue
+                    if (rule.id, res["id"]) in tracked:
+                        verified.add((rule.id, res["id"]))
                     if found:
                         stats[rule.id]["non_compliant"] += 1
                         add_violations(rule, found, res)
@@ -224,6 +290,8 @@ def run_worker(svc: Services, payload: dict) -> dict:
                         checked_at[(rule.id, res["id"])] = collection_time
                     continue
                 matched = evaluate(rule.condition, res) if rule.condition else None
+                if (rule.id, res["id"]) in tracked:
+                    verified.add((rule.id, res["id"]))
                 log.debug("rule %s on %s %s: matched=%s", rule.id, rtype, res.get("id"), matched)
                 if rule.violated(matched):
                     stats[rule.id]["non_compliant"] += 1
@@ -244,16 +312,20 @@ def run_worker(svc: Services, payload: dict) -> dict:
     failed_by_name = {(e["compartment_id"], e["resource_name"]): e["error"]
                       for e in errors if e.get("resource_name")}
     unconfirmed = {}
+
     for key, old in prev.items():
         rule, compartment, rid = old.get("rule_id"), old.get("compartment_id"), old.get("resource_id")
         if key in current or rule not in stats:
             continue
         resource = by_id.get(rid)
+        update = None
+        if not is_scan_plugin and resource is None and compartment in mine and compartment in scope[rule]:
+            update = F.deletion_update(old, collector.deletions, collector.vault_deletions, collection_time)
         error = (unavailable_checks.get((rule, rid))
                  or failed.get((rule, compartment, rid)) or failed.get((rule, None, None))
                  or failed.get((None, compartment, rid)) or failed.get((None, compartment, None))
                  or failed_by_name.get((compartment, old.get("resource_name")))
-                 or (coverage_failures.get(compartment) if resource is None else None))
+                 or (coverage_failures.get(compartment) if resource is None and not update else None))
         if error:
             state, evidence = "ERROR", {"result": "scan_error", "message": error}
         elif (resource or old).get("compartment_id") not in scope[rule]:
@@ -262,12 +334,29 @@ def run_worker(svc: Services, payload: dict) -> dict:
             state, evidence = "NOT_CHECKED", {"result": "outside_scan_plan"}
         elif is_scan_plugin:
             continue
+        elif update:
+            unconfirmed[key] = {**old, "key": key, **update}
+            continue
         elif resource is None:
             state, evidence = "NOT_FOUND", {"result": "resource_not_collected"}
         else:
             continue
         unconfirmed[key] = {**old, "key": key, "status": state, "observed_at": now, "scan_evidence": evidence}
     new, resolved, next_open = F.diff(current, prev, set(stats), errored, now, errored_rules, unconfirmed.keys())
+    # Keep retries in the existing shard state. A successful check replaces or
+    # resolves the finding through diff(), removing its queue entry automatically.
+    for key, finding in unconfirmed.items():
+        if finding["status"] == "NOT_FOUND":
+            prior = prev[key].get("inaccessible", {})
+            next_open[key] = {**prev[key], "inaccessible": {
+                "first": prior.get("first", now), "last": now,
+                "count": prior.get("count", 0) + 1,
+                "reason": finding["scan_evidence"]["result"]}}
+    dead_letters = [
+        {**row["inaccessible"], "key": key, "resolution": "inaccessible",
+         **{field: row.get(field) for field in ("rule_id", "resource_id", "resource_name", "compartment_id")}}
+        for key, row in next_open.items() if row.get("inaccessible")
+    ]
     if resolved or new:
         for finding in resolved:
             evidence = {"result": "no_matching_violation"}
@@ -322,11 +411,21 @@ def run_worker(svc: Services, payload: dict) -> dict:
         occupied = {row.get("compartment_id") for row in resources} | {row.get("compartment_id") for row in next_open.values()}
         checked = set() if payload.get("prune") or payload.get("partial") else scanned - incomplete
         remember_scan(svc.store, region, rtype, payload.get("scan_started_at") or now, checked, occupied & scanned)
+    if not is_scan_plugin and (health or errors):
+        failed_resources = {e.get("resource_id") for e in errors}
+        collected = {(r["compartment_id"], r["id"]) for r in resources if r["id"] not in failed_resources}
+        health, omitted = _resource_health(health, errors, verified, collected, collector.deletions, now,
+                                           getattr(collector, "verified_lists", ()), collector.vault_deletions,
+                                           set(mine) - incomplete if not payload.get("partial") else ())
+    else:
+        omitted = 0
     summary = {
         "run_id": run_id, "region": region, "resource_type": rtype, "shard": shard, "shards": shards,
         "scanned_compartments": len(mine), "resources_collected": len(resources),
         "rules": stats, "new": len(new), "open": len(current) - len(new), "resolved": len(resolved),
         "errors_total": len(errors), "errors": errors[:100],
+        "health": [item for item in health if item.get("closed") or item["last"] != now] + dead_letters,
+        "health_omitted": omitted,
         "duration_seconds": round(time.time() - t0, 1), "completed_at": F.now_iso(),
     }
     if len(errors) > 100:
@@ -342,19 +441,20 @@ def run_worker(svc: Services, payload: dict) -> dict:
                 new=[f for f in new if f["rule_id"] == rule.id], current=current, ruleset=ruleset, svc_topic=svc.default_topic_id)
     sent = 0 if profile_scan else _notify(svc, ruleset, rules, new, resolved, current, region, rtype, run_id,
                    svc.store.uri(f"findings/{part}.jsonl"), int(payload.get("jobs") or 0), shard)
-    svc.store.put_json(state_key, {"run_id": run_id, "updated": now, "shards": shards, "open": next_open})
+    svc.store.put_json(state_key, {"run_id": run_id, "updated": now, "shards": shards, "open": next_open, "health": health})
     summary["notifications_sent"] = sent
     if recorder is not None:
         try:
             summary["changes"] = recorder.process(
-                [r for r in resources if r["compartment_id"] in track_ids], track_mine, incomplete, prior)
+                [r for r in resources if r["compartment_id"] in track_ids], track_mine, incomplete, prior,
+                preserve=collector.preserve_ids(prior))
         except Exception as e:  # noqa: BLE001
             summary["changes_error"] = f"{type(e).__name__}: {str(e)[:300]}"
             svc.store.put_json(f"summaries/{part}.json", summary)
             log.exception("change recording failed for %s/%s", region, rtype)
             raise  # records are idempotent and state only advances on success, so a retry is safe
         svc.store.put_json(f"summaries/{part}.json", summary)
-    log.info("scan done %s", {k: v for k, v in summary.items() if k not in ("rules", "errors")})
+    log.info("scan done %s", {k: v for k, v in summary.items() if k not in ("rules", "errors", "health")})
     if not payload.get("defer_finalize") and _rebuild_summary_if_last(svc, run_id, int(payload.get("jobs") or 0)):
         send_digest(svc, run_id, ruleset.max_per_notification)       # the run is complete: one email per topic, not per job
     if payload.get("fleet"):

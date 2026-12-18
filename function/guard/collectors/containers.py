@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import oci
 
-from .base import Collector, IGNORED_STATES, g, list_all, register
+from .base import Collector, g, list_all, register
 
 
 @register
@@ -21,7 +21,7 @@ class OkeCluster(Collector):
         ce = self.client(oci.container_engine.ContainerEngineClient)
         out = []
         for c in list_all(ce.list_clusters, comp.id):
-            if c.lifecycle_state in IGNORED_STATES:
+            if self.skip_deletion(c):
                 continue
             ep = g(c, "endpoint_config")
             subnet = self.subnet_info(g(ep, "subnet_id")) or {}

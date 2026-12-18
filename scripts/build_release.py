@@ -14,7 +14,7 @@ ARCHIVE = "release/compass-console-release.zip"
 
 def main():
     npm = "npm.cmd" if os.name == "nt" else "npm"
-    for args in (["ci"], ["run", "build"]):
+    for args in (["ci", "--ignore-scripts"], ["run", "build"]):
         subprocess.run([npm, *args], cwd=ROOT / "ui", check=True)
     shutil.copyfile(ROOT / "ui/dist/index.html", ROOT / "function/guard/web/index.html")
     destination = ROOT / ARCHIVE
@@ -33,7 +33,9 @@ def main():
             out.writestr(entry, data, compress_type=ZIP_DEFLATED, compresslevel=7)
         with ZipFile(result, "w") as out:
             for path in sorted((ROOT / "function").rglob("*")):
-                if path.is_file() and "__pycache__" not in path.parts and path.suffix in {".py", ".txt", ".json", ".html"}:
+                if path.is_file() and "__pycache__" not in path.parts and (
+                        path.suffix in {".py", ".txt", ".json", ".html"} or
+                        path == ROOT / "function/guard/db/mysql_endpoint.pem"):
                     write(out, path.relative_to(ROOT).as_posix(), path.read_bytes().replace(b"\r\n", b"\n"))
             installed = set()
             for wheel in sorted(wheels.glob("*.whl")):
@@ -42,7 +44,7 @@ def main():
                         if name.endswith("/") or "__pycache__/" in name:
                             continue
                         parts = name.split("/")
-                        if ".." in parts or name.startswith("/") or "\\\\" in name:
+                        if ".." in parts or name.startswith("/") or "\\" in name or ":" in name:
                             raise ValueError(f"Invalid wheel entry {name}")
                         if parts[0].endswith(".data"):
                             if parts[1] in ("purelib", "platlib"):

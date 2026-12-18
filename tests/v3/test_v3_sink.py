@@ -46,6 +46,24 @@ def test_scans_write_resources_findings_and_their_timeline(sink):
     assert sink.repos.findings.checks(sink.tid, "NET-001|i-1")[0]["status"] == "RESOLVED"
 
 
+def test_deletion_state_survives_nosql_projection(sink, monkeypatch):
+    svc = make_services()
+    svc.v3 = sink
+    scan(svc)
+    key = "NET-001|i-1"
+    first = open_keys(sink)[key]["first_seen"]
+    for state, expected in (("PENDING_DELETION", "NOT_CHECKED"), ("DELETED", "NOT_FOUND")):
+        monkeypatch.setitem(INSTANCES["us-ashburn-1"][WEB][0], "state", state)
+        scan(svc)
+        row = open_keys(sink)[key]
+        assert row["summary"]["lifecycle"] == state
+        assert row["first_seen"] == first
+        assert row["state"] == expected and not row["resolved_at"]
+        active, _ = sink.repos.findings.list(sink.tid, rule="NET-001", confirmed_open=True)
+        assert key not in {item["fkey"] for item in active}
+        assert key not in open_keys(sink, "RESOLVED")
+
+
 def test_scan_check_finding_never_replaces_a_scanned_resource(sink):
     bucket = {"id": "ocid1.bucket.oc1..b", "name": "b", "resource_type": "object_storage_bucket",
               "compartment_id": ROOT_TENANCY, "region": "us-ashburn-1"}

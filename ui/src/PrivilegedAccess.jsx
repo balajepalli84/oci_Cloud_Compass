@@ -1,3 +1,4 @@
+import ResizableTable from "./ResizableTable.jsx";
 import React,{useEffect,useMemo,useState} from "react";
 import {indexAccess} from "./accessPaths.mjs";
 import ActionButton, { Pending } from "./ActionButton.jsx";
@@ -41,9 +42,9 @@ function History({api,profile,direction,query}) {
   const rows=(result.rows || []).filter(r=>!credentialView || /credential|token|apikey|signingkey|password|secret/i.test([r.event_name,r.operation,r.label].join(" ").replace(/[ _-]/g,"")));
   return <div>{result.loading ? <p>Loading Audit activity…</p> : result.error ? <p role="alert">{result.error}</p> :
     !rows.length ? <p className="mute">{credentialView?"No credential operations on this page.":query?.live?"No matching OCI Audit events for this day and region.":"No matching events in retained Compass Audit activity."}</p> :
-    <table className="dt"><thead><tr><th>Time</th><th>Activity</th><th>Actor</th><th>Resource</th><th>Region</th><th>Response</th></tr></thead>
+    <ResizableTable layout="access-activity" className="dt"><thead><tr><th>Time</th><th>Activity</th><th>Actor</th><th>Resource</th><th>Region</th><th>Response</th></tr></thead>
     <tbody>{rows.map((r,i)=><tr key={i}><td>{dateText(r.event_time)}</td><td>{r.event_name || r.label || r.operation}</td>
-    <td><OcidText value={r.actor?.principal_name || r.actor?.principal_id || "Unavailable"}/></td><td><OcidText value={r.resource?.name || r.resource?.id}/></td><td>{r.region}</td><td>{r.status || "—"}</td></tr>)}</tbody></table>}
+    <td><OcidText value={r.actor?.principal_name || r.actor?.principal_id || "Unavailable"}/></td><td><OcidText value={r.resource?.name || r.resource?.id}/></td><td>{r.region}</td><td>{r.status || "—"}</td></tr>)}</tbody></ResizableTable>}
     {result.next && <ActionButton className="btn ghost" working="Loading…" onClick={more}>Older activity</ActionButton>}</div>;
 }
 
@@ -194,7 +195,7 @@ function Prices({api}) {
     <summary>OCI public compute prices (USD)</summary>{error && <p role="alert">{error}</p>}
     {prices && <><p>Pay-as-you-go rates as of {prices.as_of}. <a href="https://www.oracle.com/cloud/price-list/" target="_blank" rel="noreferrer">Oracle price list</a></p>
       <input aria-label="Find a compute price" placeholder="Search shape or SKU" value={query} onChange={e=>setQuery(e.target.value)}/>
-      <div style={{maxHeight:230,overflow:"auto"}}><table className="dt"><tbody>{prices.rates.filter(r=>(r.name+r.sku).toLowerCase().includes(query.toLowerCase())).map(r=><tr key={r.sku}><td>{r.name}</td><td>{r.sku}</td><td>USD {r.usd} / {r.unit}</td></tr>)}</tbody></table></div></>}
+      <div style={{maxHeight:230,overflow:"auto"}}><ResizableTable layout="prices" className="dt"><thead><tr><th>Service</th><th>SKU</th><th>Price</th></tr></thead><tbody>{prices.rates.filter(r=>(r.name+r.sku).toLowerCase().includes(query.toLowerCase())).map(r=><tr key={r.sku}><td>{r.name}</td><td>{r.sku}</td><td>USD {r.usd} / {r.unit}</td></tr>)}</tbody></ResizableTable></div></>}
     </details>;
 }
 
@@ -304,8 +305,8 @@ export function PrivilegedAccess({api,Table,Drawer,ResourceTimeline,changeOverri
   }
   return <section className="privileged-view"><h2>Privileged Access</h2>{error && <p role="alert">{error}</p>}
     <details className="card"><summary>What gets flagged?</summary><ul>
-      <li>Identity domain administrators, confidential applications with that role, and tenancy-wide administrators or policy managers.</li>
-      <li>Confidential application secrets with a missing rotation date or a confirmed rotation more than 90 days ago.</li>
+      <li>Identity domain administrators, confidential applications with verified administrative roles, and tenancy-wide administrators or policy managers.</li>
+      <li>Privileged application secrets with a missing rotation date or a confirmed rotation more than 90 days ago.</li>
       <li>Policies that admit or endorse cross-tenancy access.</li>
       <li>Successful Audit changes in the past 30 days: a KMS key was disabled, KMS or cross-tenancy access changed, a quota increased or a restriction was removed, or a service limit increase was requested.</li>
       <li>Successful service limit increases requested in the past 90 days, with previous and approved values.</li>
@@ -318,10 +319,10 @@ export function PrivilegedAccess({api,Table,Drawer,ResourceTimeline,changeOverri
       {section!=="All items" && <span className="access-state attention">{section}</span>}
       {(section!=="All items" || priorityFilter || statusFilter!=="All" || search) && <button className="btn ghost" onClick={clearFilters}>Clear all</button>}
     </div>
-    <div className="access-switch" aria-label="Review status">{["All","Attention Needed","Granted",rejectedTab].map(s=><button type="button" aria-pressed={statusFilter===s} onClick={()=>setStatusFilter(s)} key={s}>{s} <b>{items.filter(p=>s==="All" || status(p)===s).length}</b></button>)}</div>
+    {(!records || !eventsReady || !reviewReady) ? <p role="status">{error ? "Review counts incomplete" : "Loading review counts…"}</p> : <div className="access-switch" aria-label="Review status">{["All","Attention Needed","Granted",rejectedTab].map(s=><button type="button" aria-pressed={statusFilter===s} onClick={()=>setStatusFilter(s)} key={s}>{s} <b>{items.filter(p=>s==="All" || status(p)===s).length}</b></button>)}</div>}
     <Table extraFilters={searchFilters} savedView={savedView && {...savedView,values:{...savedView.values,section,priorityFilter,statusFilter},apply:v=>{
       savedView.apply(v);setSection(v.section||"All items");setPriorityFilter(v.priorityFilter||"");setStatusFilter(v.statusFilter||"All");}}} rows={items.filter(p=>statusFilter==="All" || status(p)===statusFilter)}
-      defaultSort={{key:"lastUpdated",dir:-1}} cols={cols} q={search} onRow={open} loading={!records && !error}
+      defaultSort={{key:"lastUpdated",dir:-1}} cols={cols} q={search} onRow={open} loading={(!records || !eventsReady || !reviewReady) && !error}
       rowText={p=>[p.resource_id,p.id,p.compartment,compartmentPath(p),p.domain,p.actor].filter(Boolean).join(" ")} />
     {selected && <Drawer wide dismissOutside onClose={()=>setSelected(null)}>
     <h2><OcidText value={selected.name}/>{disabledSuffix(selected)}</h2><p>{selected.kind} · <strong>{statusLabel(selected)}</strong></p>

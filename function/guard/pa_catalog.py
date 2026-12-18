@@ -3,13 +3,23 @@
 LEGACY_IDS = {"PA-1.1": "HRA-1.1", "PA-1.2": "HRA-1.2"}
 CURRENT_IDS = {old: new for new, old in LEGACY_IDS.items()}
 
+# OCI also marks sign-in, self-service and viewer roles as adminRole.
+# Match a domain's role ID against this narrower set of administrative roles.
+DOMAIN_ADMIN = "Identity Domain Administrator"
+ELEVATED_APP_ROLES = frozenset({
+    DOMAIN_ADMIN, "Security Administrator", "User Administrator", "User Manager",
+    "Application Administrator", "Named Application Administrator", "Help Desk Administrator",
+    "Approval Workflow Administrator", "Kerberos Administrator", "DB Administrator",
+    "Digitalid Admin", "ServiceAdministrator", "AG_Administrator",
+})
+
 CATALOG = [
-    ("PA-1.1", "Identity domain administrators", "Daily configuration scan", "Active identity domains, administrator users and groups, and confidential OAuth applications.", "Queries each domain's home endpoint, resolves Identity Domain Administrator memberships and inventories confidential client applications for rotation review.", "identities"),
+    ("PA-1.1", "Identity domain administrators", "Daily configuration scan", "Identity domain administrators and confidential applications with elevated administrative roles.", "Resolves Identity Domain Administrator memberships and matches application grants to recognized administrative role IDs in each domain.", "identities"),
     ("PA-1.2", "Tenancy administrators and privileged policies", "Daily configuration scan", "Administrators, tenancy-wide resource and policy managers, cross-tenancy policies and approved limit increases.", "Matches IAM statements with identity-domain groups and their users. Also reads successful service limit increases from the last 90 days.", "identities"),
     ("PA-1.3", "Cross-tenancy policy changes", "OCI Audit delivery", "Successful create, update and delete operations affecting cross-tenancy policy statements.", "Compares previous and current policy statements for Admit or Endorse grants.", "audit"),
     ("PA-1.4", "KMS key and access changes", "OCI Audit delivery", "Disabled keys and changes to IAM policy statements granting key or vault access.", "Matches successful DisableKey operations and compares changed IAM statements for KMS permissions.", "audit"),
     ("PA-1.5", "Quota and service limit changes", "OCI Audit delivery", "Quota increases, removed quota restrictions and service limit increase requests.", "Compares previous and current quota statements and matches successful limit request events.", "audit"),
-    ("PA-1.6", "Confidential application secret age", "Daily inventory and OCI Audit delivery", "Role-bearing confidential applications with a missing rotation date or a confirmed rotation at least 90 days old.", "Matches successful secret-regeneration events to application IDs. The portal evaluates age from the saved Audit timestamp.", "rotation"),
+    ("PA-1.6", "Confidential application secret age", "Daily inventory and OCI Audit delivery", "Privileged confidential applications with a missing rotation date or a confirmed rotation at least 90 days old.", "Matches successful secret-regeneration events to application IDs. The portal evaluates age from the saved Audit timestamp.", "rotation"),
     ("PA-1.7", "Unusual service spending", "FinOps cache refresh", "OCI services whose daily USD cost increased by more than $50 within a tenancy.", "Compares OCI FOCUS effective costs across UTC billing days and lists changes by compartment and region in Anomaly Activity.", "cost"),
 ]
 

@@ -53,6 +53,10 @@ resource "oci_nosql_table" "history_rows" {
   lifecycle {
     prevent_destroy = true
   }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }
 
 resource "oci_nosql_index" "history_rows" {
@@ -65,5 +69,14 @@ resource "oci_nosql_index" "history_rows" {
     content {
       column_name = keys.value
     }
+  }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
+  provisioner "local-exec" {
+    when       = destroy
+    command    = "sleep 16"
+    on_failure = continue
   }
 }

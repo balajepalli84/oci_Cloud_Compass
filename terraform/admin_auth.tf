@@ -5,7 +5,7 @@
 #        -> client secret in OCI Vault -> read by the gateway through a dynamic group + policy
 #        -> second deployment at /admin with TOKEN_AUTHENTICATION + an OAUTH2 failure policy (cookie session)
 #
-# All domain users can sign in. The Function authorizes changes using the signed group claim.
+# Group-restricted apps require assignment. Functions also verify membership on every route.
 
 locals {
   admin_create_app    = local.admin_enabled && var.admin_create_app
@@ -18,6 +18,9 @@ locals {
   admin_host          = local.admin_enabled ? oci_apigateway_gateway.viewer[0].hostname : ""
   admin_paths         = ["/admin/", "/admin", "/admin/api/health", "/admin/api/data", "/admin/api/admin/rules", "/admin/api/admin/versions", "/admin/api/admin/whoami"]
   admin_api_routes    = { "/api/admin/{route}" = ["GET", "POST", "PUT"] }
+
+  portal_group    = local.admin_domain_access ? "" : trimspace(var.admin_group_name)
+  portal_group_id = local.portal_group == "" ? "" : try(data.oci_identity_domains_groups.admin[0].groups[0].id, "")
 
   admin_original_client_id      = local.admin_create_app ? oci_identity_domains_app.admin[0].name : var.admin_client_id
   admin_original_secret_id      = local.admin_create_app ? oci_vault_secret.admin_client[0].id : var.admin_client_secret_id
@@ -33,7 +36,7 @@ data "oci_identity_domains_groups" "admin" {
   provider      = oci.home
   count         = local.admin_create_app && var.admin_group_name != "" ? 1 : 0
   idcs_endpoint = local.admin_domain
-  group_filter  = "displayName eq \"${var.admin_group_name}\""
+  group_filter  = "displayName eq ${jsonencode(var.admin_group_name)}"
 }
 
 resource "oci_identity_domains_group" "compass_admins" {
@@ -69,7 +72,7 @@ resource "oci_identity_domains_app" "admin" {
   post_logout_redirect_uris = ["https://${local.admin_host}/viewer/signed-out"]
   show_in_my_apps           = false
   # The Function authorizes writes using the signed group claim.
-  allow_access_control = false
+  allow_access_control = !local.admin_domain_access && var.admin_group_name != ""
 
   lifecycle {
     ignore_changes = [schemas] # Identity Domains adds its application extension schemas on creation.
@@ -78,7 +81,7 @@ resource "oci_identity_domains_app" "admin" {
       error_message = "For full administrator access, select an Identity Domain group. For domain-wide review access, enable admin_domain_wide_access."
     }
     precondition {
-      condition     = var.admin_group_name == "" || try(length(data.oci_identity_domains_groups.admin[0].groups) > 0, false)
+      condition     = var.admin_group_name == "" || try(length(data.oci_identity_domains_groups.admin[0].groups) == 1, false)
       error_message = "Group ${var.admin_group_name} was not found in the Identity Domain (admin_group_name is the group's display name)."
     }
   }
@@ -254,6 +257,11 @@ resource "oci_apigateway_deployment" "admin" {
         backend {
           type = "HTTP_BACKEND"
           url  = sensitive("https://objectstorage.${var.region}.oraclecloud.com${oci_objectstorage_preauthrequest.dashboard[routes.key].access_uri}")
+          # Explicit defaults prevent zero-valued timeouts when an existing
+          # Function route changes to an HTTP backend during an upgrade.
+          connect_timeout_in_seconds = 60
+          read_timeout_in_seconds    = 10
+          send_timeout_in_seconds    = 10
         }
         response_policies {
           header_transformations {

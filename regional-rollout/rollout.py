@@ -10,21 +10,32 @@ from pathlib import Path
 ACTIVE = {"ACCEPTED", "IN_PROGRESS", "CANCELING"}
 
 
-def additive_plan(log):
-    # Strip Terraform terminal coloring before reading its final summary.
-    log = re.sub(r"\x1b\[[0-9;]*m", "", log)
-    counts = re.findall(r"\bPlan:\s*(\d+) to add,\s*(\d+) to change,\s*(\d+) to destroy\.", log)
-    if counts:
-        return counts[-1][1:] == ("0", "0")
-    return "No changes. Your infrastructure matches the configuration." in log
+def _changes(plan):
+    """Reject missing, incompatible or incomplete plans before any child Apply."""
+    if (not isinstance(plan, dict) or not re.fullmatch(r"1\.\d+", str(plan.get("format_version")))
+            or plan.get("errored") or plan.get("complete", True) is not True
+            or plan.get("deferred_changes") or not isinstance(plan.get("resource_changes"), list)):
+        return None
+    changes = plan["resource_changes"]
+    if not all(isinstance(r, dict) and isinstance(r.get("change"), dict)
+               and isinstance(r.get("address"), str) and r["address"] for r in changes):
+        return None
+    return changes
+
+
+def additive_plan(plan):
+    changes = _changes(plan)
+    return changes is not None and all(r["change"].get("actions") in (["create"], ["no-op"], ["read"])
+                                       for r in changes)
 
 
 def failed_relay_plan(plan):
     """Allow one failed relay replacement alongside ordinary first-deploy additions."""
-    if not str(plan.get("format_version", "")).startswith("1."):
+    changes = _changes(plan)
+    if changes is None:
         return False
     replacements = []
-    for resource in plan.get("resource_changes", []):
+    for resource in changes:
         change = resource.get("change", {})
         actions = change.get("actions")
         if actions in (["create"], ["no-op"], ["read"]):
@@ -147,11 +158,12 @@ class Rollout:
             plan = self.rm("job", "create-plan-job", "--stack-id", stack,
                            "--display-name", "Compass plan " + region, "--freeform-tags", tags)
             self.wait(plan["id"])
-            log = self.rm("job", "get-job-logs-content", "--job-id", plan["id"])
-            recovering = attempt or not additive_plan(log)
+            # OCI copies the JSON plan asynchronously after job completion.
+            time.sleep(1)
+            details = self.rm("job", "get-job-tf-plan", "--job-id", plan["id"],
+                              "--tf-plan-format", "JSON", "--file", "-")
+            recovering = attempt or not additive_plan(details)
             if recovering:
-                details = self.rm("job", "get-job-tf-plan", "--job-id", plan["id"],
-                                  "--tf-plan-format", "JSON", "--file", "-")
                 if not failed_relay_plan(details):
                     raise RuntimeError("Automatic recovery cannot apply this child plan. Review " + plan["id"])
                 print(region + ": replacing the failed audit relay and completing its registration", flush=True)

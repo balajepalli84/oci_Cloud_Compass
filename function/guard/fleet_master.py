@@ -15,7 +15,12 @@ class Conflict(ValueError):
 class FleetStore:
     def __init__(self, ctx):
         import oci
-        self.client = ctx.client(oci.nosql.NosqlClient)
+        from .db.backend import selected_mysql
+        if selected_mysql():
+            from .db.mysql_rows import Rows
+            self.client = Rows()
+        else:
+            self.client = ctx.client(oci.nosql.NosqlClient)
         self.prefix = os.environ["FLEET_PREFIX"]
         self.compartment = os.environ["DATA_COMPARTMENT"]
 

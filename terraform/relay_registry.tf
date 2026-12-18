@@ -6,6 +6,8 @@ resource "oci_objectstorage_bucket" "relay_registry" {
   name           = "${local.prefix}-audit-registry"
   access_type    = "NoPublicAccess"
   freeform_tags  = var.freeform_tags
+
+  lifecycle { prevent_destroy = true }
 }
 
 resource "oci_objectstorage_object" "relay_core" {

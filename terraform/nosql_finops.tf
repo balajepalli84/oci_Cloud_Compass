@@ -38,4 +38,8 @@ resource "oci_nosql_table" "finops_charges" {
   lifecycle {
     prevent_destroy = true
   }
+  provisioner "local-exec" {
+    command    = "sleep 16"
+    on_failure = continue
+  }
 }

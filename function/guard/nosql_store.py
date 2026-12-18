@@ -82,6 +82,10 @@ class NoSqlStore:
         return self._client()
 
     def _client(self, region=None):
+        from .db.backend import selected_mysql
+        if selected_mysql():
+            from .db.mysql_rows import Rows
+            return Rows()
         return self.ctx.client(oci.nosql.NosqlClient, region, retry_strategy=NOSQL_RETRY,
                                circuit_breaker_strategy=oci.circuit_breaker.NoCircuitBreakerStrategy())
 

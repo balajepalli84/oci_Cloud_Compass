@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from .changes import parse_ts
 from .db import keys
 
-from .pa_catalog import LEGACY_IDS, PRIORITIES
+from .pa_catalog import ELEVATED_APP_ROLES, LEGACY_IDS, PRIORITIES
 
 RULES = tuple(LEGACY_IDS)
 ALERTS = "privileged-access/policy-alerts.json"
@@ -27,9 +27,11 @@ def inventory_key(rule):
 
 
 def has_privileged_profile(profile):
-    return (profile["kind"] != "Confidential application" or bool(profile.get("application_roles"))
-            or any(grant.get("role_id") or grant.get("access") == "Identity Domain Administrator"
-                   for grant in profile.get("grants", [])))
+    if profile["kind"] != "Confidential application":
+        return True
+    # A client secret, scope, or arbitrary role ID is not evidence of privilege.
+    return any(grant.get("access") in ELEVATED_APP_ROLES
+               for grant in profile.get("grants", []))
 
 
 def publish_profiles(store, rule, run, findings):
@@ -51,6 +53,7 @@ def publish_profiles(store, rule, run, findings):
         if policy or p["kind"] == "Policy":
             grant["policy_id"] = policy or identity
         p["grants"].append(grant)
+    profiles = {rid: p for rid, p in profiles.items() if has_privileged_profile(p)}
     key = inventory_key(rule)
     from .alert_hub import access_diff, flush_access
     for _ in range(5):

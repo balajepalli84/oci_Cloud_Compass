@@ -5,6 +5,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import oci
+import oci.database
 
 from .common import GONE, config_hits, days_until, has_tag, metadata_hits, parse_time
 from .registry import Violation, resource, scan, setting
@@ -160,12 +161,16 @@ def check_cp_9_3(db, ctx):
     if db.get("lifecycle_state") in GONE:
         return
     client = ctx.client(oci.database.DatabaseClient, region=db.get("region"))
-    for database in ctx.list_all(client.list_databases, compartment_id=db["compartment_id"], system_id=db["id"]):
-        config = database.db_backup_config
-        if database.lifecycle_state == "AVAILABLE" and not (config and config.auto_backup_enabled):
-            yield Violation(f"Database {database.db_name} on DB system {db['name']} has no automatic backups",
-                            check=database.id, details={"database": database.db_name, "database_id": database.id,
-                                                        "auto_backup_enabled": config.auto_backup_enabled if config else None})
+    homes = ctx.list_all(client.list_db_homes, compartment_id=db["compartment_id"], db_system_id=db["id"])
+    for home in homes:
+        if home.lifecycle_state in GONE:
+            continue
+        for database in ctx.list_all(client.list_databases, compartment_id=db["compartment_id"], db_home_id=home.id):
+            config = database.db_backup_config
+            if database.lifecycle_state == "AVAILABLE" and not (config and config.auto_backup_enabled):
+                yield Violation(f"Database {database.db_name} on DB system {db['name']} has no automatic backups",
+                                check=database.id, details={"database": database.db_name, "database_id": database.id,
+                                                            "auto_backup_enabled": config.auto_backup_enabled if config else None})
 
 
 @resource("CP-6.1", "object_storage_bucket")

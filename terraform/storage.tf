@@ -7,6 +7,8 @@ resource "oci_objectstorage_bucket" "config" {
   versioning     = "Enabled" # keep history of rule changes
   freeform_tags  = var.freeform_tags
   defined_tags   = var.defined_tags
+
+  lifecycle { prevent_destroy = true }
 }
 
 resource "oci_objectstorage_bucket" "findings" {
@@ -18,6 +20,8 @@ resource "oci_objectstorage_bucket" "findings" {
   versioning     = "Disabled"
   freeform_tags  = var.freeform_tags
   defined_tags   = var.defined_tags
+
+  lifecycle { prevent_destroy = true }
 }
 
 # WORM history: immutable configuration change records. OCI does not allow retention rules together with
@@ -49,6 +53,8 @@ resource "oci_objectstorage_bucket" "history" {
   }
 
   lifecycle {
+    prevent_destroy = true
+
     precondition {
       condition     = var.history_lock_time == "" ? true : timecmp(var.history_lock_time, timeadd(timestamp(), "480h")) <= 0 # ?: only evaluates the chosen branch; || would call timecmp("") and fail
       error_message = "history_lock_time must be no more than 20 days from now (and OCI requires at least 14 days when the lock is first set)."
@@ -79,6 +85,8 @@ resource "oci_objectstorage_bucket" "audit" {
   }
 
   lifecycle {
+    prevent_destroy = true
+
     precondition {
       condition     = var.audit_lock_time == "" ? true : timecmp(var.audit_lock_time, timeadd(timestamp(), "480h")) <= 0 # ?: only evaluates the chosen branch; || would call timecmp("") and fail
       error_message = "audit_lock_time must be no more than 20 days from now (and OCI requires at least 14 days when the lock is first set)."
@@ -86,7 +94,7 @@ resource "oci_objectstorage_bucket" "audit" {
   }
 }
 
-# Holds the scanner archive (function code + vendored dependencies) that the functions are created from.
+# Preserve the immutable journal of NoSQL changes across upgrades.
 resource "oci_objectstorage_bucket" "table_audit" {
   count          = local.use_nosql ? 1 : 0
   compartment_id = var.compartment_ocid
@@ -103,6 +111,8 @@ resource "oci_objectstorage_bucket" "table_audit" {
       time_unit   = "DAYS"
     }
   }
+
+  lifecycle { prevent_destroy = true }
 }
 
 resource "oci_objectstorage_bucket" "code" {
@@ -257,6 +267,8 @@ resource "oci_objectstorage_bucket" "custom" {
   }
 
   lifecycle {
+    prevent_destroy = true
+
     precondition {
       condition     = var.custom_lock_time == "" ? true : timecmp(var.custom_lock_time, timeadd(timestamp(), "480h")) <= 0
       error_message = "custom_lock_time must be no more than 20 days from now (and OCI requires at least 14 days when the lock is first set)."

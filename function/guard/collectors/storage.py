@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import oci
 
-from .base import Collector, IGNORED_STATES, g, list_all, register
+from .base import Collector, g, list_all, register
 
 
 @register
@@ -109,7 +109,7 @@ class BlockVolume(_VolumeBase):
                     if a.lifecycle_state in ("ATTACHED", "ATTACHING")}
         out = []
         for v in list_all(bs.list_volumes, compartment_id=comp.id):
-            if v.lifecycle_state in IGNORED_STATES:
+            if self.skip_deletion(v):
                 continue
             pol = self._backup_assigned(bs, v.id)
             out.append(self.make(
@@ -138,7 +138,7 @@ class BootVolume(_VolumeBase):
                                                             availability_domain=ad, compartment_id=comp.id)
                         if a.lifecycle_state in ("ATTACHED", "ATTACHING")}
             for v in list_all(bs.list_boot_volumes, availability_domain=ad, compartment_id=comp.id):
-                if v.lifecycle_state in IGNORED_STATES:
+                if self.skip_deletion(v):
                     continue
                 pol = self._backup_assigned(bs, v.id)
                 out.append(self.make(

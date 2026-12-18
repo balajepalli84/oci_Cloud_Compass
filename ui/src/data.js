@@ -232,7 +232,7 @@ async function getPart(qs, current, timeout, signal = timeout ? AbortSignal.time
     }
     return await r.json();
   } catch (error) {
-    if (signal?.aborted) throw new Error("Findings took too long to load. Select Refresh to retry.");
+    if (signal?.aborted) throw Object.assign(new Error("Findings took too long to load. Select Refresh to retry."), {timedOut:true});
     throw error;
   }
 }
@@ -449,6 +449,17 @@ export async function loadFindingByKey(key) {
   return historyFinding(data.current[0], data.rules, data.manual);
 }
 
+// Retry the same read once. Never advance the cursor on a failed request.
+async function readFindingPage(query, current) {
+  try {
+    return await getPart(query, current, FINDINGS_REQUEST_MS);
+  } catch (error) {
+    if (!current() || !(error.timedOut || error instanceof TypeError ||
+        [408, 502, 503, 504].includes(error.status))) throw error;
+    return getPart(query, current, FINDINGS_REQUEST_MS);
+  }
+}
+
 function fetchFindingHistory(days, publish, current, stream, findingLimit, findingSearch) {
   const rows = new Map(), manualStates = Object.create(null);
   const firstPage = findingSearch?.view ? HISTORY_PAGE_SIZE : FINDINGS_INITIAL_LIMIT;
@@ -487,7 +498,7 @@ function fetchFindingHistory(days, publish, current, stream, findingLimit, findi
         }
         let d;
         try {
-          d = await getPart(qs, () => current("findings"), FINDINGS_REQUEST_MS);
+          d = await readFindingPage(qs, () => current("findings"));
         } catch (error) {
           if (!error.invalidCursor || !cursor.page || restarted || !current("findings")) throw error;
           restarted = true;
@@ -514,11 +525,12 @@ function fetchFindingHistory(days, publish, current, stream, findingLimit, findi
           lastPublished = Date.now();
         }
       }
-      if (current("findings")) show("ready");
+      if (current("findings")) { show("ready"); return true; }
     } catch (error) {
       if (current("findings")) {
         if (progressive) show("error", error.message);
         else publish("findings", null, { state: "error", error: error.message });
+        return false;
       }
     }
   };

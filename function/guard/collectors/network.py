@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import oci
 
-from .base import (Collector, IGNORED_STATES, PROTOCOL_NAMES, PUBLIC_CIDRS, g, list_all,
+from .base import (Collector, PROTOCOL_NAMES, PUBLIC_CIDRS, g, list_all,
                    port_range, register)
 
 RULE_DOC = ("list of {source,source_type,protocol(tcp|udp|icmp|icmpv6|all),port_min,port_max,"
@@ -95,7 +95,7 @@ class InternetGateway(Collector):
             if e.status == 404:
                 return None
             raise
-        return None if i.lifecycle_state in IGNORED_STATES else self._build(i)
+        return None if self.skip_deletion(i) else self._build(i)
 
 
 @register
@@ -140,7 +140,7 @@ class SecurityList(Collector):
             if e.status == 404:
                 return None
             raise
-        return None if sl.lifecycle_state in IGNORED_STATES else self._build(sl)
+        return None if self.skip_deletion(sl) else self._build(sl)
 
 
 @register
@@ -173,13 +173,13 @@ class NetworkSecurityGroup(Collector):
     def list_in_compartment(self, comp):
         vn = self.client(oci.core.VirtualNetworkClient)
         return [self._build(vn, n) for n in list_all(vn.list_network_security_groups, compartment_id=comp.id)
-                if n.lifecycle_state not in IGNORED_STATES]
+                if not self.skip_deletion(n)]
 
     def get_one(self, rid: str):
         vn = self.client(oci.core.VirtualNetworkClient)
         try:
             n = vn.get_network_security_group(rid).data
-            return None if n.lifecycle_state in IGNORED_STATES else self._build(vn, n)   # _build lists the rules
+            return None if self.skip_deletion(n) else self._build(vn, n)   # _build lists the rules
         except oci.exceptions.ServiceError as e:
             if e.status == 404:      # deleted (or being deleted) since the event: not an error
                 return None

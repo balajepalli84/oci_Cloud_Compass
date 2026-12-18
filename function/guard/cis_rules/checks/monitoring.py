@@ -61,8 +61,9 @@ def check_4_1(ctx):
 @scan("4.2")
 def check_4_2(ctx):
     """At least one Notifications topic has an active subscription, in any subscribed region."""
-    for region in ctx.subscribed_regions():
-        if any(s["lifecycle_state"] == "ACTIVE" for s in sources.subscriptions(ctx, region)):
+    regions = sorted(ctx.subscribed_regions(), key=lambda r: r != ctx.home_region)
+    for region in regions:
+        if sources.has_active_subscription(ctx, region):
             return None
     return Violation("No Notifications topic has an active subscription in any region", resource_id=ctx.tenancy_id,
                      resource_name="root compartment", compartment_id=ctx.tenancy_id)
