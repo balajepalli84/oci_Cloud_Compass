@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {descendants,mergeNodes,combinePaths,resourceTypes,probes,publicPaths,auditPaths,pathKind,incidentPath,pathsFrom} from "../src/intelligence.mjs";
+import {filterChoices,descendants,mergeNodes,combinePaths,resourceTypes,probes,publicPaths,auditPaths,pathKind,incidentPath,pathsFrom} from "../src/intelligence.mjs";
 
 test("paths require a supported rule and keep audit actors separate from grantees",()=>{
   const item={rule:"AD-004",actor:{principal_name:"operator"},resource_name:"policy"};
@@ -43,4 +43,14 @@ test("one path retains its matching audit evidence and descendant membership",()
   assert.equal(rows[0].events.length,1);
   assert.ok(resourceTypes(rows[0]).includes("Subnet"));
   assert.deepEqual(probes(["TCP 0–65535","UDP 53","ICMP"]),["TCP 443","UDP 53"]);
+});
+
+test("filter pickers match names, full paths, identifiers and multiple words without changing order",()=>{
+  const items=[{label:"/Production/Web",value:"comp-a"},{label:"/Test/Web",value:"comp-b"},
+    {label:"Network security group",value:"NSG"},{label:"us-ashburn-1",value:"us-ashburn-1"},
+    {label:"TCP 443",value:"TCP 443"}];
+  for(const [q,expected] of [[" web PROD ",[0]],["comp-b",[1]],["sec group",[2]],["ASH",[3]],["44",[4]],["web",[0,1]],["none",[]]]){
+    assert.deepEqual(filterChoices(items,q),expected.map(i=>items[i]));
+  }
+  assert.deepEqual(filterChoices(items," "),items);
 });

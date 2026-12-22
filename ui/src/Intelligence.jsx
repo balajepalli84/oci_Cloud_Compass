@@ -1,8 +1,71 @@
 import React,{useState,useEffect,useMemo} from "react";
-import {publicPaths,auditPaths,incidentActor,resourceId,pathKind,descendants,mergeNodes,combinePaths,resourceTypes,probes} from "./intelligence.mjs";
+import {filterChoices,publicPaths,auditPaths,incidentActor,resourceId,pathKind,descendants,mergeNodes,combinePaths,resourceTypes,probes} from "./intelligence.mjs";
 import "./intelligence.css";
 
 const bookmarks=new Set();
+function SearchPicker({label,hint,value,options,onPick}) {
+  const id=React.useId();
+  const list=React.useRef(null);
+  const [query,setQuery]=useState(null);
+  const [cursor,setCursor]=useState(0);
+  const open=query!==null;
+  const current=options.find(o=>o.value===value)?.label||value;
+  const matches=open?filterChoices(options,query):[];
+  const active=Math.min(cursor,matches.length-1);
+  function start(){
+    if(open)return;
+    setCursor(Math.max(0,options.findIndex(o=>o.value===value)));
+    setQuery("");
+  }
+  function pick(option){
+    if(!option)return;
+    setQuery(null);
+    if(option.value!==value)onPick(option.value);
+  }
+  useEffect(()=>{
+    if(!open||active<0)return;
+    const el=list.current, row=el?.children[active];
+    if(!row)return;
+    if(row.offsetTop<el.scrollTop)el.scrollTop=row.offsetTop;
+    else if(row.offsetTop+row.offsetHeight>el.scrollTop+el.clientHeight)
+      el.scrollTop=row.offsetTop+row.offsetHeight-el.clientHeight;
+  },[open,active,query]);
+  function keys(e){
+    if(e.nativeEvent.isComposing)return;
+    if(e.key==="Escape"&&open){
+      e.preventDefault();e.stopPropagation();setQuery(null);
+    }else if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      e.preventDefault();e.stopPropagation();
+      if(!open)start();
+      else setCursor(Math.max(0,Math.min(matches.length-1,active+(e.key==="ArrowDown"?1:-1))));
+    }else if(e.key==="Enter"){
+      e.preventDefault();e.stopPropagation();
+      if(open)pick(matches[active]);else start();
+    }
+  }
+  return <div className="ap-picker">
+    <label htmlFor={id}>{label}{hint}</label>
+    <div className="ap-field">
+      <input id={id} role="combobox" aria-label={label} autoComplete="off" spellCheck={false}
+        aria-expanded={open} aria-autocomplete="list" aria-controls={open?id+"-list":undefined}
+        aria-activedescendant={open&&active>=0?id+"-"+active:undefined}
+        title={current} placeholder={"Search "+label.toLowerCase()+"…"} value={open?query:current}
+        onFocus={start} onClick={start} onBlur={()=>setQuery(null)} onKeyDown={keys}
+        onChange={e=>{setCursor(0);setQuery(e.target.value)}}/>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeWidth="1.8">
+        <circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/>
+      </svg>
+      {open&&<div className="ap-options" ref={list} id={id+"-list"} role="listbox" aria-label={label}>
+        {matches.map((option,i)=><div role="option" id={id+"-"+i} key={option.value}
+          aria-selected={option.value===value} data-active={active===i}
+          onMouseDown={e=>e.preventDefault()} onClick={()=>pick(option)}>{option.label}</div>)}
+        {!matches.length&&<small role="status">No matches. Try another search.</small>}
+      </div>}
+    </div>
+  </div>
+}
+const pickerOption=value=>({label:value,value});
+
 const stamp=s=>s&&Number.isFinite(Date.parse(s))?new Date(s).toLocaleString():"Time unavailable";
 const glyphs={
   globe:"M2 12h20M12 2a10 10 0 1 0 .01 0M12 2q-9 10 0 20 9-10 0-20",
@@ -59,7 +122,7 @@ function Reachability({api,region,vnic,traffic}){
   const busy=["PENDING","STARTING"].includes(result?.status);
   const labels={REACHABLE:"Route allowed",UNREACHABLE:"Route blocked",INDETERMINATE:"Inconclusive",PRIVATE:"No primary public IP"};
   return <section className="ap-check">
-    {options.length>1?<select aria-label="Protocol and port" value={flow} onChange={e=>setChoice(e.target.value)}>{options.map(t=><option key={t}>{t}</option>)}</select>:<small>{flow}</small>}
+    {options.length>1?<SearchPicker label="Protocol and port" options={options.map(pickerOption)} value={flow} onPick={setChoice}/>:<small>{flow}</small>}
     <button disabled={busy} onClick={run}>{busy?"Analyzing…":result?.error?"Retry":result?"Check again":"Check reachability"}</button>
     <div aria-live="polite">
       {result&&<strong data-status={result.status}>{labels[result.status]||(!busy&&"Unverified")}</strong>}
@@ -203,16 +266,16 @@ function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
       <button className="ap-save" onClick={()=>{refresh(v=>v+1);load({});choose("")}}>↻ Refresh</button></div>
     <div className="ap-tools">
       {!resource&&<>
-        <label>Region<select aria-label="Region" value={area} onChange={e=>move({region:e.target.value})}>
-          {!options&&<option value="">All regions</option>}{regions.map(r=><option key={r}>{r}</option>)}
-        </select></label>
-        <label>Compartment{options?" · includes subcompartments":""}<select aria-label="Compartment" value={compartment} onChange={e=>move({scope:e.target.value})}>
-          {!options&&<option value="">All available compartments</option>}{scopesList.map(c=><option key={c.id} value={c.id}>{c.path==="/"?"Tenancy root":c.path}</option>)}
-        </select></label>
+        <SearchPicker label="Region" value={area} onPick={region=>move({region})}
+          options={[...(!options?[{value:"",label:"All regions"}]:[]),...regions.map(pickerOption)]}/>
+        <SearchPicker label="Compartment" hint={options?" · includes subcompartments":""} value={compartment}
+          onPick={scope=>move({scope})} options={[
+            ...(!options?[{value:"",label:"All available compartments"}]:[]),
+            ...scopesList.map(c=>({value:c.id,label:c.path==="/"?"Tenancy root":c.path||c.id}))
+          ]}/>
       </>}
-      <label>Resource type<select aria-label="Resource type" value={kind} onChange={e=>{setKind(e.target.value);choose("")}}>
-        <option value="">All resource types</option>{types.map(t=><option key={t}>{t}</option>)}
-      </select></label>
+      <SearchPicker label="Resource type" value={kind} onPick={value=>{setKind(value);choose("")}}
+        options={[{value:"",label:"All resource types"},...types.map(pickerOption)]}/>
       <button className="ap-save" aria-pressed={onlySaved} onClick={()=>showSaved(!onlySaved)}>{onlySaved?"★ Show all":"☆ Saved only"}</button>
     </div>
     <small>{rows.length} {rows.length===1?"path":"paths"}{graph.data&&" · "+graph.data.done+" of "+graph.data.total+" compartments checked"}

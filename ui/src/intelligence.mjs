@@ -141,3 +141,11 @@ export function probes(traffic){
   }
   return [...new Set(list)];
 }
+
+export function filterChoices(options,query){
+  const terms=query.trim().toLowerCase().split(/\s+/);
+  return options.filter(({label,value})=>{
+    const haystack=(label+" "+value).toLowerCase();
+    return terms.every(term=>haystack.includes(term));
+  });
+}
