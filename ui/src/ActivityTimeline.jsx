@@ -94,7 +94,7 @@ function ActionIcon({ name }) {
     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{actionIcons[name]}</svg>;
 }
 
-export default function ActivityTimeline({ event, events, onSelect, onCompartment, onResource, suppression, ignored, extraEvidence, linkedEvidence, configurationEvidence }) {
+export default function ActivityTimeline({ event, events, onSelect, onCompartment, onResource, suppression, ignored, extraEvidence, linkedEvidence, configurationEvidence, intelligence }) {
   const [compare, setCompare] = useState(false);
   const resource = event.resource || {};
   const region = resource.region || event.region;
@@ -132,6 +132,7 @@ export default function ActivityTimeline({ event, events, onSelect, onCompartmen
       <div><dt>{config ? (config.time_source === "audit" ? "Change time" : "Scan observation time") : "Event time"}</dt><dd><time dateTime={event.event_time}>{timeLabel(event.event_time, fullTime)}</time></dd></div>
       {event.source && <div><dt>Source</dt><dd>{sourceLabels[event.source] || event.source}</dd></div>}
     </dl>
+    {intelligence}
     {config ? <section className="card activity-detail-card">
       <div className="activity-detail-title"><h3>Configuration changes</h3></div>
       {configurationEvidence}

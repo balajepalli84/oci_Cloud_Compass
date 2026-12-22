@@ -1,3 +1,4 @@
+import {Intelligence} from "./Intelligence.jsx";
 import DependencyMap from "./DependencyMap.jsx";
 import {demoResources,drill} from "./dependencies.js";
 import ResizableTable from "./ResizableTable.jsx";
@@ -862,10 +863,11 @@ function ResourceDrawer({ r:original, resources, trackers, demo, allowMap, onClo
         <div><span>Ticket</span><strong>{tracker?.ticket||"None recorded"}</strong></div>
       </div>
       <div className="od"><div className="od-tabs">
-        {["Overview","Timeline","Findings",...(allowMap?["Dependencies","Configuration"]:[]),"Activity",...(allowMap?["Cost"]:[])].map(v=>
+        {["Overview","Timeline","Findings",...(allowMap?["Dependencies",...(!demo?["Attack Paths"]:[]),"Configuration"]:[]),"Activity",...(allowMap?["Cost"]:[])].map(v=>
           <button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}
       </div></div>
       {["Activity","Configuration","Cost"].includes(view)?<ResourcePanel key={r.id+view} r={r} view={view} demo={demo} loadHistory={loadHistory} scope={scope} path={original.compartment_path}/>:
+      allowMap&&!demo&&view==="Attack Paths"?<Intelligence key={r.id} api={adminApi} admin resource={r} region={original.region} scope={scope} path={original.compartment_path}/>:
       allowMap&&view==="Dependencies"?<DependencyMap api={adminApi} resource={r} scope={scope} path={original.compartment_path}
         region={original.region} demo={demo} choose={choose} details={()=>setView("Overview")}/>:<>
       {view==="Timeline"&&<section aria-label="Resource timeline">
@@ -922,6 +924,7 @@ const ChangeDrawer = ({ c, onClose, openResource, onSuppress }) => (
     <h2>{!c.resource.name || c.resource.name === c.resource.id ? "Configuration change" : <OcidText value={c.resource.name} />}</h2>
     <div className="mute">{c.resource.resource_type} · {c.resource.region} · {compLabel(c.resource.compartment_path)}</div>
     <div className="resource-ocid-line"><ResourceOcid id={c.resource.id} name={c.resource.name} region={c.resource.region} /></div>
+    {onSuppress&&<Intelligence key={c.change_id} api={adminApi} change={c} openResource={openResource}/>}
     <div className="tl"><ChangeItem c={c} /></div>
     <ActivityEvidence change={c} />
     <div className="row">
@@ -977,7 +980,7 @@ const ActivityDrawer = ({ a, original, onClose, openResource, changes = [], link
   </Drawer>;
 };
 
-function TimelineView({ a, original, events, onSelect, openCompartment, openResource, changes, ignored, categoryIgnores, onSaveIgnores }) {
+function TimelineView({ a, canInvestigate, original, events, onSelect, openCompartment, openResource, changes, ignored, categoryIgnores, onSaveIgnores }) {
   const mine = a.resource?.id ? changes.filter((c) => c.resource?.id === a.resource.id) : [];
   const c = a.linked_configuration || changeFor(a, mine);
   const id = a.identity || {};
@@ -992,7 +995,7 @@ function TimelineView({ a, original, events, onSelect, openCompartment, openReso
   </> : null;
   return <ActivityTimeline event={a} events={events} ignored={ignored} onSelect={onSelect} onCompartment={openCompartment} onResource={openResource}
       suppression={onSaveIgnores && <ActivityFieldSettings key={a.event_id} activity={original} current={categoryIgnores} onSave={onSaveIgnores} />}
-      extraEvidence={extraEvidence}
+      extraEvidence={extraEvidence} intelligence={onSaveIgnores&&<Intelligence key={a.event_id} api={adminApi} admin={canInvestigate} change={a}/>}
       linkedEvidence={c && <><p className="mute">{fmt(c.changed_at)}</p><ChangeValues change={c} ignored={ignored} /></>} />;
 }
 
@@ -1824,7 +1827,7 @@ export default function App() {
   };
   const tabs = [["overview", "Overview"], ["findings", "Findings"], ["resources", "Resources"], ["activity", "Activity"], ["timeline", "Timeline"]];
   if (live && finopsTabEndpoint()) tabs.push(["finops", "FinOps"]);
-  if (live && adminSettings()?.enabled) tabs.push(["advisor","Cloud Advisor"],["privileged","Privileged Access"],["anomalies","Anomaly Activity"]);
+  if (live && adminSettings()?.enabled) tabs.push(["advisor","Cloud Advisor"],["privileged","Privileged Access"],["anomalies","Anomaly Activity"],["investigations","Investigations"]);
   if (administrator) tabs.push(["admin","Admin"]);
   if (administrator && fleetEnabled) tabs.push(["fleet","Fleet"]);
   const selectTab = (next, exactResource = false) => {
@@ -1941,7 +1944,7 @@ export default function App() {
       {lastSrc && lastSrc.src !== "demo" && <ActionButton className="btn ghost" working="Refreshing…" disabled={busy} onClick={() => {
         if (!live) return onLoad(lastSrc.src, lastSrc.days);
         if (snapshotFindings) { setOverviewRefresh((current) => current + 1); return; }
-        if (tab === "advisor" || tab === "privileged" || tab === "anomalies") {setAccessRefresh(n=>n+1);return;}
+        if (tab === "advisor" || tab === "privileged" || tab === "anomalies" || tab === "investigations") {setAccessRefresh(n=>n+1);return;}
         if (exactId) {setManualRefresh(n=>n+1);return;}
         if (tab === "findings") return refreshFindings();
         if (tab === "overview") setOverviewRefresh((current) => current + 1);
@@ -1954,6 +1957,7 @@ export default function App() {
     {inFleet ? <Fleet api={adminApi} Drawer={Drawer}/> : tab==="advisor" ? <main><CloudAdvisor key={accessRefresh} api={adminApi} Drawer={Drawer} Table={DataTable} savedView={savedView} search={q}
       ResourceTimeline={ResourceTimeline} indexed={supportsIndexedHistory()} changeOverrides={changeOverrides} onActivity={setAct}
       onChange={setChange} onResource={openResourceById} trackers={trackers} onTrackerChanged={trackerChanged}/></main> : tab==="privileged" ? <main><PrivilegedAccess ResourceTimeline={ResourceTimeline} changeOverrides={changeOverrides} searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
+      : tab==="investigations" && live && adminSettings()?.enabled ? <main><Intelligence key={accessRefresh} api={adminApi} admin={administrator} search={q} openResource={openResourceById}/></main>
       : tab==="anomalies" ? <main><AnomalyActivity searchFilters={searchFilters} savedView={savedView} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
       : inFinOps ? <main><FinOps savedKey={target.has("cost")?null:savedView?.key} endpoint={finopsTabEndpoint()} /></main> : <main className={inTimeline ? "timeline-main" : undefined}>
       {tab !== "timeline" && <div className="category-bar"><label>Category <select aria-label="Category" value={category} onChange={(e) => { closeAll(); setCategory(e.target.value); }}>
@@ -1978,6 +1982,7 @@ export default function App() {
         {live && overviewError && <div className="err">{overviewError}</div>}
         {live && !overviewModel && !overviewError && <Loading variant="overview" what="Loading findings snapshot…" />}
         {(!live || overviewModel) && <OverviewTab snapshotAt={overview?.built_at} onCountSelection={()=>setCountSelection(true)} onAccess={live && adminSettings()?.enabled ? status=>{setAccessStatus(status);setQ("");selectTab("privileged");} : null} cisScan={overview?.cis_scan} m={live ? overviewModel : shown} sel={sel} setSel={setSel} matches={matches} go={openOverviewResults} />}
+        {live && adminSettings()?.enabled && <Intelligence key={overviewRefresh} api={adminApi} admin={administrator} overview openResource={openResourceById}/>}
       </>}
       
       
@@ -2021,12 +2026,13 @@ export default function App() {
             return <ActivityTimeline event={event} events={events} onSelect={onSelect} onCompartment={openCompartment} onResource={openResource}
               configurationEvidence={<>
                 {firstSeenByScan(change) && change.resource_created_at && <p className="mute">Created in OCI at {fmt(change.resource_created_at)}.</p>}
+                {live && adminSettings()?.enabled && <Intelligence key={change.change_id} api={adminApi} admin={administrator} change={change}/>}
                 <ChangeValues change={change} />
               </>} />;
           }
           const original = (rangedTimeline ? timelineData?.activity || [] : parts.activity).find((row) => row.event_id === event.event_id) || event;
           const selected = { ...categorizeActivity(original, ignoredFieldSet), linked_configuration: event.linked_configuration };
-          return <TimelineView a={selected} original={original} events={events} onSelect={onSelect} openCompartment={openCompartment}
+          return <TimelineView canInvestigate={administrator} a={selected} original={original} events={events} onSelect={onSelect} openCompartment={openCompartment}
             ignored={new Set(selected.ignoredMatches)} changes={timelineChanges} categoryIgnores={savedIgnoreFields}
             onSaveIgnores={live && adminSettings()?.enabled ? saveActivityFields : null} openResource={openResource} />;
         }} />}
