@@ -16,10 +16,7 @@ export function incidentActor(x) {
 export function incidentName(x) {
   return x.resource_name || resourceId(x) || x.resource_id || x.event_name || "Unknown resource";
 }
-export function matchesChange(item,change) {
-  return [change,...(change?.audit_events||[])].some(e=>e?.event_id && e.event_id===item.event_id);
-}
-export function pathsFrom(nodes,root) {
+export function pathIndex(nodes) {
   // Only follow explicit network membership, never transit through a VM into another subnet.
   const reverse=new Map(), byId=new Map(nodes.map(n=>[n.id,n]));
   for(const n of nodes) for(const parent of new Set(n.uses||[])){
@@ -28,6 +25,7 @@ export function pathsFrom(nodes,root) {
   }
   const next={"Security list":["Subnet"],"Network security group":["VNIC","Load balancer"],
     Subnet:["VNIC","Compute","Load balancer"],VNIC:["Compute"]};
+  return root=>{
   const result=[];
   function walk(id,path){
     const children=(reverse.get(id)||[]).filter(n=>next[byId.get(id)?.type]?.includes(n.type));
@@ -40,7 +38,9 @@ export function pathsFrom(nodes,root) {
   }
   walk(root,[]);
   return result;
+  };
 }
+export function pathsFrom(nodes,root){return pathIndex(nodes)(root)}
 export function incidentPath(x) {
   const kind=pathKind(x.rule), target=incidentName(x);
   if(kind==="Network")return [["Internet","Source range"],[target,"Ingress rule"]];
@@ -49,4 +49,34 @@ export function incidentPath(x) {
   if(x.rule==="AD-001")return [["Added member","Membership change"],[x.subject?.name||target,"Privileged group"]];
   if(x.rule==="AD-002")return [["New credential","Credential change"],[x.subject?.name||target,"Privileged user"]];
   return [];
+}
+
+export function publicPaths(nodes,resource){
+  const walk=pathIndex(nodes), byId=new Map(nodes.map(n=>[n.id,n])), out=[];
+  for(const rule of nodes){
+    if(!rule.publicIngress?.length)continue;
+    const vcn=rule.uses.map(k=>byId.get(k)).find(n=>n?.type==="VCN");
+    const all=walk(rule.id);
+    const routes=all.filter(row=>!resource||[rule,vcn,...row].some(n=>n?.id===resource.id));
+    if(resource&&!routes.length&&rule.id!==resource.id&&vcn?.id!==resource.id)continue;
+    for(const source of new Set(rule.publicIngress.map(r=>r.source))){
+      const traffic=rule.publicIngress.filter(r=>r.source===source).map(r=>r.traffic);
+      out.push({key:JSON.stringify([rule.id,source]),source,traffic,rule,vcn,routes,
+        target:rule.name,kind:"Network",live:true});
+    }
+  }
+  return out.sort((a,b)=>b.routes.length-a.routes.length);
+}
+
+export function auditPaths(rows,nodes,resource){
+  const walk=pathIndex(nodes), byId=new Map(nodes.map(n=>[n.id,n]));
+  return rows.filter(x=>pathKind(x.rule)).flatMap(item=>{
+    const id=resourceId(item),kind=pathKind(item.rule),rule=byId.get(id);
+    const vcn=rule?.uses.map(k=>byId.get(k)).find(n=>n?.type==="VCN");
+    const routes=kind==="Network"?walk(id).filter(row=>!resource||resource.id===id||resource.id===vcn?.id||row.some(n=>n.id===resource.id)):[];
+    if(resource&&resource.id!==id&&resource.id!==vcn?.id&&!routes.length)return [];
+    const [start,end]=incidentPath(item);
+    return [{key:incidentKey(item),item,source:start[0],target:end[0],rule,vcn,routes,kind,labels:[start[1],end[1]],
+      traffic:item.evidence?.filter(s=>typeof s==="string")||[]}];
+  });
 }

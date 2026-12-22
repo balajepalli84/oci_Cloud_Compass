@@ -73,3 +73,18 @@ def test_saved_inventory_filters_before_paging():
     sql, binds = db.query.call_args.args
     assert "res_cmp" in sql and "t.region = $region" in sql
     assert binds["region"] == "us-ashburn-1"
+
+
+def test_live_ingress_only_internet_wide_ingress_and_direction():
+    from guard.dependencies import _public_rules
+    def rule(src, direction="INGRESS"):
+        return Row(source=src, source_type="CIDR_BLOCK", direction=direction, protocol="6",
+                   tcp_options=Row(destination_port_range=Row(min=443, max=443)))
+    rules = [rule("::/0"), rule("10.0.0.0/8"), rule("0.0.0.0/0", "EGRESS")]
+    assert _public_rules(rules) == [{"source": "::/0", "traffic": "TCP 443"}]
+
+
+def test_live_paths_require_administrator():
+    for mode in ("scopes", "1"):
+        assert admin.serve(None, "GET", "/admin/api/admin/dependencies?exposure=" + mode,
+                           {"x-compass-role": "viewer"})[0] == 403

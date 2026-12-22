@@ -183,7 +183,79 @@ def _combine(data, reader, region, scope):
 
 
 
+def _public_rules(rules):
+    """Reuse the Audit detector's CIDR and port semantics, without returning raw OCI objects."""
+    from .network_exposure import coverage, merged
+    normalized = []
+    for rule in rules or []:
+        row = dict(source=rule.source, sourceType=rule.source_type or "CIDR_BLOCK",
+                   protocol=rule.protocol, direction=getattr(rule, "direction", "INGRESS"))
+        for proto in ("tcp", "udp"):
+            ports = getattr(getattr(rule, proto + "_options", None), "destination_port_range", None)
+            if ports:
+                row[proto + "Options"] = {"destinationPortRange": {"min": ports.min, "max": ports.max}}
+        normalized.append(row)
+    out = []
+    for (source, proto), spans in coverage(normalized).items():
+        label = {"6": "TCP", "17": "UDP", "all": "All protocols", "1": "ICMP", "58": "ICMPv6"}.get(proto, "IP " + proto)
+        for low, high in merged(spans):
+            port = str(low) if low == high else f"{low}–{high}"
+            out.append({"source": source, "traffic": f"{label} {port}" if proto in ("6", "17") else label})
+    return out
+
+
+def _group_edges(client, group_id):
+    edges, warnings = [], []
+    for operation in ("list_network_security_group_security_rules", "list_network_security_group_vnics"):
+        rows, page = [], None
+        try:
+            for _ in range(3):
+                res = getattr(client, operation)(group_id, limit=100, **({"page": page} if page else {}))
+                rows.extend(res.data)
+                page = res.next_page
+                if not page:
+                    break
+            if page:
+                warnings.append("NSG membership or rule results truncated.")
+        except (oci.exceptions.ServiceError, oci.exceptions.RequestException, TimeoutError):
+            warnings.append("Some NSG rules or memberships were unavailable.")
+        edges.append(rows)
+    return group_id, _public_rules(edges[0]), [v.vnic_id for v in edges[1]], warnings
+
+
+def _exposure(ctx, region, scope):
+    clients = {key: ctx.client(cls, region) for key, cls in [
+        ("compute", oci.core.ComputeClient), ("network", oci.core.VirtualNetworkClient),
+        ("lb", oci.load_balancer.LoadBalancerClient)]}
+    sources = [s for s in SOURCES if s[1] in {
+        "list_vcns", "list_subnets", "list_security_lists", "list_network_security_groups",
+        "list_instances", "list_vnic_attachments", "list_load_balancers"}]
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        results = list(pool.map(lambda s: _read(s, clients, scope), sources))
+        rows = {s[1]: r[0] for s, r in zip(sources, results)}
+        warnings = [w for _, w in results if w]
+        nodes = {n["id"]: n for n in _project(rows)["nodes"]}
+        for item in rows["list_security_lists"]:
+            if item.id in nodes:
+                nodes[item.id]["publicIngress"] = _public_rules(item.ingress_security_rules)
+        groups = [g.id for g in rows["list_network_security_groups"] if g.id in nodes]
+        if len(groups) > 20:
+            warnings.append("NSG rule and interface discovery limited to the first 20 groups.")
+        for gid, rules, members, issues in pool.map(lambda g: _group_edges(clients["network"], g), groups[:20]):
+            warnings.extend(issues)
+            nodes[gid]["publicIngress"] = rules
+            for vid in members:
+                if vid in nodes and gid not in nodes[vid]["uses"]:
+                    nodes[vid]["uses"].append(gid)
+    return {"nodes": list(nodes.values()), "warnings": sorted(set(warnings)),
+            "at": datetime.now(timezone.utc).isoformat()}
+
+
 def dependencies(ctx, params, reader=None):
+    if params.get("exposure") == "scopes":
+        tree = CompartmentTree.load(ctx)
+        return 200, {"regions": sorted(ctx.subscribed_regions()), "home": ctx.home_region,
+                     "root": tree.root_id, "scopes": [{"id": c.id, "path": c.path} for c in tree.by_id.values()]}
     region = params.get("region")
     if region not in ctx.subscribed_regions():
         return 400, {"error": "Select a subscribed region."}
@@ -191,4 +263,6 @@ def dependencies(ctx, params, reader=None):
     scope = params.get("scope") or next((c.id for c in tree.by_id.values() if c.path == params.get("path")), None)
     if scope not in tree.by_id:
         return 400, {"error": "Unable to identify the compartment for this resource."}
+    if params.get("exposure") == "1":
+        return 200, _exposure(ctx, region, scope)
     return 200, _combine(_summary(ctx, region, scope), reader, region, scope)
