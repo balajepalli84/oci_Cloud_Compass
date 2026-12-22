@@ -1,0 +1,101 @@
+{
+  "findings": {
+    "ddl": "CREATE TABLE {p}_findings (tid STRING, rkey STRING, fid STRING, fkey STRING, rule_id STRING, rule_check STRING, cis_control STRING, cis_level INTEGER, status STRING, severity STRING, sev_rank INTEGER, state STRING, first_seen LONG, last_seen LONG, resolved_at LONG, last_run STRING, segments JSON, rtype STRING, service STRING, region STRING, cmp_key STRING, message STRING, summary JSON, facets ARRAY(STRING), PRIMARY KEY (SHARD(tid, rkey), fid))",
+    "indexes": {
+      "fnd_status": [
+        "tid",
+        "status",
+        "sev_rank",
+        "last_seen"
+      ],
+      "fnd_rule": [
+        "tid",
+        "rule_id",
+        "status"
+      ],
+      "fnd_cmp": [
+        "tid",
+        "cmp_key",
+        "status"
+      ],
+      "fnd_facet": [
+        "tid",
+        "facets[]",
+        "status"
+      ],
+      "fnd_seen": [
+        "tid",
+        "last_seen"
+      ]
+    },
+    "read": 900,
+    "write": 150
+  },
+  "changes": {
+    "ddl": "CREATE TABLE {p}_changes (tid STRING, rkey STRING, rtime LONG, cid STRING, changed_at LONG, detected_at LONG, seq INTEGER, op STRING, paths ARRAY(STRING), diff JSON, diff_ref STRING, run_id STRING, actor JSON, time_source STRING, record JSON, rtype STRING, service STRING, cmp_key STRING, facets ARRAY(STRING), PRIMARY KEY (SHARD(tid, rkey), rtime, cid)) USING TTL 365 DAYS",
+    "indexes": {
+      "chg_time": [
+        "tid",
+        "rtime"
+      ],
+      "chg_cmp": [
+        "tid",
+        "cmp_key",
+        "rtime"
+      ],
+      "chg_type": [
+        "tid",
+        "rtype",
+        "rtime"
+      ],
+      "chg_facet": [
+        "tid",
+        "facets[]"
+      ]
+    },
+    "read": 300,
+    "write": 150
+  },
+  "activity": {
+    "ddl": "CREATE TABLE {p}_activity (tid STRING, rkey STRING, rtime LONG, eid STRING, event_time LONG, service STRING, operation STRING, category STRING, actor_key STRING, actor JSON, cmp_key STRING, region STRING, request_id STRING, record JSON, facets ARRAY(STRING), PRIMARY KEY (SHARD(tid, rkey), rtime, eid)) USING TTL 365 DAYS",
+    "indexes": {
+      "ev_time": [
+        "tid",
+        "rtime"
+      ],
+      "ev_cmp": [
+        "tid",
+        "cmp_key",
+        "rtime"
+      ],
+      "ev_svc": [
+        "tid",
+        "service",
+        "rtime"
+      ],
+      "ev_actor": [
+        "tid",
+        "actor_key",
+        "rtime"
+      ],
+      "ev_facet": [
+        "tid",
+        "facets[]"
+      ]
+    },
+    "read": 300,
+    "write": 150
+  },
+  "profiles": {
+    "ddl": "CREATE TABLE {p}_profiles (docid STRING, segment INTEGER, kind STRING, name STRING, rootkey STRING, slicekey STRING, stamp STRING, versionid STRING, bytecount LONG, blobid STRING, parts INTEGER, content STRING, PRIMARY KEY (SHARD(docid), segment))",
+    "indexes": {
+      "document_catalog": [
+        "kind",
+        "rootkey",
+        "slicekey"
+      ]
+    },
+    "read": 50,
+    "write": 20
+  }
+}
