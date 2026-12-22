@@ -1,0 +1,6 @@
+{
+  "429": {
+    "retry_max_duration": 1200,
+    "first_retry_sleep_duration": 65
+  }
+}
