@@ -1040,6 +1040,7 @@ def _capabilities(svc, path):
         "finops_direct": enabled and os.getenv("FINOPS_DIRECT_JSON") == "true",
         "finops_tab_endpoint": "api/admin/finops-dashboard" if enabled and os.getenv("FINOPS_SHARED_SESSION") == "true" else "",
         "current_findings": getattr(svc.store, "current_findings_ready", False),
+        "home_region": getattr(getattr(svc, "ctx", None), "home_region", None),
         "indexed_history": bool(getattr(svc, "v3_reader", None)),
         "finding_search": callable(getattr(svc.store, "search_current_findings", None)),
     }

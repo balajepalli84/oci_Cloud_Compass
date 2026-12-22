@@ -652,6 +652,15 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
     path = parsed_url.path.rstrip("/")
     route = path.rsplit("/api/admin/", 1)[-1] if "/api/admin/" in path else ""
     user = identity(headers)
+    if route in ("dependencies", "resource-snapshot"):
+        if method != "GET" or _headers(headers).get("x-compass-role") != "administrator":
+            return _j(403, {"error": "Administrator access required."})
+        from .dependencies import dependencies, resource_snapshot
+        params = dict(parse_qsl(parsed_url.query))
+        reader = getattr(svc, "v3_reader", None)
+        if route == "resource-snapshot":
+            return _j(*resource_snapshot(reader, params))
+        return _j(*dependencies(svc.ctx, params, reader))
     if route.startswith("fleet-"):
         if method != "GET" or _headers(headers).get("x-compass-role") != "administrator":
             return _j(403, {"error": "Central administrator access required."})

@@ -132,19 +132,45 @@ export function buildModel(findingRows, changeRows, activityRows = []) {
   return finishModel(findings, changeList, {}, activity);
 }
 
+export function resourceRegion(id, type, region, home) {
+  const [prefix, kind, realm, location] = String(id).split(".");
+  const global = prefix === "ocid1" && realm && location === "" ||
+    ["compartment", "tenancy", "iam_user", "iam_group", "iam_policy", "iam_dynamic_group"].includes(type);
+  return global && home ? home : region;
+}
+
+export function findingMilestones(findings = []) {
+  return findings.flatMap(f => {
+    const label = [f.rule_id, f.rule_name].filter(Boolean).join(" ") || "Finding";
+    const entries = [[f.firstSeen, "First seen"], [f.resolvedAt, "Resolved"]];
+    return entries.filter(([at]) => at && Number.isFinite(Date.parse(at)))
+      .map(([at, action]) => ({ t: at, milestone: label + " · " + action, key: f.key + action }));
+  });
+}
+
 // Resources are the union of finding resources and changed resources.
 export function finishModel(findings, changeList, extra = {}, activity = []) {
+  const home = health.home_region;
+  if (home) {
+    findings = findings.map(f => ({ ...f, region: resourceRegion(f.resource_id, f.resource_type, f.region, home) }));
+    const normalize = row => {
+      const r = row.resource;
+      return r ? { ...row, resource: { ...r, region: resourceRegion(r.id, r.resource_type, r.region, home) } } : row;
+    };
+    changeList = changeList.map(normalize);
+    activity = activity.map(normalize);
+  }
   const res = new Map();
   const touch = (id, base) => { if (!res.has(id)) res.set(id, { id, name: base.name, resource_type: base.resource_type, region: base.region, compartment_path: base.compartment_path, findings: [], changes: [], activity: [] }); return res.get(id); };
   for (const f of findings) if (f.resource_id) touch(f.resource_id, { name: f.resource_name, resource_type: f.resource_type, region: f.region, compartment_path: f.compartment_path }).findings.push(f);
   for (const c of changeList) if (c.resource?.id) touch(c.resource.id, c.resource).changes.push(c);
   for (const a of activity) if (a.resource?.id) {
     const kind = a.resource.id.split(".")[1];
-    const type = { user: "iam_user", group: "iam_group", networksecuritygroup: "network_security_group" }[kind] || a.category;
-    const r = touch(a.resource.id, { name: a.resource.name, resource_type: type, region: a.region || a.resource.region,
+    const type = { compartment: "compartment", user: "iam_user", group: "iam_group", networksecuritygroup: "network_security_group" }[kind] || a.category;
+    const r = touch(a.resource.id, { name: a.resource.name, resource_type: type, region: a.resource.region || a.region,
       compartment_path: a.compartment_path || a.resource.compartment_path });
     r.name ||= a.resource.name;
-    r.region ||= a.region || a.resource.region;
+    r.region ||= a.resource.region || a.region;
     r.compartment_path ||= a.compartment_path || a.resource.compartment_path;
     r.activity.push(a);
   }

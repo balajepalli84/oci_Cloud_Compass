@@ -1,8 +1,9 @@
+import { resourceSearchUrl } from "./resourceSearch.mjs";
 import {apiUrl} from "./data.js";
 import React, { useEffect, useRef, useState } from "react";
 
 export const shortOcid = (id) => (id && id.length > 16 ? `…${id.slice(-10)}` : id || "");
-const searchUrl = (id, region) => (id && String(id).startsWith("ocid1.") ? `https://cloud.oracle.com/search/resources?q=${encodeURIComponent(id)}${region ? `&region=${encodeURIComponent(region)}` : ""}` : null);
+const searchUrl = (id, region) => id && String(id).startsWith("ocid1.") ? resourceSearchUrl(id, region) : null;
 const ocidPattern = /\b(ocid1\.[a-z0-9_.-]*[a-z0-9])\b/gi;
 const validOcid = /^ocid1\.[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_.-]*[a-z0-9]$/i;
 const cache = new Map();

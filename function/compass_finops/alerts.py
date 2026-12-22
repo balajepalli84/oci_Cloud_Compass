@@ -1,5 +1,9 @@
 import json
 import os
+import re
+from functools import lru_cache
+from pathlib import Path
+
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -39,6 +43,25 @@ def collect_resource_spend(report_rollups, hierarchy):
                   key=lambda item: (-item[1]["cost"], item[0]))
 
 
+@lru_cache(maxsize=1)
+def _search_types():
+    # Standalone alert deployments may omit the Resource Search catalog.
+    catalog = Path(__file__).with_name("search_types.json")
+    return set(json.loads(catalog.read_text())) if catalog.exists() else set()
+
+
+def resource_search_url(resource, region):
+    params = {"region": region}
+    match = re.fullmatch(r"ocid1\.([a-z0-9_-]+)\.[a-z0-9_-]+\.[a-z0-9_.-]+", resource, re.I)
+    if match:
+        kind = match[1].lower()
+        target = f"{kind} resources return alladditionalfields" if kind in _search_types() else "all resources"
+        params["sq"] = f"query {target} where identifier= '{resource}' sorted by timeCreated DESC"
+    else:
+        params["q"] = resource
+    return "https://cloud.oracle.com/search/resources?" + urlencode(params)
+
+
 def message_parts(day, resources):
     header = (f"OCI resource cost alert for {day} UTC\n"
               f"{len(resources)} resources exceeded $25 USD in total effective cost for the day.\n\n")
@@ -46,8 +69,7 @@ def message_parts(day, resources):
     parts, rows, size = [], [], prefix
     for (tenant, resource), record in resources:
         regions = sorted(record["regions"] - {"Unassigned"})
-        search = "https://cloud.oracle.com/search?" + urlencode({"category": "resources", "q": resource,
-                                                                  "region": regions[0] if regions else "us-ashburn-1"})
+        search = resource_search_url(resource, regions[0] if regions else "us-ashburn-1")
         names = ", ".join(sorted(record["names"]))
         heading = f"{names} | " if names else ""
         block = (f"{heading}${record['cost']:,.2f} USD\n"

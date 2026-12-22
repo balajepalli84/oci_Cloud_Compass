@@ -47,6 +47,17 @@ locals {
   tenancy_read_principals = "request.principal.type = 'fnfunc', any {${join(", ", [for id in local.scanner_read_function_ids : "request.principal.id = '${id}'"])}}"
 }
 
+# Keep the Admin principal out of scanner write and NSG rule grants. Its
+# dependency map only needs the ten inventory operations in guard/dependencies.py.
+locals {
+  dependency_list_operations = [
+    "ListVcns", "ListSubnets", "ListSecurityLists", "ListRouteTables", "ListNetworkSecurityGroups",
+    "ListInstances", "ListVolumes", "ListLoadBalancers", "ListVolumeAttachments", "ListVnicAttachments"
+  ]
+  dependency_requests  = join(", ", [for op in local.dependency_list_operations : "request.operation = '${op}'"])
+  inventory_principals = local.admin_enabled ? "any {all {${local.tenancy_read_principals}}, all {request.principal.type = 'fnfunc', request.principal.id = '${local.admin_function_id}', any {${local.dependency_requests}}}}" : local.tenancy_read_principals
+}
+
 resource "oci_identity_policy" "scanner" {
   provider       = oci.home
   count          = local.iam_enabled ? 1 : 0
@@ -54,7 +65,7 @@ resource "oci_identity_policy" "scanner" {
   name           = "${local.prefix}-scanner"
   description    = "Tenancy-wide OCI Config Guard grants for scanning, Audit collection and configured checks"
   statements = concat([
-    "Allow any-user to read all-resources in tenancy where all {${local.tenancy_read_principals}, request.permission != 'SECRET_BUNDLE_READ', request.permission != 'OBJECT_READ'}",
+    "Allow any-user to read all-resources in tenancy where all {${local.inventory_principals}, request.permission != 'SECRET_BUNDLE_READ', request.permission != 'OBJECT_READ'}",
     # Listing NSG rules requires the use verb. Grant only the list operation.
     "Allow any-user to use network-security-groups in tenancy where all {${local.tenancy_read_principals}, request.permission = 'NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES'}",
     ],

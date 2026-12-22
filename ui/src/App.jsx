@@ -1,3 +1,5 @@
+import DependencyMap from "./DependencyMap.jsx";
+import {demoResources,drill} from "./dependencies.js";
 import ResizableTable from "./ResizableTable.jsx";
 import writeXlsxFile from 'write-excel-file';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -678,9 +680,10 @@ function pairTimeline(r) {
   for (const e of withChange) if (e.c && (!shownAt.has(e.c.change_id) || ms(e.a.event_time) > ms(shownAt.get(e.c.change_id).event_time))) shownAt.set(e.c.change_id, e.a);
   const out = withChange.map(({ a, c }) => ({ t: a.event_time, a, c, show: c && shownAt.get(c.change_id) === a }));
   for (const c of chs) if (!paired.has(c.change_id)) out.push({ t: c.changed_at, c, show: true });
-  return out.sort((x, y) => (y.t || "").localeCompare(x.t || ""));
+  return out.concat(findingMilestones(r.findings)).sort((x, y) => ms(y.t) - ms(x.t));
 }
 function TimelineEntry({ e }) {
+  if (e.milestone) return <div className="it"><span className="mute">{fmt(e.t)}</span> {e.milestone}</div>;
   if (!e.a) return <ChangeItem c={e.c} />;
   return (
     <div className="tl-entry">
@@ -725,7 +728,7 @@ function ResourceTimeline({ resource, loadHistory, changeOverrides, onActors, on
       .map(row => categorizeActivity(row, ignored)).filter(row => !row.ignored);
     const changes = foldChanges(pages.changes?.data?.rows || [])
       .filter(change => !(changeOverrides[change.change_id] ?? change.suppressed));
-    return pairTimeline({ activity, changes });
+    return pairTimeline({ activity, changes, findings: resource.findings });
   }, [loadHistory, resource, pages, changeOverrides]);
   const actorIds = useMemo(() => onActors ? JSON.stringify([...new Set(timeline
     .filter(entry=>entry.a?.source?.includes("audit"))
@@ -738,7 +741,7 @@ function ResourceTimeline({ resource, loadHistory, changeOverrides, onActors, on
   const loadParts = parts => request.current && load(parts, pages, request.current.signal);
   return <>
     <div className="sec">{heading || (resource.resource_type === "iam_policy" ? "Policy history" : "Timeline")}{(!busy || timeline.length > 0) && ` (${timeline.length})`}</div>
-    <div className="tl">{timeline.map((e, i) => <React.Fragment key={(e.a?.event_id || e.c?.change_id) + i}>
+    <div className="tl">{timeline.map((e, i) => <React.Fragment key={e.key || (e.a?.event_id || e.c?.change_id) + i}>
       <TimelineEntry e={e} />
       {(onActivity || onChange) && <div className="row">
         {e.a && onActivity && <button className="btn ghost sm" onClick={()=>onActivity(e.a)}>{e.a.source?.includes("audit") ? "View Audit event" : "View activity"}</button>}
@@ -750,19 +753,98 @@ function ResourceTimeline({ resource, loadHistory, changeOverrides, onActors, on
       <span role="alert">{errors.join(" ")}</span>
       <button className="btn ghost sm" disabled={busy} onClick={() => loadParts(failed)}>Retry history</button>
     </div>}
-    {!busy && !failed.length && !timeline.length && !more.length && <div className="mute">No recorded activity or changes.</div>}
+    {!busy && !failed.length && !timeline.length && !more.length && <div className="mute">No recorded history for this resource.</div>}
     {!busy && !failed.length && more.length > 0 &&
       <button className="btn ghost sm" onClick={() => loadParts(more)}>Load older history</button>}
   </>;
 }
 
-function ResourceDrawer({ r, tracker, onClose, openFinding, onTrackerChanged, loadHistory, changeOverrides }) {
+function ResourcePanel({r,view,demo,loadHistory}) {
+  const [data,setData]=useState(null),[error,setError]=useState("");
+  const [days,setDays]=useState(7);
+  useEffect(()=>{
+    const c=new AbortController();
+    setData(null);setError("");
+    async function read(){
+      if(view==="Activity"){
+        if(!loadHistory)return {rows:r.activity||[]};
+        return loadResourceHistoryPage(r.id,"activity",null,c.signal);
+      }
+      if(demo)return view==="Configuration"?{fields:{name:r.name,region:r.region,resource_type:r.resource_type}}:{};
+      if(view==="Configuration")return adminApi("GET","resource-snapshot?"+new URLSearchParams({id:r.id}),null,c.signal);
+      const day=n=>new Date(Date.now()-86400000*n).toISOString().slice(0,10);
+      return adminApi("GET","finops-dashboard?"+new URLSearchParams({from:day(days),to:day(1),resourceOcid:r.id}),null,c.signal);
+    }
+    read().then(v=>{if(!c.signal.aborted)setData(v)}).catch(e=>{if(!c.signal.aborted)setError(e.message)});
+    return ()=>c.abort();
+  },[r.id,days,view,demo,loadHistory]);
+  const rows=(data?.rows||[]).filter(a=>a.resource?.id===r.id&&!a.ignored);
+  const amounts=data?.charts?.day||[];
+  const fields=Object.entries(data?.fields||{});
+  return <section className="r360-pane">
+    <h3>{view==="Activity"?"Recent actors and operations":view==="Configuration"?"Saved configuration":"Resource cost"}</h3>
+    {view==="Cost"&&<select aria-label="Cost window" value={days} onChange={e=>setDays(+e.target.value)}>{[7,14,30].map(n=><option key={n} value={n}>Last {n} complete UTC days</option>)}</select>}
+    {error?<p role="alert">{error}</p>:!data?<p role="status">Loading…</p>:view==="Configuration"?<>
+      <p className="mute">Selected fields from the last saved inventory{data.lastSeen?" · "+fmt(data.lastSeen):""}{data.deleted?" · Deleted":""}</p>
+      {!fields.length&&<p>No saved configuration fields are available for this resource.</p>}
+      <dl>{fields.map(([k,v])=><React.Fragment key={k}><dt>{k.replaceAll("_"," ")}</dt><dd><OcidText value={Array.isArray(v)?v.join(", "):String(v)}/></dd></React.Fragment>)}</dl>
+    </>:view==="Activity"?<>
+      <p className="mute">Observed activity in the latest loaded events. This view does not establish effective IAM permissions.</p>
+      {!rows.length&&<p>No recent activity available for this resource.</p>}
+      {rows.map((a,i)=><div key={a.event_id||i} className="r360-event"><strong>{a.event_name||a.operation||a.category||"Activity"}</strong><span>{a.actor?.principal_name||a.actor?.principal_id||"Unknown actor"}</span><small>{fmt(a.event_time)}</small></div>)}
+    </>:data.resources>0&&amounts.length?<>
+      <h2>{Number(data.total).toLocaleString(undefined,{maximumFractionDigits:4})} {data.currency}</h2>
+      <p className="mute">Charges matching this OCID · {data.availableDays?.length??data.availableDays??"—"} billing days available</p>
+      {amounts.map(([day,value])=><div className="r360-event" key={day}><span>{day}</span><meter aria-label={day} min={Math.min(0,...amounts.map(x=>+x[1]))} max={Math.max(.0001,...amounts.map(x=>+x[1]))} value={Number(value)}/><strong>{Number(value).toLocaleString(undefined,{maximumFractionDigits:4})} {data.currency}</strong></div>)}
+    </>:<p>No matching billing records available for this OCID and period.</p>}
+  </section>;
+}
+
+
+function ResourceDrawer({ r:original, resources, trackers, demo, allowMap, onClose, openFinding, onTrackerChanged, loadHistory, changeOverrides }) {
+  const [trail,setTrail]=useState(()=>demo&&location.hash==="#drill"&&original.id==="sub"
+    ? [original,demoResources().find(n=>n.id==="api")] : [original]);
+  const [view,setView]=useState(()=>demo&&original.id==="sub"&&["#dependencies","#drill"].includes(location.hash)?"Dependencies":"Overview");
+  const focus=trail.at(-1);
+  const r=focus.id===original.id?original:resources.find(item=>item.id===focus.id)||focus;
+  const tracker=trackers?.[r.id];
+  const scope=original.compartment_id||original.findings[0]?.compartment_id||
+    original.changes[0]?.resource?.compartment_id||original.activity[0]?.resource?.compartment_id;
+  const choose=node=>setTrail(current=>drill(current,{...node,resource_type:node.type,
+    region:original.region,compartment_path:node.type==="Referenced resource"?"":original.compartment_path,
+    findings:[],activity:[],changes:[],findingsIncomplete:true}));
+  const title=useRef(null);
+  useEffect(()=>{const drawer=title.current?.closest(".drawer");if(drawer)drawer.scrollTop=0;},[r.id,view]);
   return (
     <Drawer onClose={onClose} dismissOutside wide>
-      <h2>{!r.name || r.name === r.id ? "Resource details" : <OcidText value={r.name} />}</h2>
+      {trail.length>1&&<div className="dep-path" aria-label="Resource path">
+        <button onClick={()=>setTrail(trail.slice(0,-1))}>← Back</button><span>│</span>
+        {trail.map((n,i)=>i===trail.length-1?<span key={n.id}>{n.name||n.id}</span>:
+          <React.Fragment key={n.id}><button onClick={()=>setTrail(trail.slice(0,i+1))}>{n.name||n.id}</button><span>›</span></React.Fragment>)}
+      </div>}
+      <div className="r360-label">Resource 360°</div>
+      <h2 ref={title}>{!r.name || r.name === r.id ? "Resource details" : <OcidText value={r.name} />}</h2>
       <div className="mute">{[r.resource_type === "iam_group" ? "IAM group" : r.resource_type === "iam_user" ? "IAM user" : r.resource_type?.replace(/_/g, " "),
         r.region, r.compartment_path && compLabel(r.compartment_path)].filter(Boolean).join(" · ")}</div>
-      <div className="resource-ocid-line"><ResourceOcid id={r.id} name={r.name} region={r.region} /></div>
+      {demo&&r.uses?<div className="mute">Sample data</div>:
+        <div className="resource-ocid-line"><ResourceOcid id={r.id} name={r.name} region={r.region} /></div>}
+      <div className="r360-summary">
+        <button onClick={()=>setView("Findings")}><span>Open findings</span><strong>{r.findingsIncomplete?"Partial":r.findings.filter(f=>["OPEN","NEW"].includes(f.status)).length}</strong></button>
+        <div><span>Last loaded change</span><strong>{fmt(r.lastChange||r.changes[0]?.changed_at)||"Unavailable"}</strong></div>
+        <div><span>Owner</span><strong>{tracker?.owner||"Unassigned"}</strong></div>
+        <div><span>Ticket</span><strong>{tracker?.ticket||"None recorded"}</strong></div>
+      </div>
+      <div className="od"><div className="od-tabs">
+        {["Overview","Timeline","Findings",...(allowMap?["Dependencies","Configuration"]:[]),"Activity",...(allowMap?["Cost"]:[])].map(v=>
+          <button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}
+      </div></div>
+      {["Activity","Configuration","Cost"].includes(view)?<ResourcePanel key={r.id+view} r={r} view={view} demo={demo} loadHistory={loadHistory}/>:
+      allowMap&&view==="Dependencies"?<DependencyMap api={adminApi} resource={r} scope={scope} path={original.compartment_path}
+        region={original.region} demo={demo} choose={choose} details={()=>setView("Overview")}/>:<>
+      {view!=="Findings"&&<section style={{maxHeight:view==="Overview"?"45vh":"none", overflow:"auto"}} aria-label="Resource timeline">
+      <ResourceTimeline key={r.id} resource={r} loadHistory={loadHistory} changeOverrides={changeOverrides} />
+      </section>}
+      {view!=="Timeline"&&<>
       {onTrackerChanged && <ResourceTracker key={r.id} resourceId={r.id} resourceName={r.name} tracker={tracker} api={adminApi} onChanged={onTrackerChanged} />}
       <div className="sec">Findings ({r.findingsIncomplete ? "partial" : r.findings.length})</div>
       {r.findings.length ? (
@@ -776,7 +858,9 @@ function ResourceDrawer({ r, tracker, onClose, openFinding, onTrackerChanged, lo
             </div></td>
           </tr>))}</tbody></ResizableTable>
       ) : <div className="mute">{r.findingsIncomplete ? "Findings for this resource are still incomplete." : "No findings in the loaded period."}</div>}
-      <ResourceTimeline key={r.id} resource={r} loadHistory={loadHistory} changeOverrides={changeOverrides} />
+
+      </>}
+      </>}
     </Drawer>
   );
 }
@@ -1558,6 +1642,8 @@ export default function App() {
     setBusy(true); setErr("");
     try {
       const model = src === "demo" ? sampleModel() : await loadAll(src, { days: d, onProgress: setProgress });
+      if(src==="demo" && location.protocol==="file:" && ["#dependencies","#drill","#details"].includes(location.hash))
+        model.resources.unshift(...demoResources());
       setSm(model); setLabel(src === "demo" ? "demo data" : src.label); setLastSrc({ src, days: d });
     } catch (e) { setErr(String(e.message || e)); } finally { setBusy(false); setProgress(""); }
   };
@@ -1565,6 +1651,11 @@ export default function App() {
   useEffect(() => {
     apiAvailable().then((ok) => {
       setLive(ok);
+      if (!ok && location.protocol === "file:" && ["#dependencies","#drill","#details"].includes(location.hash)) {
+        onLoad("demo", days);
+        setTab("resources");
+        setResource(demoResources().find(n=>n.id==="sub"));
+      }
       const openFinOps = ok && finopsTabEndpoint() && (window.location.hash === "#finops" || target.has("cost"));
       if (openFinOps) {
         setTab("finops");
@@ -1917,7 +2008,8 @@ export default function App() {
     {finding && <FindingDrawer key={finding.key} initialAction={finding.initialAction} f={{ ...(m.findings.find((row) => row.key === finding.key) || finding), tracker: trackers?.[finding.resource_id] }} onClose={() => setFinding(null)} showScanEvidence={live && adminSettings()?.enabled} showScanTimeline={live && adminSettings()?.enabled && canLoadFindingByKey()}
       onChanged={(k, item) => { setSupp((x) => ({ ...x, [k]: item })); setFinding((cur) => (cur && cur.key === k ? manual(cur, item) : cur)); }}
       onTrackerChanged={trackers && trackerChanged} onRefresh={refreshFindings} />}
-    {resource && <ResourceDrawer r={resourceForDrawer} tracker={trackers?.[resource.id]} onClose={() => setResource(null)}
+    {resource && <ResourceDrawer key={resource.id} r={resourceForDrawer} resources={m.resources} trackers={trackers}
+      demo={lastSrc?.src==="demo"} allowMap={administrator||Boolean(lastSrc?.src==="demo"&&resourceForDrawer.uses)} onClose={() => setResource(null)}
       loadHistory={live && supportsIndexedHistory()} changeOverrides={changeOverrides}
       openFinding={(f, initialAction) => { setResource(null); setFinding({ ...f, initialAction }); }} onTrackerChanged={trackers && trackerChanged} />}
     {change && <ChangeDrawer c={change} onClose={() => setChange(null)} openResource={openResourceById} onSuppress={live && adminSettings()?.enabled ? toggleChangeSuppression : null} />}

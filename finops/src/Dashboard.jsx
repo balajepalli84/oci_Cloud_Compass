@@ -1,3 +1,4 @@
+import { resourceSearchUrl } from "../../ui/src/resourceSearch.mjs";
 import ResizableTable from "../../ui/src/ResizableTable.jsx";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ChartLayout from './chart-layout.jsx';
@@ -116,9 +117,7 @@ function AdvancedOptions({ filters, onApplyResource, onApplyTag }) {
 }
 
 function resourceUrl(resource, region) {
-  const url = new URL('https://cloud.oracle.com/search');
-  url.search = new URLSearchParams({ category: 'resources', q: resource, region: region || 'us-ashburn-1' });
-  return url.href;
+  return resourceSearchUrl(resource, region || 'us-ashburn-1');
 }
 
 function Panel({ title, subtitle, children }) {
