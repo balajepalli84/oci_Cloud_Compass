@@ -826,6 +826,14 @@ def dashboard_data(url, filter_header):
     def result(value):
         return {**value, "importRevision": token} if os.environ.get("FINOPS_IMPORT_CACHE") == "1" else value
     advanced_lookup = query.get("resourceOcid") or query.get("tagNamespace")
+    if query.get("storageOcids"):
+        instance = query.pop("resourceOcid", "")
+        disks = query.pop("storageOcids").split(",")
+        if (not instance.startswith("ocid1.instance.") or len(disks) > 128 or
+                any(not d.startswith(("ocid1.volume.", "ocid1.bootvolume.")) or len(d) > 512
+                    or not RESOURCE_OCID.fullmatch(d) for d in disks)):
+            raise InvalidRequest("Invalid storage identifiers.")
+        query["resource"] = [instance, *disks]
     budgets = {"rows": [], "asOf": None} if advanced_lookup or direct else get_budgets()
     paths = {} if direct else get_compartment_paths()
     if len(days) == 1 and query.get("hourly") == "1":

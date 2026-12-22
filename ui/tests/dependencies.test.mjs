@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {relationships,demoResources,drill} from "../src/dependencies.js";
+import {dependencyIndex,relationships,demoResources,drill} from "../src/dependencies.js";
 
 test("dependent traversal avoids loops, shared paths and duplicate attachments",()=>{
   const nodes=[{id:"a",uses:["d"]},{id:"b",uses:["a","a"]},{id:"c",uses:["a"]},{id:"d",uses:["b","c"]}];
@@ -20,4 +20,11 @@ test("drilling back restores a previous resource without duplicating the path",(
   assert.deepEqual(drill([a,b],c),[a,b,c]);
   assert.deepEqual(drill([a,b,c],b),[a,b]);
   assert.deepEqual(drill([a,b,c],a),[a]);
+});
+
+test("large groups retain every dependent when drilling through the shared index",()=>{
+  const nodes=[{id:"vcn",uses:[]},...Array.from({length:16},(_,i)=>({id:String(i),uses:["vcn"]}))];
+  const index=dependencyIndex(nodes);
+  assert.equal(relationships(nodes,"vcn",index).direct.length,16);
+  assert.deepEqual(relationships(nodes,"15",index).uses,[nodes[0]]);
 });

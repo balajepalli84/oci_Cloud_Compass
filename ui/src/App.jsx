@@ -759,7 +759,7 @@ function ResourceTimeline({ resource, loadHistory, changeOverrides, onActors, on
   </>;
 }
 
-function ResourcePanel({r,view,demo,loadHistory}) {
+function ResourcePanel({r,view,demo,loadHistory,scope,path}) {
   const [data,setData]=useState(null),[error,setError]=useState("");
   const [days,setDays]=useState(7);
   useEffect(()=>{
@@ -773,17 +773,37 @@ function ResourcePanel({r,view,demo,loadHistory}) {
       if(demo)return view==="Configuration"?{fields:{name:r.name,region:r.region,resource_type:r.resource_type}}:{};
       if(view==="Configuration")return adminApi("GET","resource-snapshot?"+new URLSearchParams({id:r.id}),null,c.signal);
       const day=n=>new Date(Date.now()-86400000*n).toISOString().slice(0,10);
-      return adminApi("GET","finops-dashboard?"+new URLSearchParams({from:day(days),to:day(1),resourceOcid:r.id}),null,c.signal);
+      const query=new URLSearchParams({from:day(days),to:day(1),resourceOcid:r.id});
+      let disks=[],notice="";
+      if(r.id.startsWith("ocid1.instance.")){
+        try{
+          const location=new URLSearchParams({scope:scope||"",path:path||"",region:r.region});
+          const graph=await adminApi("GET","dependencies?"+location,null,c.signal);
+          const nodes=new Map(graph.nodes.map(n=>[n.id,n]));
+          const vm=nodes.get(r.id);
+          disks=(vm?.uses||[]).map(id=>nodes.get(id)).filter(n=>["Boot volume","Block volume"].includes(n?.type));
+          if(!vm||graph.warnings?.length)notice="Storage coverage may be incomplete.";
+        }catch(e){
+          if(c.signal.aborted)throw e;
+          notice="Could not load storage attachments. Showing direct charges only.";
+        }
+      }
+      if(disks.length)query.set("storageOcids",disks.map(n=>n.id).join(","));
+      const cost=await adminApi("GET","finops-dashboard?"+query,null,c.signal);
+      return {...cost,disks,notice};
     }
     read().then(v=>{if(!c.signal.aborted)setData(v)}).catch(e=>{if(!c.signal.aborted)setError(e.message)});
     return ()=>c.abort();
-  },[r.id,days,view,demo,loadHistory]);
+  },[r.id,r.region,days,view,demo,loadHistory,scope,path]);
   const rows=(data?.rows||[]).filter(a=>a.resource?.id===r.id&&!a.ignored);
   const amounts=data?.charts?.day||[];
+  const charges=new Map(data?.charts?.resource||[]);
+  const money=value=>Number(value).toLocaleString(undefined,{maximumFractionDigits:6})+" "+data.currency;
   const fields=Object.entries(data?.fields||{});
   return <section className="r360-pane">
     <h3>{view==="Activity"?"Recent actors and operations":view==="Configuration"?"Saved configuration":"Resource cost"}</h3>
     {view==="Cost"&&<select aria-label="Cost window" value={days} onChange={e=>setDays(+e.target.value)}>{[7,14,30].map(n=><option key={n} value={n}>Last {n} complete UTC days</option>)}</select>}
+    {data?.notice&&<p className="od-note">{data.notice}</p>}
     {error?<p role="alert">{error}</p>:!data?<p role="status">Loading…</p>:view==="Configuration"?<>
       <p className="mute">Selected fields from the last saved inventory{data.lastSeen?" · "+fmt(data.lastSeen):""}{data.deleted?" · Deleted":""}</p>
       {!fields.length&&<p>No saved configuration fields are available for this resource.</p>}
@@ -793,10 +813,17 @@ function ResourcePanel({r,view,demo,loadHistory}) {
       {!rows.length&&<p>No recent activity available for this resource.</p>}
       {rows.map((a,i)=><div key={a.event_id||i} className="r360-event"><strong>{a.event_name||a.operation||a.category||"Activity"}</strong><span>{a.actor?.principal_name||a.actor?.principal_id||"Unknown actor"}</span><small>{fmt(a.event_time)}</small></div>)}
     </>:data.resources>0&&amounts.length?<>
-      <h2>{Number(data.total).toLocaleString(undefined,{maximumFractionDigits:4})} {data.currency}</h2>
-      <p className="mute">Charges matching this OCID · {data.availableDays?.length??data.availableDays??"—"} billing days available</p>
-      {amounts.map(([day,value])=><div className="r360-event" key={day}><span>{day}</span><meter aria-label={day} min={Math.min(0,...amounts.map(x=>+x[1]))} max={Math.max(.0001,...amounts.map(x=>+x[1]))} value={Number(value)}/><strong>{Number(value).toLocaleString(undefined,{maximumFractionDigits:4})} {data.currency}</strong></div>)}
-    </>:<p>No matching billing records available for this OCID and period.</p>}
+      <h2>{money(data.total)}</h2>
+      <p className="mute">{data.disks?.length?"Instance and currently attached storage":"Direct charges"} · {data.availableDays?.length??"—"} of {days} billing days available</p>
+      {!!data.disks?.length&&<>
+        <p>Storage amounts cover the whole period, including any time a volume was shared or attached elsewhere.</p>
+        {[{id:r.id,name:r.name,type:"Instance"},...data.disks].map(n=><div className="r360-event" key={n.id}>
+          <span>{n.type}</span><span>{n.name}</span><strong>{charges.has(n.id)?money(charges.get(n.id)):"No billing rows"}</strong>
+        </div>)}
+        <h3>Daily total</h3>
+      </>}
+      {amounts.map(([day,value])=><div className="r360-event" key={day}><span>{day}</span><meter aria-label={day} min={Math.min(0,...amounts.map(x=>+x[1]))} max={Math.max(.0001,...amounts.map(x=>+x[1]))} value={Number(value)}/><strong>{data.availableDays&&!data.availableDays.includes(day)?"Unavailable":money(value)}</strong></div>)}
+    </>:<p>{data.availableDays?.length?"No charges attributed to this resource or its loaded attachments during this period. OCI may bill related resources separately.":"No billing days are available for this period."}</p>}
   </section>;
 }
 
@@ -838,10 +865,10 @@ function ResourceDrawer({ r:original, resources, trackers, demo, allowMap, onClo
         {["Overview","Timeline","Findings",...(allowMap?["Dependencies","Configuration"]:[]),"Activity",...(allowMap?["Cost"]:[])].map(v=>
           <button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}
       </div></div>
-      {["Activity","Configuration","Cost"].includes(view)?<ResourcePanel key={r.id+view} r={r} view={view} demo={demo} loadHistory={loadHistory}/>:
+      {["Activity","Configuration","Cost"].includes(view)?<ResourcePanel key={r.id+view} r={r} view={view} demo={demo} loadHistory={loadHistory} scope={scope} path={original.compartment_path}/>:
       allowMap&&view==="Dependencies"?<DependencyMap api={adminApi} resource={r} scope={scope} path={original.compartment_path}
         region={original.region} demo={demo} choose={choose} details={()=>setView("Overview")}/>:<>
-      {view!=="Findings"&&<section style={{maxHeight:view==="Overview"?"45vh":"none", overflow:"auto"}} aria-label="Resource timeline">
+      {view==="Timeline"&&<section aria-label="Resource timeline">
       <ResourceTimeline key={r.id} resource={r} loadHistory={loadHistory} changeOverrides={changeOverrides} />
       </section>}
       {view!=="Timeline"&&<>

@@ -340,13 +340,16 @@ def dashboard(days, filters, by_day, budgets, paths=None):
                     if resource:
                         charge["resources"].add(resource)
     requested = filters.get("currency")
+    units = currency_totals if (resource_ocid or selected["resource"]) and currency_totals else options["currency"]
     currency = requested if isinstance(requested, str) and requested else (
-        "USD" if "USD" in options["currency"] else next(iter(sorted(options["currency"])), "USD"))
+        "USD" if "USD" in units else next(iter(sorted(units)), "USD"))
     if not re.fullmatch(r"[A-Z]{3}", currency):
         raise ValueError("Choose a valid currency.")
     charts = chart_totals[currency]
     series = {key: [[label, str(amount)] for label, amount in values.most_common(10)]
               for key, values in charts.items() if key != "day"}
+    if selected["resource"]:
+        series["resource"] = [[label, str(amount)] for label, amount in charts["resource"].most_common()]
     series["tenancy"] = [[label, str(amount)] for label, amount in charts["tenancy"].most_common()]
     series["day"] = [[day, str(charts["day"][day])] for day in days]
     budget_rows = applicable_budgets(budgets["rows"], selected["tenancy"], selected["compartment"], known_paths)

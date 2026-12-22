@@ -61,7 +61,9 @@ class Resources:
         return self.db.query(f"SELECT * FROM {self.db.table('resource.' + child)} t "
                              f"WHERE t.tid = $tid AND t.rkey = $rkey LIMIT {max(1, min(int(limit), 500))}", binds)
 
-    def list(self, tid: str, by: str, value: str, *, cursor=None, limit=50):
+    def list(self, tid: str, by: str, value: str, *, cursor=None, limit=50, region=None):
         plan = PLANS[by]
         name = "facet" if plan.multikey else plan.equal[0]
-        return page(self.db, self.table, plan, keys.tenant(tid), {name: value}, cursor=cursor, limit=limit)
+        filters = [("t.region = $region", {"region": region})] if region else []
+        return page(self.db, self.table, plan, keys.tenant(tid), {name: value},
+                    filters=filters, cursor=cursor, limit=limit)

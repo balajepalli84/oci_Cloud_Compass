@@ -48,11 +48,12 @@ locals {
 }
 
 # Keep the Admin principal out of scanner write and NSG rule grants. Its
-# dependency map only needs the ten inventory operations in guard/dependencies.py.
+# dependency map only needs the inventory operations in guard/dependencies.py.
 locals {
   dependency_list_operations = [
     "ListVcns", "ListSubnets", "ListSecurityLists", "ListRouteTables", "ListNetworkSecurityGroups",
-    "ListInstances", "ListVolumes", "ListLoadBalancers", "ListVolumeAttachments", "ListVnicAttachments"
+    "ListInstances", "ListVolumes", "ListLoadBalancers", "ListVolumeAttachments", "ListVnicAttachments",
+    "ListBootVolumes", "ListBootVolumeAttachments"
   ]
   dependency_requests  = join(", ", [for op in local.dependency_list_operations : "request.operation = '${op}'"])
   inventory_principals = local.admin_enabled ? "any {all {${local.tenancy_read_principals}}, all {request.principal.type = 'fnfunc', request.principal.id = '${local.admin_function_id}', any {${local.dependency_requests}}}}" : local.tenancy_read_principals

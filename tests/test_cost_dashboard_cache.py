@@ -84,3 +84,22 @@ def test_scheduled_build_reports_lookup_failure_after_publishing(refreshed, shou
     else:
         assert func.handler(None)["written"] == [7, 14, 30]
     save.assert_called_once()
+
+
+def test_instance_cost_includes_only_requested_storage(monkeypatch):
+    with patch.dict("sys.modules", {"fdk": Mock()}):
+        from compass_finops import func
+    day = "2026-10-10"
+    vm = "ocid1.instance.oc1.iad.example"
+    disk = "ocid1.bootvolume.oc1.iad.disk"
+    rows = [("tenant", "root", "region", "USD", "storage", rid, "", amount)
+            for rid, amount in [(disk, "0.25"), ("other", "900")]]
+    monkeypatch.setattr(func, "import_revisions", lambda *args: {})
+    monkeypatch.setattr(func, "get_compartment_paths", lambda: {})
+    monkeypatch.setattr(func, "load_dashboard_days", lambda *args: {day: (rows, "")})
+    query = f"/?from={day}&to={day}&resourceOcid={vm}&storageOcids="
+    result = func.dashboard_data(urlsplit(query + disk), "")
+    assert result["total"] == "0.25"
+    assert result["charts"]["resource"] == [[disk, "0.25"]]
+    with pytest.raises(func.InvalidRequest):
+        func.dashboard_data(urlsplit(query + vm), "")

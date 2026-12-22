@@ -1,11 +1,15 @@
 // Edges point from a consumer to the infrastructure it uses.
-export function relationships(nodes, id) {
+export function dependencyIndex(nodes) {
   const byId = new Map(nodes.map(n => [n.id,n]));
   const reverse = new Map();
   for (const n of nodes) for (const parent of n.uses) {
     if (!reverse.has(parent)) reverse.set(parent, new Set());
     reverse.get(parent).add(n.id);
   }
+  return {byId,reverse};
+}
+
+export function relationships(nodes, id, {byId,reverse}=dependencyIndex(nodes)) {
   const seen = new Set([id]), direct = [], indirect = [], queue = [id];
   for (const current of queue) for (const child of reverse.get(current) || []) {
     if (seen.has(child)) continue;

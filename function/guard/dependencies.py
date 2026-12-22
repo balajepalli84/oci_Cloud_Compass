@@ -16,15 +16,16 @@ SOURCES = [
     ("compute", "list_instances", "Compute", ()),
     ("block", "list_volumes", "Block volume", ("kms_key_id",)),
     ("lb", "list_load_balancers", "Load balancer", ("subnet_ids", "network_security_group_ids")),
+    ("block", "list_boot_volumes", "Boot volume", ("kms_key_id",)),
     ("compute", "list_volume_attachments", "Volume attachments", ()),
     ("compute", "list_vnic_attachments", "VNIC attachments", ()),
 ]
 
 
-def _read(source, clients, scope):
+def _read(source, clients, scope, **filters):
     key, method, label, _ = source
     rows = []
-    kwargs = {"compartment_id": scope, "limit": 100}
+    kwargs = {"compartment_id": scope, "limit": 100, **filters}
     try:
         for _ in range(3):
             response = getattr(clients[key], method)(**kwargs)
@@ -41,7 +42,9 @@ def _read(source, clients, scope):
 
 def _project(rows):
     nodes = {}
-    for _, method, label, fields in SOURCES[:8]:
+    for _, method, label, fields in SOURCES:
+        if method.endswith("_attachments"):
+            continue
         for item in rows.get(method, []):
             if getattr(item, "lifecycle_state", "") in ("TERMINATED", "DELETED"):
                 continue
@@ -51,12 +54,26 @@ def _project(rows):
                 if value:
                     refs.extend(value if isinstance(value, list) else [value])
             nodes[item.id] = dict(id=item.id, name=item.display_name or item.id, type=label, uses=refs)
-    for method, field in [("list_volume_attachments", "volume_id"), ("list_vnic_attachments", "subnet_id")]:
+    for method, field, label in [
+        ("list_volume_attachments", "volume_id", "Block volume"),
+        ("list_boot_volume_attachments", "boot_volume_id", "Boot volume"),
+        ("list_vnic_attachments", "vnic_id", "VNIC"),
+    ]:
         for edge in rows.get(method, []):
+            instance = nodes.get(edge.instance_id)
+            if edge.lifecycle_state != "ATTACHED" or not instance:
+                continue
             target = getattr(edge, field, None)
-            if edge.lifecycle_state == "ATTACHED" and edge.instance_id in nodes and target:
-                nodes[edge.instance_id]["uses"].append(target)
+            subnet = getattr(edge, "subnet_id", None)
+            if subnet:
+                instance["uses"].append(subnet)
+            if target:
+                instance["uses"].append(target)
+                name = getattr(edge, "display_name", None) or f"{label} …{target[-10:]}"
+                nodes.setdefault(target, dict(id=target, name=name, type=label,
+                                              uses=[subnet] if subnet else []))
     for node in list(nodes.values()):
+        node["uses"] = list(dict.fromkeys(node["uses"]))
         for rid in node["uses"]:
             nodes.setdefault(rid, dict(id=rid, name="…"+rid[-12:], type="Referenced resource", uses=[]))
     return dict(nodes=list(nodes.values()))
@@ -69,7 +86,17 @@ def _summary(ctx, region, scope):
         ("lb", oci.load_balancer.LoadBalancerClient)]}
     with ThreadPoolExecutor(max_workers=5) as pool:
         results = list(pool.map(lambda s: _read(s, clients, scope), SOURCES))
-    data = _project({src[1]: result[0] for src, result in zip(SOURCES, results)})
+        rows = {src[1]: result[0] for src, result in zip(SOURCES, results)}
+        domains = {vm.availability_domain for vm in rows["list_instances"]
+                   if vm.lifecycle_state != "TERMINATED" and vm.availability_domain}
+        boot = ("compute", "list_boot_volume_attachments", "Boot attachments", ())
+        jobs = [pool.submit(_read, boot, clients, scope, availability_domain=ad) for ad in domains]
+        for job in jobs:
+            attachments, warning = job.result()
+            rows.setdefault(boot[1], []).extend(attachments)
+            if warning:
+                results.append(([], warning))
+    data = _project(rows)
     return {**data, "warnings": [w for _, w in results if w], "at": datetime.now(timezone.utc).isoformat()}
 
 
@@ -107,7 +134,7 @@ def _saved(reader, region, scope):
     from .db.keys import short
     nodes, cursor = {}, None
     for _ in range(5):
-        rows, cursor = reader.repos.resources.list(reader.tid, "compartment", short(scope), cursor=cursor, limit=200)
+        rows, cursor = reader.repos.resources.list(reader.tid, "compartment", short(scope), region=region, cursor=cursor, limit=200)
         for row in rows:
             if row.get("region") != region or row.get("compartment_id") != scope or row.get("deleted_at"):
                 continue
@@ -136,9 +163,9 @@ def _combine(data, reader, region, scope):
     if not denied:
         return data
     data["warnings"] = [w for w in warnings if w not in denied]
-    message = f"Live inventory unavailable for {len(denied)} of {len(SOURCES)} sources. Check Admin access and compartment scope."
+    message = f"Live inventory unavailable for {len(denied)} inventory requests. Check Admin access and compartment scope."
     data["warnings"].insert(0, message)
-    if len(denied) == len(SOURCES):
+    if len(denied) == len(SOURCES) and not data["nodes"]:
         data["source"] = "unavailable"
         if reader:
             try:
@@ -151,7 +178,7 @@ def _combine(data, reader, region, scope):
                 data.update(nodes=nodes, source="saved")
                 data["warnings"][0] += " Showing saved scan relationships, which may have changed."
                 if partial:
-                    data["warnings"].append("Saved inventory limited to the first 1,000 compartment records.")
+                    data["warnings"].append("Saved inventory limited to the first 1,000 regional compartment records.")
     return data
 
 

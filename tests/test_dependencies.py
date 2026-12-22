@@ -44,3 +44,32 @@ def test_fallback_honors_scope_and_redacts_unrelated_fields():
     assert result["nodes"][0]["uses"] == ["ocid1.vcn.oc1.iad.abc"]
     assert resource_snapshot(reader,{"id":subnet})[1]["fields"] == {"vcn_id":"ocid1.vcn.oc1.iad.abc"}
     assert admin.serve(None,"GET","/admin/api/admin/resource-snapshot",{})[0]==403
+
+
+def test_compute_attachment_nodes_keep_distinct_volumes_and_interfaces():
+    vm = Row(id="vm", display_name="test")
+    def attached(**fields):
+        return Row(instance_id="vm", lifecycle_state="ATTACHED", **fields)
+    rows = {"list_instances": [vm],
+            "list_boot_volumes": [Row(id="boot", display_name="System disk")],
+            "list_boot_volume_attachments": [attached(boot_volume_id="boot")],
+            "list_volume_attachments": [attached(volume_id="data"),
+                Row(instance_id="vm", lifecycle_state="DETACHED", volume_id="old")],
+            "list_vnic_attachments": [attached(vnic_id=v, subnet_id="sub") for v in ("a", "b")]}
+    nodes = {n["id"]: n for n in _project(rows)["nodes"]}
+    assert sorted(nodes["vm"]["uses"]) == ["a", "b", "boot", "data", "sub"]
+    assert nodes["boot"]["name"] == "System disk"
+    assert nodes["data"]["type"] == "Block volume"
+    assert nodes["a"]["type"] == "VNIC" and nodes["a"]["uses"] == ["sub"]
+    assert "old" not in nodes
+
+
+def test_saved_inventory_filters_before_paging():
+    from guard.db.resources import Resources
+    db = Mock()
+    db.table.return_value = "compass_v3_resource"
+    db.query.return_value = []
+    Resources(db).list("t1234567", "compartment", "scope", region="us-ashburn-1")
+    sql, binds = db.query.call_args.args
+    assert "res_cmp" in sql and "t.region = $region" in sql
+    assert binds["region"] == "us-ashburn-1"
