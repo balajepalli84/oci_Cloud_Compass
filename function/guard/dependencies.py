@@ -245,17 +245,47 @@ def _exposure(ctx, region, scope):
             warnings.extend(issues)
             nodes[gid]["publicIngress"] = rules
             for vid in members:
-                if vid in nodes and gid not in nodes[vid]["uses"]:
+                if vid and vid not in nodes:
+                    nodes[vid] = dict(id=vid, type="Referenced resource", name="…" + vid[-12:], uses=[])
+                if vid and gid not in nodes[vid]["uses"]:
                     nodes[vid]["uses"].append(gid)
     return {"nodes": list(nodes.values()), "warnings": sorted(set(warnings)),
             "at": datetime.now(timezone.utc).isoformat()}
+
+
+def _tree_page(ctx, tree, region, scope, offset):
+    """Read bounded batches so a slow child cannot hide previously loaded paths."""
+    scopes = [scope] + sorted(tree.subtree(scope) - {scope})
+    if not offset.isdecimal() or len(offset) > 8 or int(offset) >= len(scopes):
+        return 400, {"error": "Inventory changed. Refresh to restart."}
+    start = int(offset)
+    batch = scopes[start:start + 4]
+
+    def collect(cid):
+        try:
+            data = _exposure(ctx, region, cid)
+        except (oci.exceptions.RequestException, oci.exceptions.ServiceError, TimeoutError):
+            data = {"nodes": [], "warnings": ["Inventory unavailable."]}
+        for n in data["nodes"]:
+            if n["type"] != "Referenced resource":
+                n["compartment"] = cid
+        return data
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(collect, batch))
+    end = start + len(batch)
+    return 200, {"total": len(scopes), "done": end, "next": end if end < len(scopes) else None,
+                 "at": datetime.now(timezone.utc).isoformat(),
+                 "nodes": [n for result in results for n in result["nodes"]],
+                 "warnings": [f"{tree.by_id[cid].path} · {warning}" for cid, result in zip(batch, results)
+                              for warning in result["warnings"]]}
 
 
 def dependencies(ctx, params, reader=None):
     if params.get("exposure") == "scopes":
         tree = CompartmentTree.load(ctx)
         return 200, {"regions": sorted(ctx.subscribed_regions()), "home": ctx.home_region,
-                     "root": tree.root_id, "scopes": [{"id": c.id, "path": c.path} for c in tree.by_id.values()]}
+                     "root": tree.root_id, "scopes": [{"id": c.id, "path": c.path, "parent": c.parent_id} for c in tree.by_id.values()]}
     region = params.get("region")
     if region not in ctx.subscribed_regions():
         return 400, {"error": "Select a subscribed region."}
@@ -263,6 +293,8 @@ def dependencies(ctx, params, reader=None):
     scope = params.get("scope") or next((c.id for c in tree.by_id.values() if c.path == params.get("path")), None)
     if scope not in tree.by_id:
         return 400, {"error": "Unable to identify the compartment for this resource."}
+    if params.get("exposure") == "tree":
+        return _tree_page(ctx, tree, region, scope, params.get("offset", "0"))
     if params.get("exposure") == "1":
         return 200, _exposure(ctx, region, scope)
     return 200, _combine(_summary(ctx, region, scope), reader, region, scope)

@@ -652,6 +652,17 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
     path = parsed_url.path.rstrip("/")
     route = path.rsplit("/api/admin/", 1)[-1] if "/api/admin/" in path else ""
     user = identity(headers)
+    if route == "path-check":
+        if method not in ("POST", "GET") or _headers(headers).get("x-compass-role") != "administrator":
+            return _j(403, {"error": "Administrator access required."})
+        try:
+            args = json.loads(body or b"{}") if method == "POST" else dict(parse_qsl(parsed_url.query))
+        except (ValueError, TypeError):
+            return _j(400, {"error": "Invalid path check."})
+        if not isinstance(args, dict):
+            return _j(400, {"error": "Invalid path check."})
+        from .path_check import analyze
+        return _j(*analyze(svc.ctx, method, args))
     if route in ("dependencies", "resource-snapshot"):
         if method != "GET" or _headers(headers).get("x-compass-role") != "administrator":
             return _j(403, {"error": "Administrator access required."})

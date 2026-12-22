@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useMemo} from "react";
-import {publicPaths,auditPaths,incidentActor,resourceId,pathKind} from "./intelligence.mjs";
+import {publicPaths,auditPaths,incidentActor,resourceId,pathKind,descendants,mergeNodes,combinePaths,resourceTypes,probes} from "./intelligence.mjs";
 import "./intelligence.css";
 
 const bookmarks=new Set();
@@ -24,7 +24,77 @@ function Node({name,type,id,icon,tone,inspect}){
     <i><Icon name={icon}/></i><span><small>{type}</small><b>{name}</b></span>
   </button>
 }
-function Diagram({entry:x,region,openResource,save}){
+const checks=new Map();
+function Reachability({api,region,vnic,traffic}){
+  const options=probes(traffic);
+  const [choice,setChoice]=useState("");
+  const flow=options.includes(choice)?choice:options[0];
+  const key=JSON.stringify([region,vnic,flow]);
+  const [version,update]=useState(0);
+  const result=checks.get(key);
+  useEffect(()=>{
+    if(!result?.job||result.status!=="PENDING")return;
+    const timer=setTimeout(async()=>{
+      try{
+        const response=await api("GET","path-check?"+new URLSearchParams({region,job:result.job}));
+        checks.set(key,response);
+      }catch(e){checks.set(key,{error:e.message,job:result.job})}
+      update(i=>i+1);
+    },8000);
+    return ()=>clearTimeout(timer);
+  },[key,result,version]);
+  async function run(){
+    if(result?.error&&result.job){
+      checks.set(key,{status:"PENDING",job:result.job});update(i=>i+1);return;
+    }
+    const [protocol,port]=flow.split(" ");
+    checks.set(key,{status:"STARTING"});update(i=>i+1);
+    try{
+      const response=await api("POST","path-check",{region,vnic,protocol,port:+port});
+      checks.set(key,response);
+    }catch(e){checks.set(key,{error:e.message})}
+    update(i=>i+1);
+  }
+  if(!options.length)return null;
+  const busy=["PENDING","STARTING"].includes(result?.status);
+  const labels={REACHABLE:"Route allowed",UNREACHABLE:"Route blocked",INDETERMINATE:"Inconclusive",PRIVATE:"No primary public IP"};
+  return <section className="ap-check">
+    {options.length>1?<select aria-label="Protocol and port" value={flow} onChange={e=>setChoice(e.target.value)}>{options.map(t=><option key={t}>{t}</option>)}</select>:<small>{flow}</small>}
+    <button disabled={busy} onClick={run}>{busy?"Analyzing…":result?.error?"Retry":result?"Check again":"Check reachability"}</button>
+    <div aria-live="polite">
+      {result&&<strong data-status={result.status}>{labels[result.status]||(!busy&&"Unverified")}</strong>}
+      {busy&&<small>OCI analysis can take several minutes.</small>}
+      {(result?.message||result?.error)&&<small>{result.error||result.message}</small>}
+      {result?.paths?.map((p,i)=><details key={i}><summary>Route {i+1} · {labels[p.status]||"Inconclusive"}</summary>
+        {p.steps.map((step,j)=><small key={j}>{step.kind} · {step.actions.join(", ")||"Unknown"}</small>)}
+      </details>)}
+    </div>
+  </section>
+}
+function useInventory(api,base){
+  const [state,set]=useState({});
+  useEffect(()=>{
+    if(!base)return;
+    const controller=new AbortController(),index=new Map(),warnings=new Set();
+    const read=async()=>{
+      let offset=0;
+      do{
+        const data=await api("GET",base+"&offset="+offset,null,controller.signal);
+        if(controller.signal.aborted)return;
+        for(const w of data.warnings||[])warnings.add(w);
+        const nodes=mergeNodes(index,data.nodes);
+        if(data.next!=null&&data.next<=offset)throw Error("Invalid inventory continuation.");
+        offset=data.next;
+        set({base,data:{...data,nodes,warnings:[...warnings]},loading:offset!=null});
+      }while(offset!=null&&!controller.signal.aborted);
+    };
+    read().catch(e=>{if(!controller.signal.aborted)set(prev=>({...(prev.base===base?prev:{}),base,error:e.message,loading:false}))});
+    return ()=>controller.abort();
+  },[base,api]);
+  return !base?{}:state.base===base?state:{loading:true};
+}
+
+function Diagram({entry:x,region,openResource,save,api,admin}){
   const [node,inspect]=useState(null),[page,turn]=useState(0);
   const [saved,mark]=useState(bookmarks.has(x.key));
   const item=x.item, net=x.kind==="Network",identity=x.kind==="Identity";
@@ -54,6 +124,7 @@ function Diagram({entry:x,region,openResource,save}){
               <Node {...n} inspect={inspect} tone={n.type==="Subnet"?"blue":n.type==="VNIC"?"teal":"purple"}
                 icon={({Subnet:"subnet",VNIC:"nic","Load balancer":"balancer"})[n.type]||"compute"}/>
             </React.Fragment>)}
+            {admin&&x.live&&x.source==='0.0.0.0/0'&&route.some(n=>n.type==='VNIC')&&<Reachability key={route.find(n=>n.type==='VNIC').id} vnic={route.find(n=>n.type==='VNIC').id} traffic={x.traffic} region={region} api={api}/>}
           </div>)}
         </div>
         {more&&<div className="ap-pages"><button disabled={!page} onClick={()=>turn(page-1)}>← Previous</button>
@@ -66,11 +137,13 @@ function Diagram({entry:x,region,openResource,save}){
         <button aria-label="Close resource details" onClick={()=>inspect(null)}>×</button></div>}
     </div>
     <div className="ap-foot"><b>Potential path</b> · {net?"Membership alone cannot establish reachability. Verify routes, public addresses, host controls and listeners.":"Access was recorded at event time. Current effective privileges and actual use are unverified."}
+      {x.live&&x.source==="0.0.0.0/0"&&x.routes.some(r=>r.some(n=>n.type==="VNIC"))&&probes(x.traffic).length>0&&<small>OCI Network Path Analyzer models the displayed port from 192.0.2.1 to the primary public IP. No packets are sent. Results are estimates, not proof of service access.</small>}
       <details><summary>Evidence &amp; verification</summary>
+        {x.events.map(e=><small key={e.event_id+e.rule}>{stamp(e.event_time)} · {e.title} · {incidentActor(e)}</small>)}
         {item&&<><p>{item.reason||item.title}</p><small>{item.rule} · {incidentActor(item)} · {item.event_id}</small></>}
         {x.traffic.map((v,i)=><div key={i}>{v}</div>)}
         {item?.review?.map((step,i)=><p key={i}>{step}</p>)}
-        {x.live&&<p>Internet-wide source ranges only. This view covers one compartment. Cross-compartment attachments may be missing.</p>}
+        {x.live&&<p>Internet-wide source ranges only. Inventory covers the selected compartment tree. Other attachments may be missing.</p>}
       </details>
     </div>
   </section>;
@@ -88,10 +161,10 @@ function useRead(api,url){
   return !url?{}:url===value.url?value:{loading:true};
 }
 function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
-  const [selected,choose]=useState(""),[query,filter]=useState(""),[mode,switchTo]=useState("Auto");
+  const [selected,choose]=useState(""),[query,filter]=useState(""),[kind,setKind]=useState(""),[onlySaved,showSaved]=useState(false);
   const [place,setPlace]=useState(null),[rev,refresh]=useState(0),[,update]=useState(0);
   const [audit,setAudit]=useState({items:[],loading:true}),[request,load]=useState({});
-  const scopes=useRead(api,admin&&!resource?"dependencies?exposure=scopes&refresh="+rev:null);
+  const scopes=useRead(api,admin?"dependencies?exposure=scopes&refresh="+rev:null);
   useEffect(()=>{
     const controller=new AbortController();
     setAudit(p=>({...p,loading:true,error:null}));
@@ -102,52 +175,63 @@ function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
     return ()=>controller.abort();
   },[api,request]);
   const options=scopes.data;
-  const first=resource?null:audit.items.find(x=>pathKind(x.rule)==="Network"&&options?.regions.includes(x.region)&&options.scopes.some(c=>c.id===x.compartment_id));
-  const area=region||place?.region||first?.region||options?.home;
-  const compartment=scope||place?.scope||first?.compartment_id||options?.root;
-  const graph=useRead(api,admin&&area&&(compartment||path)&&(resource||place||!audit.loading||!!audit.items.length)?
-    "dependencies?"+new URLSearchParams({region:area,scope:compartment||"",path:path||"",exposure:"1",refresh:rev}):null);
+  const first=resource?null:audit.items.find(x=>pathKind(x.rule)&&options?.regions.includes(x.region)&&options.scopes.some(c=>c.id===x.compartment_id));
+  const area=region||place?.region||first?.region||options?.home||"";
+  const compartment=scope||place?.scope||options?.scopes.find(c=>path&&c.path===path)?.id||first?.compartment_id||options?.root||"";
+  const graph=useInventory(api,admin&&area&&compartment&&(resource||place||!audit.loading||audit.items.length)?
+    "dependencies?"+new URLSearchParams({region:area,scope:compartment,exposure:"tree",refresh:rev}):null);
   const nodes=graph.data?.nodes||[];
-  const live=useMemo(()=>publicPaths(nodes,resource),[graph.data,resource]);
-  const history=useMemo(()=>auditPaths(audit.items,nodes,resource),[audit.items,graph.data,resource]);
-  const all=[...live,...history];
-  const view=mode==="Auto"?(live.length||admin&&!history.length?"Live":"Audit"):mode;
-  const rows=(view==="Live"?live:view==="Saved"?all.filter(x=>bookmarks.has(x.key)):history)
-    .filter(x=>[query,search].every(q=>!q||[x.kind,x.target,x.source,...x.traffic,x.item?.title,x.item?.region,x.item?.compartment_id,x.item?.resource_id,x.item&&incidentActor(x.item),...x.routes.flat().map(n=>n.name)].join(" ").toLowerCase().includes(q.toLowerCase().trim())));
+  const scopesList=useMemo(()=>options?[...options.scopes].sort((a,b)=>a.path.localeCompare(b.path)):
+    [...new Set(audit.items.map(x=>x.compartment_id).filter(Boolean))].map(id=>({id,path:id})),[options,audit.items]);
+  const names=new Map(scopesList.map(c=>[c.id,c.path]));
+  const regions=options?.regions||[...new Set(audit.items.map(x=>x.region).filter(Boolean))].sort();
+  const included=useMemo(()=>descendants(scopesList,compartment),[scopesList,compartment]);
+  const all=useMemo(()=>{
+    const records=audit.items.filter(x=>(!area||x.region===area)&&(!compartment||included.has(x.compartment_id)||resource&&resourceId(x)===resource.id));
+    return combinePaths(publicPaths(nodes,resource),auditPaths(records,nodes,resource));
+  },[graph.data,resource,area,included,audit.items,compartment]);
+  const types=[...new Set(all.flatMap(resourceTypes).concat(kind||[]))].sort();
+  const rows=all.filter(x=>(!onlySaved||bookmarks.has(x.key))&&(!kind||resourceTypes(x).includes(kind))
+    &&[query,search].every(q=>!q||[x.kind,x.target,x.source,...x.traffic,x.rule?.name,x.rule?.compartment,
+      ...x.events.flatMap(e=>[e.title,e.region,e.compartment_id,e.resource_id,incidentActor(e)]),
+      ...x.routes.flat().map(n=>n.name)].join(" ").toLowerCase().includes(q.toLowerCase().trim())));
   const current=rows.find(x=>x.key===selected)||rows[0];
-  function setMode(m){switchTo(m);choose("");filter("")}
-  function move(value){setPlace({region:area,scope:compartment,...value});setMode("Live")}
+  function move(value){setPlace({region:area,scope:compartment,...value});choose("");filter("");setKind("");showSaved(false)}
   const ready=graph.loading||scopes.loading||audit.loading;
   return <section className="ap">
-    <div className="ap-heading"><div><h2>Attack paths</h2><small>Select a path to explore its resources. Click a node for details.</small></div>
-    <button className="ap-save" onClick={()=>{refresh(v=>v+1);load({});choose("")}}>↻ Refresh</button></div>
-    <div className="ap-bar">
-      {admin&&<button aria-pressed={view==="Live"} onClick={()=>setMode("Live")}>Live ingress · {live.length}</button>}
-      <button aria-pressed={view==="Audit"} onClick={()=>setMode("Audit")}>Audit paths · {history.length}</button>
-      <button aria-pressed={view==="Saved"} onClick={()=>setMode("Saved")}>Saved · {all.filter(x=>bookmarks.has(x.key)).length}</button>
+    <div className="ap-heading"><h2>Attack Paths (Beta)</h2>
+      <button className="ap-save" onClick={()=>{refresh(v=>v+1);load({});choose("")}}>↻ Refresh</button></div>
+    <div className="ap-tools">
+      {!resource&&<>
+        <label>Region<select aria-label="Region" value={area} onChange={e=>move({region:e.target.value})}>
+          {!options&&<option value="">All regions</option>}{regions.map(r=><option key={r}>{r}</option>)}
+        </select></label>
+        <label>Compartment{options?" · includes subcompartments":""}<select aria-label="Compartment" value={compartment} onChange={e=>move({scope:e.target.value})}>
+          {!options&&<option value="">All available compartments</option>}{scopesList.map(c=><option key={c.id} value={c.id}>{c.path==="/"?"Tenancy root":c.path}</option>)}
+        </select></label>
+      </>}
+      <label>Resource type<select aria-label="Resource type" value={kind} onChange={e=>{setKind(e.target.value);choose("")}}>
+        <option value="">All resource types</option>{types.map(t=><option key={t}>{t}</option>)}
+      </select></label>
+      <button className="ap-save" aria-pressed={onlySaved} onClick={()=>showSaved(!onlySaved)}>{onlySaved?"★ Show all":"☆ Saved only"}</button>
     </div>
-    {options&&<div className="ap-tools"><strong>Live inventory</strong>
-      <select aria-label="Live region" value={area} onChange={e=>move({region:e.target.value})}>{options.regions.map(r=><option key={r}>{r}</option>)}</select>
-      <select aria-label="Live compartment" value={compartment} onChange={e=>move({scope:e.target.value})}>{options.scopes.map(c=><option key={c.id} value={c.id}>{c.path||"Root"}</option>)}</select>
-    </div>}
-    {view==="Audit"&&<small>{resource?"Related Audit events":"Audit events across all regions and compartments"} · {audit.items.length} detections loaded{audit.next?" · Partial history":""}. Attachments reflect the selected inventory scope only.</small>}
-    {admin&&mode==="Auto"&&graph.data&&!live.length&&history.length>0&&<small>No matching live ingress in this scope. Showing historical paths.</small>}
-    {graph.loading&&<small role="status">Reading live network configuration…</small>}
-    {[audit.error,graph.error,scopes.error,...(graph.data?.warnings||[])].filter(Boolean).map((v,i)=><p className="ap-warn" key={i}>{v}</p>)}
+    <small>{rows.length} {rows.length===1?"path":"paths"}{graph.data&&" · "+graph.data.done+" of "+graph.data.total+" compartments checked"}
+      {graph.loading&&" · Checking network rules…"}{audit.next&&" · More events available"}{!admin&&" · Based on loaded Audit events"}</small>
+    {[audit.error,graph.error,scopes.error,...(graph.data?.warnings||[]).slice(0,3)].filter(Boolean).map((v,i)=><p className="ap-warn" key={i}>{v}</p>)}
+    {graph.data?.warnings.length>3&&<small>{graph.data.warnings.length-3} additional coverage warnings</small>}
     <div className="ap-layout">
-      <aside><input type="search" aria-label="Filter attack paths" placeholder="Filter paths…" value={query} onChange={e=>filter(e.target.value)}/>
-        <div className="ap-list">{rows.map(x=><button key={x.key} aria-pressed={current===x} onClick={()=>{choose(x.key);switchTo(view)}}>
+      <aside><input type="search" aria-label="Filter attack paths" placeholder="Search paths…" value={query} onChange={e=>filter(e.target.value)}/>
+        <div className="ap-list">{rows.map(x=><button key={x.key} aria-pressed={current===x} onClick={()=>choose(x.key)}>
           <small>{x.live?x.rule.type+" · "+(x.source.includes(":")?"IPv6":"IPv4"):x.kind+" · "+x.item.severity}</small><b>{x.target}</b>
           <span>{x.live?x.traffic.join(" · "):x.item.title}</span>
-          <small>{x.live?x.routes.length+" "+(x.routes.length===1?"branch":"branches"):stamp(x.item.event_time)}</small>
+          <small>{names.get(x.rule?.compartment||x.item?.compartment_id)||x.item?.region}</small>
         </button>)}</div>
-        {audit.next&&view!=="Live"&&<button disabled={audit.loading} onClick={()=>load({next:audit.next})}>Load more Audit events</button>}
+        {audit.next&&<button disabled={audit.loading} onClick={()=>load({next:audit.next})}>Load older events</button>}
       </aside>
-      {current?<Diagram key={current.key+String(graph.data?.at)} entry={current} region={current.item?.region||area} openResource={openResource} save={()=>update(n=>n+1)}/>:
-      <div className="ap-empty">{ready?"Loading path evidence…":view==="Saved"?"No saved paths in this scope. Saves last until reload.":query||search?"No paths match these filters.":view==="Live"?"No public ingress paths found in the available scope. Check other compartments or Audit paths.":"No matching paths in loaded Audit events. This does not establish absence of exposure."}
-      {view==="Audit"&&admin&&<button onClick={()=>setMode("Live")}>Inspect live ingress →</button>}</div>}
+      {current?<Diagram key={current.key+":"+area+":"+compartment+":"+rev} entry={current} region={current.item?.region||area} openResource={openResource} save={()=>update(n=>n+1)} api={api} admin={admin}/>:
+      <div className="ap-empty">{ready?"Loading paths…":onlySaved?"No saved paths match these filters.":"No matching paths in the available evidence. Try another filter or load older events."}</div>}
     </div>
-    <small>{graph.data&&"Inventory read "+stamp(graph.data.at)+" · "}Saved paths last until reload. Only loaded matches are shown.</small>
+    <small>{graph.data&&"Inventory read "+stamp(graph.data.at)+" · "}Saved paths last until reload.</small>
   </section>
 }
 export class AttackPaths extends React.Component {

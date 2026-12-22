@@ -88,3 +88,46 @@ def test_live_paths_require_administrator():
     for mode in ("scopes", "1"):
         assert admin.serve(None, "GET", "/admin/api/admin/dependencies?exposure=" + mode,
                            {"x-compass-role": "viewer"})[0] == 403
+
+
+def test_inventory_batches_descendants_without_siblings(monkeypatch):
+    from guard import dependencies
+    from guard.compartments import CompartmentTree
+    ids = {"p":None,"sub":"p","child":"sub","grandchild":"child","sibling":"p","other":"sub","more":"sub"}
+    tree = CompartmentTree([Row(id=k,parent_id=v,path="/"+k) for k,v in ids.items()], "p")
+    monkeypatch.setattr(dependencies,"_exposure",lambda ctx,region,cid: {
+        "nodes":[{"id":cid,"type":"Subnet"}],"warnings":[]})
+    first = dependencies._tree_page(None,tree,"r","sub","0")[1]
+    assert first["total"] == 5 and first["next"] == 4
+    last = dependencies._tree_page(None,tree,"r","sub","4")[1]
+    assert last["next"] is None
+    assert {n["compartment"] for n in first["nodes"] + last["nodes"]} == set(ids)-{"p","sibling"}
+
+
+def test_network_analysis_is_admin_only_and_private_endpoints_are_not_tested():
+    from guard.path_check import analyze
+    for method in ["GET","POST"]:
+        assert admin.serve(None,method,"/admin/api/admin/path-check",{"x-compass-role":"viewer"})[0]==403
+    ctx = Mock()
+    ctx.subscribed_regions.return_value = ["r"]
+    args = {"region":"r","vnic":"ocid1.vnic.oc1.iad.demo","protocol":"TCP","port":443}
+    ctx.client.return_value.get_vnic.return_value.data = Row(public_ip=None)
+    assert analyze(ctx,"POST",args)[1]["status"] == "PRIVATE"
+    assert analyze(ctx,"POST",dict(args,port=65536))[0] == 400
+    ctx.client.return_value.get_path_analysis.assert_not_called()
+
+
+def test_npa_reports_ambiguity_and_denial():
+    from guard.path_check import analyze
+    ctx = Mock()
+    ctx.subscribed_regions.return_value = ["r"]
+    args = {"region":"r","job":"example-work-request"}
+    service = ctx.client.return_value
+    service.get_work_request.return_value.data.status = "SUCCEEDED"
+    paths = []
+    service.list_work_request_results.return_value.data.items = [Row(paths=paths)]
+    assert analyze(ctx,"GET",args)[1]["status"] == "INDETERMINATE"
+    paths.append(Row(forward_route=Row(reachability_status="UNREACHABLE", nodes=[])))
+    assert analyze(ctx,"GET",args)[1]["status"] == "UNREACHABLE"
+    paths.append(Row(forward_route=Row(reachability_status="REACHABLE", nodes=[])))
+    assert analyze(ctx,"GET",args)[1]["status"] == "INDETERMINATE"

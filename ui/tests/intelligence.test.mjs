@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {publicPaths,auditPaths,pathKind,incidentPath,pathsFrom} from "../src/intelligence.mjs";
+import {descendants,mergeNodes,combinePaths,resourceTypes,probes,publicPaths,auditPaths,pathKind,incidentPath,pathsFrom} from "../src/intelligence.mjs";
 
 test("paths require a supported rule and keep audit actors separate from grantees",()=>{
   const item={rule:"AD-004",actor:{principal_name:"operator"},resource_name:"policy"};
@@ -29,4 +29,18 @@ test("live inventory draws only branches related to the chosen workload",()=>{
   assert.equal(publicPaths(nodes,{id:"other"}).length,0);
   assert.equal(publicPaths(nodes,{id:"vcn"})[0].vcn.id,"vcn");
   assert.equal(auditPaths([{rule:"AD-039"},{rule:"AD-021",resource_name:"bucket"}],nodes).length,1);
+});
+
+test("one path retains its matching audit evidence and descendant membership",()=>{
+  const children=descendants([{id:"p"},{id:"c",parent:"p"},{id:"g",parent:"c"},{id:"outside"}],"p");
+  assert.deepEqual([...children],["p","c","g"]);
+  const root="ocid1.securitylist.oc1.iad.example",index=new Map();
+  mergeNodes(index,[{id:root,type:"Referenced resource",uses:[]},{id:"sub",type:"Subnet",uses:[root]}]);
+  const nodes=mergeNodes(index,[{id:root,type:"Security list",name:"prod",uses:[],publicIngress:[{source:"0.0.0.0/0",traffic:"TCP 443"}]}]);
+  const audit=auditPaths([{rule:"AD-027",resource_id:root,evidence:["0.0.0.0/0 → TCP destination 443"]}],nodes);
+  const rows=combinePaths(publicPaths(nodes),audit);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].events.length,1);
+  assert.ok(resourceTypes(rows[0]).includes("Subnet"));
+  assert.deepEqual(probes(["TCP 0–65535","UDP 53","ICMP"]),["TCP 443","UDP 53"]);
 });

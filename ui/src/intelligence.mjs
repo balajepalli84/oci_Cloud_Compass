@@ -80,3 +80,64 @@ export function auditPaths(rows,nodes,resource){
       traffic:item.evidence?.filter(s=>typeof s==="string")||[]}];
   });
 }
+
+export function descendants(scopes,root){
+  const children=new Map();
+  for(const s of scopes){
+    if(!children.has(s.parent))children.set(s.parent,[]);
+    children.get(s.parent).push(s.id);
+  }
+  const seen=new Set([root]);
+  for(const id of seen)for(const child of children.get(id)||[])seen.add(child);
+  return seen;
+}
+export function mergeNodes(index,rows){
+  for(const n of rows){
+    const old=index.get(n.id);
+    if(!old){index.set(n.id,n);continue}
+    const real=n.type==="Referenced resource"?old:n;
+    index.set(n.id,{...real,uses:[...new Set([...old.uses,...n.uses])]});
+  }
+  return [...index.values()];
+}
+export function combinePaths(live,history){
+  const active=new Map(),result=[];
+  for(const x of live){
+    const row={...x,events:[]};
+    active.set(JSON.stringify([x.rule.id,x.source]),row);
+    result.push(row);
+  }
+  const older=new Map();
+  for(const x of history){
+    const id=resourceId(x.item);
+    const source=x.traffic.map(v=>v.split(" ")[0]);
+    const related=["0.0.0.0/0","::/0"].filter(s=>source.includes(s))
+      .map(s=>active.get(JSON.stringify([id,s]))).filter(Boolean);
+    if(related.length){for(const row of related)row.events.push(x.item);continue}
+    const k=id?JSON.stringify([x.item.region,id,x.item.rule]):x.key;
+    if(!older.has(k)){
+      const row={...x,events:[]};
+      older.set(k,row);result.push(row);
+    }
+    older.get(k).events.push(x.item);
+  }
+  return result;
+}
+export function resourceTypes(x){
+  const fallback=({"AD-001":"Group","AD-002":"User","AD-004":"Policy","AD-006":"Policy","AD-021":"Bucket"})[x.item?.rule];
+  const network=resourceId(x.item||{}).startsWith("ocid1.networksecuritygroup.")?"Network security group":
+    resourceId(x.item||{}).startsWith("ocid1.securitylist.")?"Security list":x.kind;
+  return [x.rule?.type||fallback||network,x.vcn?.type,...x.routes.flat().map(n=>n.type)].filter(Boolean);
+}
+export function probes(traffic){
+  const list=[];
+  for(const t of traffic){
+    const match=/^(TCP|UDP) (\d+)(?:–(\d+))?$/.exec(t);
+    if(t==="All protocols"){list.push("TCP 443");continue}
+    if(!match)continue;
+    const [,proto,a,b]=match;
+    const lo=Math.max(1,+a),hi=+(b||a);
+    if(lo<=hi)list.push(proto+" "+(lo<=443&&hi>=443?443:lo));
+  }
+  return [...new Set(list)];
+}

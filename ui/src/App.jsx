@@ -863,11 +863,11 @@ function ResourceDrawer({ r:original, resources, trackers, demo, allowMap, onClo
         <div><span>Ticket</span><strong>{tracker?.ticket||"None recorded"}</strong></div>
       </div>
       <div className="od"><div className="od-tabs">
-        {["Overview","Timeline","Findings",...(allowMap?["Dependencies",...(!demo?["Attack Paths"]:[]),"Configuration"]:[]),"Activity",...(allowMap?["Cost"]:[])].map(v=>
+        {["Overview","Timeline","Findings",...(allowMap?["Dependencies",...(!demo?["Attack Paths (Beta)"]:[]),"Configuration"]:[]),"Activity",...(allowMap?["Cost"]:[])].map(v=>
           <button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}
       </div></div>
       {["Activity","Configuration","Cost"].includes(view)?<ResourcePanel key={r.id+view} r={r} view={view} demo={demo} loadHistory={loadHistory} scope={scope} path={original.compartment_path}/>:
-      allowMap&&!demo&&view==="Attack Paths"?<AttackPaths key={r.id} api={adminApi} admin resource={r} region={original.region} scope={scope} path={original.compartment_path}/>:
+      allowMap&&!demo&&view==="Attack Paths (Beta)"?<AttackPaths key={r.id} api={adminApi} admin resource={r} region={original.region} scope={scope} path={original.compartment_path}/>:
       allowMap&&view==="Dependencies"?<DependencyMap api={adminApi} resource={r} scope={scope} path={original.compartment_path}
         region={original.region} demo={demo} choose={choose} details={()=>setView("Overview")}/>:<>
       {view==="Timeline"&&<section aria-label="Resource timeline">
@@ -1826,7 +1826,7 @@ export default function App() {
   };
   const tabs = [["overview", "Overview"], ["findings", "Findings"], ["resources", "Resources"], ["activity", "Activity"], ["timeline", "Timeline"]];
   if (live && finopsTabEndpoint()) tabs.push(["finops", "FinOps"]);
-  if (live && adminSettings()?.enabled) tabs.push(["advisor","Cloud Advisor"],["privileged","Privileged Access"],["anomalies","Anomaly Activity"],["investigations","Attack Paths"]);
+  if (live && adminSettings()?.enabled) tabs.push(["advisor","Cloud Advisor"],["privileged","Privileged Access"],["anomalies","Anomaly Activity"],["investigations","Attack Paths (Beta)"]);
   if (administrator) tabs.push(["admin","Admin"]);
   if (administrator && fleetEnabled) tabs.push(["fleet","Fleet"]);
   const selectTab = (next, exactResource = false) => {

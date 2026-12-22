@@ -48,16 +48,17 @@ locals {
 }
 
 # Keep the Admin principal out of scanner write and NSG rule grants. Its
-# dependency map only needs the inventory operations in guard/dependencies.py.
+# dependency map and path checks require only scoped read operations.
 locals {
   dependency_list_operations = [
     "ListVcns", "ListSubnets", "ListSecurityLists", "ListRouteTables", "ListNetworkSecurityGroups",
     "ListInstances", "ListVolumes", "ListLoadBalancers", "ListVolumeAttachments", "ListVnicAttachments",
     "ListBootVolumes", "ListBootVolumeAttachments",
-    "ListNetworkSecurityGroupSecurityRules", "ListNetworkSecurityGroupVnics"
+    "ListNetworkSecurityGroupSecurityRules", "ListNetworkSecurityGroupVnics",
+    "GetVnic"
   ]
   dependency_requests  = join(", ", [for op in local.dependency_list_operations : "request.operation = '${op}'"])
-  inventory_principals = local.admin_enabled ? "any {all {${local.tenancy_read_principals}}, all {request.principal.type = 'fnfunc', request.principal.id = '${local.admin_function_id}', any {${local.dependency_requests}}}}" : local.tenancy_read_principals
+  inventory_principals = local.admin_enabled ? "any {all {${local.tenancy_read_principals}}, all {request.principal.type = 'fnfunc', request.principal.id = '${local.admin_function_id}', any {${local.dependency_requests}, request.permission = 'VNPA_READ', request.permission = 'VNPA_INSPECT'}}}" : local.tenancy_read_principals
 }
 
 resource "oci_identity_policy" "scanner" {
