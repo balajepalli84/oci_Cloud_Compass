@@ -12,13 +12,22 @@ Install one updated Compass core as the **master** and update each participating
 
 ## 2. Set up machine authentication
 
-In the **master's** Identity Domain, register a confidential resource application with a fleet-specific primary audience and a publishing scope. The Terraform defaults are `urn:compass:fleet` and `urn:compass:fleet:publish`. If the domain issues a different full scope string, configure that exact value on both ends. Activate the resource application. For **each remote source**, create and activate its own confidential client, enable the client-credentials grant, and grant only the fleet publishing scope. A human Compass admin role is unnecessary for a publisher. The master verifies the signed client ID against its registry on every upload. [OCI client credentials](https://docs.oracle.com/en-us/iaas/Content/Identity/api-getstarted/CCGT.htm) · [OCI signing keys and issuer](https://docs.oracle.com/en-us/iaas/Content/APIGateway/Tasks/apigatewayusingjwttokens-identityprovider.htm)
+In the **master's** Identity Domain, create and activate one **Confidential Application** configured as a **resource server**. Use the exact primary audience and publishing scope configured on the master. The Terraform defaults are `urn:compass:fleet` and `urn:compass:fleet:publish`. If the console asks for a scope suffix, confirm the resulting full scope matches `fleet_scope` on both ends.
 
-Create a Vault secret in the **source Compass compartment** containing the following JSON as its plain-text secret content. Enter the actual values in Vault. Only the secret OCID goes into Resource Manager. Rotation under the same client ID requires updating the current secret version. The sender reads the current value on each delivery.
+In that same master Identity Domain, create and activate one **Confidential Application** configured as a **client** for each remote source. Enable **Client credentials**, select **Specific** authorized resources, and grant the Fleet publishing scope. Record the Client ID and Client Secret. The master verifies the signed client ID against its registry on every upload. [Configure a confidential application](https://docs.oracle.com/en-us/iaas/Content/Identity/applications/add-confidential-application.htm) · [Grant access to a specific scope](https://docs.oracle.com/en-us/iaas/Content/Identity/applications/access-resources-specific-scopes.htm)
+
+On the **source** stack, choose one credential input method.
+
+| Method | Source stack inputs |
+| --- | --- |
+| Create the Vault secret through Terraform | Enter `fleet_client_id` and `fleet_client_secret`. Leave `fleet_publisher_secret_id` empty. Terraform creates `<prefix>-fleet-publisher` in the source Compass compartment. To reuse the configured Compass Vault and key, leave both Fleet Vault fields empty. To use a dedicated source Vault, set both `fleet_publisher_vault_id` and `fleet_publisher_key_id` to that Vault and one of its enabled AES keys. |
+| Use a secret created directly in Vault | Create a secret in the source Compass compartment with the following JSON as its plain-text content. Set `fleet_publisher_secret_id` to its OCID and leave both credential fields empty. |
 
 ```json
 {"client_id":"<source-specific OAuth client ID>","client_secret":"<source-specific secret>"}
 ```
+
+Terraform masks the client secret in normal output when you enter it as an input. The secret can still be retained in Terraform state and saved plans. Use the existing Vault secret OCID method when credentials must stay out of Terraform state. With either method the exporter receives the secret OCID and reads the current secret version at delivery time. For rotation under the same client ID, update `fleet_client_secret` and apply for a Terraform-managed secret, or add a current version directly in Vault for an existing secret. [Oracle guidance on sensitive Terraform data](https://docs.oracle.com/en-us/iaas/Content/dev/terraform/storing-sensitive-data.htm)
 
 ## 3. Enroll the expected tenancies
 
@@ -45,7 +54,7 @@ The deadline is midnight UTC **after** the cycle date plus the configured grace 
 ## 4. Upgrade each remote Compass
 
 1. Apply the same compatible release to that source's **existing core stack**, using `fleet_mode=source`. Confirm the stack uses NoSQL. Keep the source's existing scan configuration.
-2. Set `fleet_source_endpoint` to the master's complete `https://…/fleet-ingest/v1/reports` output, `fleet_domain` to the master publishing domain, `fleet_scope` to the exact granted scope and `fleet_publisher_secret_id` to the **local** Vault secret OCID. The exporter needs outbound HTTPS access to the central token endpoint and master gateway. For private gateways provide the corresponding private network path and DNS.
+2. Set `fleet_source_endpoint` to the master's complete `https://…/fleet-ingest/v1/reports` output, `fleet_domain` to the master publishing domain and `fleet_scope` to the exact granted scope. Configure one of the credential methods in section 2. The exporter needs outbound HTTPS access to the central token endpoint and master gateway. For private gateways provide the corresponding private network path and DNS.
 3. Enable scheduled ingestion and apply the reviewed plan. Expect one new exporter Function, a delivery schedule, scoped access to the source findings store and secret, and an updated scan implementation. New fleet tables are provisioned only on the master.
 4. Observe the next scheduled full scan or synchronously invoke the source orchestrator with an empty JSON object to intentionally run the complete scheduled path. That invocation starts a normal full scan with the tenancy's usual resource usage. The portal's manual Run now, one-rule and one-alert runs are excluded. After workers finish, allow one hourly delivery interval. Each tenancy has a stable minute within the hour. To retry sooner, invoke the **fleet-export** Function with `{}`. Its result gives the number published. Repeating after success returns zero.
 
