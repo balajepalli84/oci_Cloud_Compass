@@ -51,17 +51,25 @@ def page(svc, source, token):
     index = int(number)
     items, unavailable = [], []
     excluded = {}
-    for _ in range(5):
-        if index == len(rule_ids):
+    snapshot = None
+    populated = 0
+    # Keep the original five-page payload bound. Empty and disabled rules
+    # can advance within this request without another browser round trip.
+    from .db.backend import selected_mysql
+    for _ in range(24 if selected_mysql() else 5):
+        if index == len(rule_ids) or populated == 5:
             break
         rid = rule_ids[index]
         if rid in enabled:
             result = advisory_inventory.read(svc.store, rid, cursor or None)
             rows = result["items"]
+            if rows:
+                populated += 1
             overlap = enabled[rid].get("overlap_rule")
             if rows and overlap:
                 if overlap not in excluded:
-                    snapshot = svc.store.get_json(viewer.OVERVIEW_SNAPSHOT) or {}
+                    if snapshot is None:
+                        snapshot = svc.store.get_json(viewer.OVERVIEW_SNAPSHOT) or {}
                     excluded[overlap] = {f.get("resource_id") for f in snapshot.get("findings", [])
                                          if f.get("rule_id") == overlap and f.get("resource_id")}
                 rows = [row for row in rows if row.get("id") not in excluded[overlap]]

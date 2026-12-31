@@ -38,6 +38,10 @@ class Rows:
             offset = int(page or 0)
             if offset < 0:
                 raise ValueError("Invalid page")
+            # A registry read has no predicate. The repository dialect requires
+            # WHERE before ORDER BY, and still applies source and expiry filters.
+            if not re.search(r"\sWHERE\s", sql):
+                sql += " WHERE 1=1"
             rows = self.db.query(f"{sql} ORDER BY {order} LIMIT {limit+1} OFFSET {offset}", binds)
             if len(rows) > limit:
                 headers["opc-next-page"] = str(offset+limit)

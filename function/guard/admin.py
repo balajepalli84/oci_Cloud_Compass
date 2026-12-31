@@ -721,12 +721,21 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
     if method == "GET" and route == "access-overview":
         from . import high_risk_items as risk
         from .privileged_access import profiles
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            identities = pool.submit(profiles, svc.store)
-            events = pool.submit(risk.event_items, svc)
-            reviews = pool.submit(lambda: {r["id"]: r for _, r in risk.documents(svc.config_store, "risk-reviews/")})
-            items = {**identities.result(), **events.result()}
-            decisions = reviews.result()
+        from .db.backend import selected_mysql
+        def read_reviews():
+            return {r["id"]: r for _, r in risk.documents(svc.config_store, "risk-reviews/")}
+        if selected_mysql():
+            # Reuse the request thread's TLS session. A transient pool would
+            # fetch Vault credentials and open three fresh sessions per visit.
+            items = {**profiles(svc.store), **risk.event_items(svc)}
+            decisions = read_reviews()
+        else:
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                identities = pool.submit(profiles, svc.store)
+                events = pool.submit(risk.event_items, svc)
+                reviews = pool.submit(read_reviews)
+                items = {**identities.result(), **events.result()}
+                decisions = reviews.result()
         now = datetime.now(timezone.utc)
         counts = {"Granted": 0, "Attention Needed": 0, "Rejected requests": 0}
         for rid, item in items.items():

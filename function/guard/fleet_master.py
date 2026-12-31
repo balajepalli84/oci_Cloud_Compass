@@ -135,15 +135,35 @@ def serve(db, route, query):
         if query.get("days","7") not in ("7","30"):
             return 400, {"error":"Select 7 or 30 days"}
         roster = list(db.rows("registry"))
+        days = int(query.get("days", "7"))
+        grouped = None
+        from .db.backend import selected_mysql
+        if selected_mysql() and isinstance(db, FleetStore):
+            # One range over (source_id, cycle, sid) instead of one connection
+            # per thread and a separate query for every day in the chart.
+            from oci.nosql.models import QueryDetails
+            start = (day - timedelta(days=days - 1)).isoformat()
+            request = QueryDetails(
+                compartment_id=db.compartment,
+                statement=f"SELECT t.cycle,t.source,t.complete FROM {db.prefix}_daily t "
+                          "WHERE t.cycle >= $start AND t.cycle <= $end",
+                variables={"$start": start, "$end": cycle}, consistency="ABSOLUTE")
+            grouped = {}
+            for row in db.query(request):
+                if row.get("complete"):
+                    grouped.setdefault(row["cycle"], []).append(row)
         def totals(offset):
             stamp = (day-timedelta(days=offset)).isoformat()
             expected = {r["source"] for r in roster if r["info"].get("start","") <= stamp < (r["info"].get("end") or "9999-12-31")}
-            observed = [r["complete"] for r in db.rows("daily",stamp) if r["source"] in expected and r.get("complete")]
+            daily = db.rows("daily",stamp) if grouped is None else grouped.get(stamp, ())
+            observed = [r["complete"] for r in daily if r["source"] in expected and r.get("complete")]
             return {"cycle":stamp,"expected":len(expected),"reported":len(observed),
                     "critical":sum(r["counts"]["CRITICAL"] for r in observed),
                     "high":sum(r["counts"]["HIGH"] for r in observed)}
+        if grouped is not None:
+            return 200, {"days":list(map(totals, range(days)))}
         with ThreadPoolExecutor(max_workers=3) as pool:
-            return 200, {"days":list(pool.map(totals, range(int(query.get("days","7")))))}
+            return 200, {"days":list(pool.map(totals, range(days)))}
     if route == "fleet-run":
         run = query.get("run","")
         if not fleet.RUN.fullmatch(run):
