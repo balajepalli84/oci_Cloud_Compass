@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reviewGroups,preview,handoff,resourceFromPath,mergePathFindings} from "../src/pathReview.mjs";
+import {resourceTimeline,reviewGroups,preview,handoff,resourceFromPath,mergePathFindings} from "../src/pathReview.mjs";
 import {loadExactResource} from "../src/data.js";
 import {auditPaths,combinePaths} from "../src/intelligence.mjs";
 
@@ -67,4 +67,27 @@ test("audit evidence stays distinct from current rules and never claims a projec
     assert.match(handoff(g,"","",""),/Audit event/);
   }
   assert.deepEqual(reviewGroups([]),[]);
+});
+
+test("timeline keeps resource boundaries and original inventory read times",()=>{
+  const id="ocid1.networksecuritygroup.oc1.iad.sample";
+  const audit=(key,time,resource=id)=>({key,item:{event_time:time,resource_id:resource,rule:"AD-027",event_name:key}});
+  const live=setting(id,"one");
+  live.rule.inventoryAt="2026-12-26T12:30:00Z";
+  const groups=reviewGroups([live,setting(id,"two"),audit("later","2026-12-27T10:00:00Z"),
+    audit("first","2026-12-26T12:40:00+01:00"),audit("other","2026-12-26T10:00:00Z",id+"x"),audit("missing","")]);
+  const points=resourceTimeline(groups,groups[0],"2026-12-28T10:00:00Z");
+  assert.deepEqual(points.map(p=>p.title),["first","Inventory read","later"]);
+  assert.equal(points[1].time,Date.parse(live.rule.inventoryAt));
+});
+test("timeline never combines unidentified resources",()=>{
+  const groups=["a","b"].map(key=>({rows:[{key,item:{event_time:"2026-12-26T12:00:00Z"}}]}));
+  assert.deepEqual(resourceTimeline(groups,groups[1]).map(p=>p.group.rows[0].key),["b"]);
+});
+
+test("grouped audit events keep separate timeline markers and ignore duplicate copies",()=>{
+  const items=[1,2,2].map(i=>({rule:"AD-001",event_id:String(i),event_time:"2026-12-25T10:0"+i+":00Z",resource_id:"ocid1.group.oc1..sample"}));
+  const groups=reviewGroups(combinePaths([],auditPaths(items,[])));
+  assert.equal(groups.length,1);
+  assert.deepEqual(resourceTimeline(groups,groups[0]).map(p=>p.item.event_id),["1","2"]);
 });

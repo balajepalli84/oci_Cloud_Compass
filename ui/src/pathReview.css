@@ -95,3 +95,31 @@
   .ap .pr-filters {display:grid;grid-template-columns:1fr 1fr}
   .ap .pr-card footer button {width:100%}
 }
+
+.ap .pr-time {background:white;border:1px solid var(--border);border-radius:14px;padding:12px 18px;
+  color:#526888;font-size:12px;font-variant-numeric:tabular-nums;min-width:0;container-type:inline-size}
+.ap .pr-time .pr-timehead {display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ap .pr-time strong {color:#192e50}
+.ap .pr-timehead strong {font-size:14px}
+.ap .pr-ticks {display:flex;position:relative;margin:7px 0 4px;
+  background:linear-gradient(#b7cbe4,#b7cbe4) center/100% 2px no-repeat,
+  repeating-linear-gradient(90deg,#cad9ec 0 1px,transparent 1px 16px) center/100% 8px no-repeat}
+.ap .pr-ticks button {flex:1;min-width:0;background:none;border:0;padding:0;display:grid;justify-items:center;
+  grid-template-rows:18px 20px 18px;align-items:center;font-size:12px;color:#556c8b;cursor:pointer}
+.ap .pr-ticks i {height:9px;width:9px;background:#7893b8;border-radius:50%;border:2px solid white}
+.ap .pr-ticks button:is(:hover,[aria-pressed=true]) i {background:#1754ae;box-shadow:0 0 0 4px #a9ceff85}
+.ap .pr-ticks button[aria-pressed=true] {color:#114da7}
+.ap .pr-time input[type=range] {display:block;accent-color:#215bb9;width:100%;margin:4px 0 8px;cursor:ew-resize}
+.ap .pr-when {text-align:center;background:#f1f6ff;padding:6px;border-radius:6px;color:#385983}
+@container (max-width:340px){.ap .pr-ticks button {font-size:10px}.ap .pr-ticks b {font-weight:500}}
+.ap .pr-ribbon {display:none}
+@container (min-width:760px) {
+  .ap .ap-pair>.ap-wire {min-height:86px;padding:0 4px 48px}
+  .ap .ap-pair>.ap-wire i {display:none}
+  .ap .pr-ribbon {display:block;width:100%;height:100%;pointer-events:none}
+  .ap .pr-stream {animation:pr-curve .75s linear infinite}
+  .ap .ap-pair>.ap-node:last-child {margin-top:32px}
+}
+@keyframes pr-curve {to {stroke-dashoffset:-14}}
+.ap [data-paused=true] .pr-stream {animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.ap .pr-stream {animation:none}}

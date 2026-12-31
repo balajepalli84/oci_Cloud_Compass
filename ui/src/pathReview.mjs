@@ -1,5 +1,26 @@
 import {resourceId, incidentName} from "./intelligence.mjs";
 
+// Keep one inventory observation per control. Its source rules are not separate events.
+export function resourceTimeline(groups, active, observed) {
+  const points=new Map();
+  for(const g of groups){
+    if(g!==active && (!active.id || active.id!==g.id))continue;
+    const first=g.rows[0];
+    if(g.live){
+      const at=first.rule?.inventoryAt||observed;
+      if(at)points.set(first.key,{group:g,key:first.key,time:Date.parse(at),title:"Inventory read"});
+    }
+    for(const row of g.rows){
+      for(const item of row.events?.length?row.events:row.item?[row.item]:[]){
+        if(!item.event_time)continue;
+        const key=JSON.stringify([item.rule,item.event_id||item.request_id,item.event_time,item.resource_id]);
+        if(!points.has(key))points.set(key,{group:g,key,item,time:Date.parse(item.event_time),title:item.event_name||item.title||"Audit event"});
+      }
+    }
+  }
+  return [...points.values()].filter(point=>Number.isFinite(point.time)).sort((a,b)=>a.time-b.time);
+}
+
 export function resourceFromPath(id, node, region, names) {
   if (!id || node?.id !== id) return null;
   return {id, name:node.name || id, resource_type:node.type || "Resource", region,
