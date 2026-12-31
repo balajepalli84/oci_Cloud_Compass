@@ -366,8 +366,10 @@ function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,obse
     catch {setCopied("Select and copy the plan below")}
   }
   const actions=(<div className="pr-actions">
-        {id&&openResource&&<button className="ap-save" onClick={()=>openResource(id)}>Open resource ↗</button>}
-        <button className="ap-save" aria-pressed={saved} onClick={()=>{
+        {id&&openResource&&<button className="ap-save" onClick={()=>openResource(id)}>Open resource →</button>}
+        <button className="ap-save" aria-pressed={saved}
+          title={saved?"Remove this bookmark":"Bookmark this path in Saved only until you reload this tab"}
+          onClick={()=>{
           if(saved)bookmarks.delete(baseRow.key);else bookmarks.add(baseRow.key);update(v=>v+1)
         }}>{saved?"★ Saved":"☆ Save path"}</button>
         <button className="pr-primary" onClick={()=>setFix(!fix)} aria-expanded={fix}>{fix?"Show diagram":selected?.history?"Path fix plan":"How to fix"}</button>
