@@ -1,0 +1,22 @@
+title: Compass regional Audit relay
+description: Run in the Compass home region. Add one subscribed region per stack after applying the home core.
+schemaVersion: "1.1.0"
+locale: en
+variableGroups:
+  - title: Regional Audit
+    variables: [target_region, core_registry_bucket]
+  - title: Resource Manager settings
+    visible: false
+    variables: [tenancy_ocid, region, oci_config_profile]
+variables:
+  target_region:
+    type: string
+    title: Audit source region
+    description: Enter one READY non-home region identifier, for example us-phoenix-1. Use one stack per region.
+    required: true
+  core_registry_bucket:
+    type: string
+    title: Home core registry bucket
+    description: Use the regional_audit_registry_bucket output of the applied home-region stack.
+    default: compass-audit-registry
+    required: true
