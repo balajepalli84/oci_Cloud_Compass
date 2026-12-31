@@ -840,7 +840,7 @@ function ScanOverview({ status, error, dirty, onRun, onRefresh }) {
       })}</ul></details>}
     {canReview && !details && !reviewError && <p role="status">Checking job results…</p>}
     {reviewError && <div className="row"><p className="err">{reviewError}</p><button className="btn ghost" onClick={() => setRetry(retry + 1)}>Retry error details</button></div>}
-      {details && <p>{details.jobs_reviewed} of {details.jobs_expected} planned jobs reviewed. Run ID <code>{details.run_id}</code></p>}
+      {details && <p>{details.jobs_reviewed} of {details.jobs_expected} planned jobs reviewed. {details.clean_job_pct != null && <>{details.clean_job_pct}% of planned jobs finished without recorded errors. </>}Run ID <code>{details.run_id}</code></p>}
       {!!details?.missing_details && <p>Workers recorded counts only for {details.missing_details} additional errors.</p>}
       {["Resource checks","Scan framework"].map(category=>{
         const groups=(details?.groups||[]).filter(g=>g.category===category);

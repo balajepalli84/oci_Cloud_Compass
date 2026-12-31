@@ -1421,6 +1421,10 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
                 rule.pop("disable_events", None)
         if any(entry not in approved for entry in doc.get("custom_checks") or []):
             return _j(403, {"error": "Authorize new or changed custom checks through the custom-check review screen."})
+        # Validate the final document, including server-generated history.
+        errs = check(doc)
+        if errs:
+            return _j(422, {"ok": False, "errors": errs})
         if not svc.config_store.put_if_match(svc.config_object, json.dumps(doc, indent=2) + "\n", etag):
             return _j(409, {"error": "someone else saved a newer version. Reload to see it, then re-apply your edit."})
         _, new_etag = _read(svc)

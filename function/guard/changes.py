@@ -64,6 +64,12 @@ def canon(o):
     return o
 
 
+def snapshot_fields(resource, ignore):
+    # Keep lifecycle, creation time and user-defined tag keys as evidence.
+    metadata = {"etag", "time_updated", "freeform_tags_hash"}
+    return strip({key: value for key, value in resource.items() if key not in metadata}, ignore)
+
+
 def digest(o) -> str:
     return hashlib.sha256(json.dumps(canon(o), sort_keys=True, separators=(",", ":"),
                                      default=str).encode()).hexdigest()
@@ -423,7 +429,7 @@ class ChangeRecorder:
                     rec = self._record(op, res, None, 1, None, [])
                     since = (created or since_default) if op == "CREATED" else since_default
                 else:
-                    d = diff_docs(strip(prev["item"], self.t.ignore), strip(res, self.t.ignore))
+                    d = diff_docs(snapshot_fields(prev["item"], self.t.ignore), snapshot_fields(res, self.t.ignore))
                     if not d:
                         items[rid] = {**prev, "item": res}      # keep the latest copy, no change
                         continue
@@ -482,9 +488,9 @@ class ChangeRecorder:
                 diff: list[dict]) -> dict:
         base = res if res is not None else prev["item"]
         before_hash = prev.get("hash") if prev else None
-        after_hash = digest(strip(res, self.t.ignore)) if res is not None else None
+        after_hash = digest(snapshot_fields(res, self.t.ignore)) if res is not None else None
         if before_hash is None and prev is not None:
-            before_hash = digest(strip(prev["item"], self.t.ignore))
+            before_hash = digest(snapshot_fields(prev["item"], self.t.ignore))
         change_id = hashlib.sha1(f"{base['id']}|{seq}|{op}|{before_hash}|{after_hash}".encode()).hexdigest()[:24]
         rec = {
             "schema_version": SCHEMA_VERSION, "kind": "change", "change_id": change_id, "seq": seq,

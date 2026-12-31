@@ -1,3 +1,4 @@
+import ScanFailureBanner from "./ScanFailureBanner.jsx";
 import {AttackPaths} from "./Intelligence.jsx";
 import DependencyMap from "./DependencyMap.jsx";
 import {demoResources,drill} from "./dependencies.js";
@@ -1410,7 +1411,6 @@ export default function App() {
   const [fleetEnabled,setFleetEnabled] = useState(false);
   const inFleet = administrator && fleetEnabled && tab === "fleet";
   const [accessStatus,setAccessStatus]=useState("All");
-  const [accessRefresh,setAccessRefresh]=useState(0);
   const [category, setCategory] = useState(initialFindings.category || "");
   const [activityType, setActivityType] = useState("all");
   const [findingView,setFindingView]=useState("OPEN");
@@ -1477,7 +1477,6 @@ export default function App() {
   const [parts, setParts] = useState({ findings: null, changes: [], activity: []});
   const [overview, setOverview] = useState(null);
   const [overviewError, setOverviewError] = useState("");
-  const [overviewRefresh, setOverviewRefresh] = useState(0);
   const [supp, setSupp] = useState({});
   const [countSelection, setCountSelection] = useState(false);
   const summaryOnly = tab === "overview" && !category && !sel.cis && !countSelection && !Object.keys(supp).length;
@@ -1492,13 +1491,13 @@ export default function App() {
       return loadOverviewSnapshot(summaryOnly, controller.signal).then((snapshot) => {
         if (active) { setOverview(snapshot); setOverviewError(""); }
       }).catch((error) => {
-        if (active) setOverviewError(`Could not load the findings snapshot. ${error.message} Select Refresh to retry.`);
+        if (active) setOverviewError(`Could not load the findings snapshot. ${error.message} Reload the page to retry.`);
       }).finally(() => { pending = false; });
     };
     refresh();
     const timer = setInterval(refresh, 120000);
     return () => { active = false; controller.abort(); clearInterval(timer); };
-  }, [live, tab, overviewRefresh, fromOverview, summaryOnly]);
+  }, [live, tab, fromOverview, summaryOnly]);
   const liveRequests = useRef({});
   const loadingParts = useRef(new Set());
   const olderFindingsRequested = useRef(false);
@@ -1940,24 +1939,16 @@ export default function App() {
         {[1, 3, 7, 14, 30, 90].map((n) => <option key={n} value={n}>last {n} day{n > 1 ? "s" : ""}</option>)}
         <option value={0}>All retained history</option>
       </select>}
-      {lastSrc && lastSrc.src !== "demo" && <ActionButton className="btn ghost" working="Refreshing…" disabled={busy} onClick={() => {
-        if (!live) return onLoad(lastSrc.src, lastSrc.days);
-        if (snapshotFindings) { setOverviewRefresh((current) => current + 1); return; }
-        if (tab === "advisor" || tab === "privileged" || tab === "anomalies" || tab === "investigations") {setAccessRefresh(n=>n+1);return;}
-        if (exactId) {setManualRefresh(n=>n+1);return;}
-        if (tab === "findings") return refreshFindings();
-        if (tab === "overview") setOverviewRefresh((current) => current + 1);
-        return loadLive(days, { quiet: true });
-      }}>Refresh</ActionButton>}
       {!live && <button className="btn ghost" onClick={() => setSm(null)}>Change source</button>}
       </>}
       {live && adminSettings()?.enabled && <AccountMenu email={email} tab={tab} />}
     </header>
-    {inFleet ? <Fleet api={adminApi} Drawer={Drawer}/> : tab==="advisor" ? <main><CloudAdvisor key={accessRefresh} api={adminApi} Drawer={Drawer} Table={DataTable} savedView={savedView} search={q}
+    {live && <ScanFailureBanner />}
+    {inFleet ? <Fleet api={adminApi} Drawer={Drawer}/> : tab==="advisor" ? <main><CloudAdvisor api={adminApi} Drawer={Drawer} Table={DataTable} savedView={savedView} search={q}
       ResourceTimeline={ResourceTimeline} indexed={supportsIndexedHistory()} changeOverrides={changeOverrides} onActivity={setAct}
-      onChange={setChange} onResource={openResourceById} trackers={trackers} onTrackerChanged={trackerChanged}/></main> : tab==="privileged" ? <main><PrivilegedAccess ResourceTimeline={ResourceTimeline} changeOverrides={changeOverrides} searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
-      : tab==="investigations" && live && adminSettings()?.enabled ? <main><AttackPaths key={accessRefresh} api={adminApi} admin={administrator} search={q} openResource={openResourceById}/></main>
-      : tab==="anomalies" ? <main><AnomalyActivity searchFilters={searchFilters} savedView={savedView} key={accessRefresh} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
+      onChange={setChange} onResource={openResourceById} trackers={trackers} onTrackerChanged={trackerChanged}/></main> : tab==="privileged" ? <main><PrivilegedAccess ResourceTimeline={ResourceTimeline} changeOverrides={changeOverrides} searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
+      : tab==="investigations" && live && adminSettings()?.enabled ? <main><AttackPaths api={adminApi} admin={administrator} search={q} openResource={openResourceById}/></main>
+      : tab==="anomalies" ? <main><AnomalyActivity searchFilters={searchFilters} savedView={savedView} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
       : inFinOps ? <main><FinOps savedKey={target.has("cost")?null:savedView?.key} endpoint={finopsTabEndpoint()} /></main> : <main className={inTimeline ? "timeline-main" : undefined}>
       {tab !== "timeline" && <div className="category-bar"><label>Category <select aria-label="Category" value={category} onChange={(e) => { closeAll(); setCategory(e.target.value); }}>
         <option value="">All categories</option>{categories.map((item) => <option value={categoryKey(item)} key={categoryKey(item)}>{item}</option>)}

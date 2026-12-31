@@ -429,7 +429,11 @@ def scan_errors(svc) -> dict:
                                          "domain_id": domain[0] if domain else None,
                                          "resource_name": issue.get("vault_name") or issue.get("resource_name"), "error": error})
                 shown += 1
+    expected = full.get("workers") or 0
+    clean = max(0, reviewed - unread - affected)
+    coverage = round(100 * clean / expected, 2) if expected and reviewed <= expected else None
     return {"run_id": run_id, "total": total, "affected_jobs": affected, "unread_jobs": unread,
+            "clean_job_pct": coverage, "missing_jobs": max(0, expected - reviewed),
             "jobs_reviewed": reviewed - unread, "jobs_expected": full.get("workers") or 0,
             "missing_details": total - shown, "health": followups, "health_omitted": omitted,
             "groups": sorted(groups.values(), key=lambda group: (-len(group["entries"]), group["kind"], group["resource_type"]))}

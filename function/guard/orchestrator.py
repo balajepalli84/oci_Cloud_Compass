@@ -212,7 +212,11 @@ def run_orchestrator(svc: Services, event: dict | None = None) -> dict:
 
     svc.store.put(f"runs/{run_id}/config.json", raw, "application/json")
     svc.store.put_json(f"runs/{run_id}/compartments.json", tree.to_list())
+    from .scan_outcome import artifact_hash
     svc.store.put_json(f"runs/{run_id}/manifest.json", {
+        "artifact_hashes": {"config.json": artifact_hash(json.loads(raw)),
+                            "compartments.json": artifact_hash(tree.to_list()),
+                            "plan": artifact_hash(payloads)},
         "run_id": run_id, "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "regions": regions, "home_region": home, "rules": [r.id for r in ruleset.active()],
         "search_prune": False, "pruning": pruning, "warnings": warnings,

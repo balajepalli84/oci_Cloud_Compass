@@ -1061,6 +1061,11 @@ def serve(svc, method: str, url: str) -> tuple[int, str, str]:
             days = 7
         q = parse_qs(u.query)
         part = (q.get("part") or [""])[0]
+        if part == "scan-outcome":
+            from .scan_outcome import KEY
+            outcome = svc.store.get_json(KEY) or {}
+            public = {key: outcome.get(key) for key in ("at", "failure")}
+            return 200, "application/json", json.dumps(public)
         history_days = None if q.get("days") == ["all"] else days
         include_policy_statements = bool((admin_info(path) or {}).get("enabled"))
         if part == "ocid-names":

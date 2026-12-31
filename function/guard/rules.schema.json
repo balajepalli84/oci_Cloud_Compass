@@ -381,6 +381,19 @@
         "severity": {
           "$ref": "#/$defs/severity"
         },
+        "disable_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "by", "reason"],
+            "properties": {
+              "at": {"type": "string"},
+              "by": {"type": "string"},
+              "reason": {"type": "string"}
+            }
+          }
+        },
         "enabled": {
           "type": "boolean"
         },

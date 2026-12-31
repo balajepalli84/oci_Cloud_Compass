@@ -220,6 +220,7 @@ def handle(payload) -> dict:
                 db.handle.close()
         except Exception:
             logging.getLogger(__name__).exception("Page delivery retry deferred")
+    from . import scan_outcome
     info = status.fn_start(svc, role, payload)
     try:
         if role == "orchestrator":
@@ -227,6 +228,8 @@ def handle(payload) -> dict:
             svc = copy(svc)
             svc.time_budget = max(0, svc.time_budget - (perf_counter() - invocation_started))
         result = _dispatch(role, svc, payload)
+        if role == "orchestrator":
+            scan_outcome.finish(svc, payload, result)
         if role == "worker" and payload.get("defer_finalize") and "retry_429" not in payload:
             from .scan_retry import has_throttle, note
             if has_throttle(result):
@@ -234,6 +237,8 @@ def handle(payload) -> dict:
         status.fn_ok(svc, role, info, result)
         return result
     except Exception as e:  # noqa: BLE001 - recorded, then re-raised so Functions still sees the failure
+        if role == "orchestrator" and not isinstance(e, scan_outcome.ScanRejected):
+            scan_outcome.record(svc, payload, "startup")
         status.fn_fail(svc, role, info, e)
         if role == "worker" and payload.get("defer_finalize") and "retry_429" not in payload:
             from .scan_retry import note, throttled

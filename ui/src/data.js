@@ -258,7 +258,7 @@ async function getPart(qs, current, timeout, signal = timeout ? AbortSignal.time
     }
     return await r.json();
   } catch (error) {
-    if (signal?.aborted) throw Object.assign(new Error("Findings took too long to load. Select Refresh to retry."), {timedOut:true});
+    if (signal?.aborted) throw Object.assign(new Error("Findings took too long to load. Reload the page to retry."), {timedOut:true});
     throw error;
   }
 }
