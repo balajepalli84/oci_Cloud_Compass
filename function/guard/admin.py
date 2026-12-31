@@ -646,77 +646,12 @@ def serve(svc, method: str, url: str, headers: dict | None = None, body: bytes |
         return _j(500, {"error": _why(e)})
 
 
-def _investigations(svc, method, body, user, headers):
-    """Shared administrator case notes. Only a small evidence summary is persisted."""
-    from datetime import date
-    if _headers(headers).get("x-compass-role") != "administrator":
-        return _j(403, {"error": "Administrator access required."})
-    if method not in ("POST", "GET"):
-        return _j(405, {"error": "Unsupported method."})
-    key = "compass-investigations-v1.json"
-    raw, etag = svc.config_store.get_with_etag(key)
-    items = json.loads(raw)["items"] if raw else {}
-    if method == "GET":
-        return _j(200, {"items": list(items.values())})
-    if not body or len(body) > 32000:
-        return _j(400, {"error": "Invalid investigation size."})
-    try:
-        data = json.loads(body)
-        limits = {"resource": 512, "region": 100, "path": 3000, "name": 300, "owner": 160,
-                  "notes": 1500, "status": 32, "due": 10, "impact": 32, "application": 120,
-                  "event": 512, "when": 64, "action": 240, "summary": 600, "rule": 100,
-                  "verification": 500, "expected": 64}
-        if not isinstance(data, dict) or set(data) - set(limits):
-            raise ValueError()
-        row = {}
-        for field, limit in limits.items():
-            value = data.get(field, "")
-            if not isinstance(value, str) or len(value) > limit or any(ord(c) < 32 and c not in "\n\t\r" for c in value):
-                raise ValueError()
-            row[field] = value.strip()
-        if not row["resource"].startswith("ocid1.") or not row["path"] or not row["region"]:
-            raise ValueError()
-        if row["status"] not in ("Open", "Assigned", "In progress", "Pending verification", "Resolved", "Reopened"):
-            raise ValueError()
-        if row["impact"] not in ("Unclassified", "Low", "Medium", "High", "Critical"):
-            raise ValueError()
-        if row["due"]:
-            date.fromisoformat(row["due"])
-        if row["status"] == "Assigned" and not row["owner"]:
-            return _j(400, {"error": "Enter the owner before assigning."})
-        if row["status"] == "Resolved" and not row["verification"]:
-            return _j(400, {"error": "Record how you verified the fix before resolving."})
-    except (ValueError, TypeError):
-        return _j(400, {"error": "Check investigation fields and date."})
-    ident = hashlib.sha256(json.dumps([row[k] for k in ("resource", "region", "path")]).encode()).hexdigest()
-    old = items.get(ident, {})
-    if row.pop("expected") != old.get("updated", ""):
-        return _j(409, {"error": "Investigation changed. Reload cases before editing."})
-    now = datetime.now(timezone.utc).isoformat()
-    history = old.get("history", [])[:]
-    if old.get("status") != row["status"]:
-        history.append({"at": now, "status": row["status"], "by": user})
-    row.update(id=ident, created=old.get("created", now), updated=now, history=history[-30:])
-    items[ident] = row
-    content = json.dumps({"items": items}, separators=(",", ":"))
-    if len(content.encode()) > MAX_DOC_BYTES:
-        return _j(413, {"error": "Investigation storage is full."})
-    saved = (svc.config_store.put_new(key, content) if raw is None else
-             etag is not None and svc.config_store.put_if_match(key, content, etag))
-    if not saved:
-        return _j(409, {"error": "Investigations changed. Reload cases and retry."})
-    audited = _log(svc, user, "investigation", {"status": old.get("status")},
-                   {"status": row["status"], "id": ident}, etag, headers, extra={"object": key, "case_id": ident})
-    return _j(200, {"item": row, "audited": audited})
-
 def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes | None = None) -> tuple[int, str, str]:
     method = method.upper()
     parsed_url = urlparse(url or "/")
     path = parsed_url.path.rstrip("/")
     route = path.rsplit("/api/admin/", 1)[-1] if "/api/admin/" in path else ""
     user = identity(headers)
-    if route == "investigations":
-        return _investigations(svc, method, body, user, headers)
     if route == "path-check":
         if method not in ("POST", "GET") or _headers(headers).get("x-compass-role") != "administrator":
             return _j(403, {"error": "Administrator access required."})

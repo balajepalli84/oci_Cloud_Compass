@@ -1,3 +1,4 @@
+import ResourceOcid from "./ResourceOcid.jsx";
 import React,{useState,useEffect,useMemo} from "react";
 import {filterChoices,publicPaths,auditPaths,incidentActor,resourceId,pathKind,descendants,mergeNodes,combinePaths,resourceTypes,probes} from "./intelligence.mjs";
 import "./intelligence.css";
@@ -285,57 +286,8 @@ function useLifecycle(id){
   return {...records,busy,error,more,enabled,load:()=>request(n=>n+1)};
 }
 
-const caseStates=["Open","Assigned","In progress","Pending verification","Resolved","Reopened"];
-function Investigation({api,seed,reload,close}){
-  const [draft,edit]=useState(seed),[message,notify]=useState(""),[busy,setBusy]=useState(false);
-  function field(key,label,options,max=160){
-    const props={value:draft[key]||"",onChange:e=>edit({...draft,[key]:e.target.value})};
-    return <label>{label}{options?<select {...props}>{options.map(v=><option key={v}>{v}</option>)}</select>:
-      key==="notes"||key==="verification"?<textarea {...props} rows="2" maxLength={max}/>:
-      <input {...props} maxLength={max} type={key==="due"?"date":"text"}/>}</label>
-  }
-  async function save(){
-    setBusy(true);notify("");
-    const {updated,history,created,id,...data}=draft;
-    try{
-      const reply=await api("POST","investigations",{...data,expected:updated||""});
-      edit(reply.item);reload();notify(reply.audited?"Investigation saved":"Saved · Audit receipt unavailable");
-    }catch(e){notify(e.message)}finally{setBusy(false)}
-  }
-  return <section className="case-form">
-    <div className="ev-heading"><strong>{draft.name||draft.resource}</strong><button className="ap-save" onClick={close}>Close</button></div>
-    <small>Shared with Compass administrators · {draft.region}</small>
-    <p>{draft.action} · {draft.when}<br/>{draft.summary}</p>
-    <small>{draft.resource} {draft.rule} {draft.event}</small>
-    <fieldset disabled={busy}>
-      {field("status","Status",caseStates)}{field("owner","Owner")}
-      {field("due","Due date")}{field("impact","Business impact",["Unclassified","Low","Medium","High","Critical"])}
-      {field("application","Application",null,120)}
-      {field("notes","Investigation notes",null,1500)}
-      {field("verification","Verification notes",null,500)}
-    </fieldset>
-    <button disabled={busy} className="pr-primary" onClick={save}>{busy?"Saving…":"Save investigation"}</button>
-    <span role="status"> {message}</span>
-    {!!draft.history?.length&&<details><summary>Status history</summary>{draft.history.map(h=><p key={h.at}>{stamp(h.at)} · {h.status} · {h.by}</p>)}</details>}
-  </section>
-}
-function CaseList({items,open}){
-  const [state,filter]=useState("");
-  const rows=items.filter(r=>!state||r.status===state).sort((a,b)=>b.updated.localeCompare(a.updated));
-  return <section className="case-list">
-    <div className="pr-filters"><button aria-pressed={!state} onClick={()=>filter("")}>All investigations · {items.length}</button>
-      {caseStates.map(v=><button key={v} aria-pressed={v===state} onClick={()=>filter(v)}>{v} · {items.filter(i=>i.status===v).length}</button>)}</div>
-    {!rows.length&&<p>No investigations in this view.</p>}
-    {rows.map(r=><button className="case-row" key={r.id} onClick={()=>open(r)}>
-      <span><b>{r.name||r.resource}</b><small>{r.action} · {r.when}</small></span>
-      <span>{r.impact} · {r.application||r.region}</span><span>{r.owner||"Unassigned"} · {r.status}</span><span>{r.due||"No due date"} →</span>
-    </button>)}
-  </section>
-}
-
-function EvidencePane({point,current,id,name,region,scope,observed,actions,history,investigate,baseKey,related,openResource,business={}}){
+function EvidencePane({point,current,id,name,region,scope,observed,actions,history,related,openResource,business={}}){
   const confidence=evidenceState(point,current,history);
-  const [status,notify]=useState("");
   const a=point?.a,c=point?.c,item=point?.history?null:current.item;
   const record=item||a||c;
   const when=point?stamp(new Date(point.time).toISOString()):item?stamp(item.event_time):"No event selected";
@@ -361,13 +313,9 @@ function EvidencePane({point,current,id,name,region,scope,observed,actions,histo
   return <section className="ev-panel" aria-label="Evidence and verification">
     <div className="ev-heading"><strong>Evidence &amp; Verification</strong>
       <span>{[typeof risk==="string"?risk:null,Number.isFinite(score)?"Score "+score:null].filter(Boolean).join(" · ")|| (item?"Audit":point?.history?"History":"Inventory")}</span></div>
-    {id&&<div className="ev-id"><span>{id}</span><button aria-label="Copy resource ID" title="Copy resource ID" onClick={async()=>{
-      try{await navigator.clipboard.writeText(id);notify("Copied")}catch{notify("Select the ID to copy")}}}>{status||"⧉"}</button></div>}
+    {id&&<div className="resource-ocid-line"><ResourceOcid id={id} name={name} region={region}/></div>}
     {actions}
     <div className="ev-confidence">{confidence}{history.error&&confidence!=="Partial evidence"?" · Partial history":""}</div>
-    {investigate&&id&&region&&<button className="case-start" onClick={()=>investigate({resource:id,path:baseKey,region,name:String(name||id).slice(0,300),
-      event:String(eventId||c?.change_id||"").slice(0,512),rule:item?.rule||"",when,action:String(action).slice(0,240),
-      summary:String(description).slice(0,600),owner:business.owner||"",application:business.application||"",status:"Open",impact:["Low","Medium","High","Critical"].find(v=>v.toLowerCase()===business.criticality?.toLowerCase())||"Unclassified"})}>Investigate →</button>}
     <p className="ev-note"><b>{point?.label||"Observation"} · </b>{description}</p>
     <dl>{fields.map(([label,value],i)=>i<6||value?<div key={label}><dt>{label}</dt><dd>{value||"Not recorded"}</dd></div>:null)}</dl>
     {details.length>0&&<div className="ev-info"><b>Evidence</b>{details.map((v,i)=><div key={i}>{v}</div>)}</div>}
@@ -376,7 +324,7 @@ function EvidencePane({point,current,id,name,region,scope,observed,actions,histo
         <div><small>Before</small>{d.before}</div><div><small>After</small>{d.after}</div></div>)}</section>}
     {!!related.length&&<details className="ev-info"><summary>Related resources ({related.length})</summary>
       <small>Current inventory references · access unverified</small>
-      {related.map(n=><button className="case-ref" key={n.id} onClick={()=>openResource?.(n.id)}>{n.type} · {n.name||n.id} →</button>)}</details>}
+      {related.map(n=><button className="ev-ref" key={n.id} onClick={()=>openResource?.(n.id)}>{n.type} · {n.name||n.id} →</button>)}</details>}
     <div className="ev-info"><b>Verification</b>{point?.history?"Use the event and change IDs to confirm the recorded operation.":current.live?"Inventory confirms the displayed configuration. Reachability remains unverified.":"Audit records the event. Current permissions remain unverified."}
     {item?.review?.map((v,i)=><p key={i}>{v}</p>)}</div>
     {(a||item||c)&&<details className="ev-info"><summary>Event log</summary>{fields.filter(([,v])=>v).map(([k,v])=><p key={k}>{k} · {v}</p>)}</details>}
@@ -405,7 +353,7 @@ function ResourceTimeline({points,selected,history,choose}){
       {!history.busy&&(history.more||history.error)&&<button onClick={history.load}>{history.error?"Retry history":"Load older history"}</button>}</div>
   </section>
 }
-function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,observed,openResource,api,admin,update,nodes,resource,investigate}) {
+function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,observed,openResource,api,admin,update,nodes,resource}) {
   const [pick,selectPoint]=useState(null);
   const event=pick?.row===baseRow.key&&baseGroup.rows.some(r=>r.events?.includes(pick.item))?pick.item:baseRow.item;
   const detail=event&&event!==baseRow.item?auditPaths([event],nodes,resource)[0]:null;
@@ -480,13 +428,10 @@ function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,obse
     {!fix&&!selected?.history&&<Diagram key={current.key} entry={current} region={region} openResource={openResource} api={api} admin={admin}/>}
     </div>
     {!fix&&<EvidencePane key={selected?.key||baseRow.key} point={selected} current={current} id={id} name={name}
-      region={region} scope={scope} observed={observed} actions={actions} history={history} investigate={investigate} baseKey={baseRow.key} related={related} business={snapshot.data?.business} openResource={openResource}/>}
+      region={region} scope={scope} observed={observed} actions={actions} history={history} related={related} business={snapshot.data?.business} openResource={openResource}/>}
   </div>
 }
 function Panel({api,admin,resource,scope,path,region,openResource}){
-  const [caseRev,reloadCases]=useState(0),[draft,editCase]=useState(null),[queue,showQueue]=useState(false);
-  const cases=useRead(api,admin?"investigations?revision="+caseRev:null);
-  const investigate=seed=>editCase(cases.data?.items?.find(r=>r.resource===seed.resource&&r.region===seed.region&&r.path===seed.path)||seed);
   const [family,setFamily]=useState("");
   const [selected,choose]=useState(""),[query,filter]=useState(""),[kind,setKind]=useState(""),[onlySaved,showSaved]=useState(false);
   const [place,setPlace]=useState(null),[rev,refresh]=useState(0),[bookmarkVersion,update]=useState(0);
@@ -537,13 +482,6 @@ function Panel({api,admin,resource,scope,path,region,openResource}){
   return <section className="ap">
     <div className="ap-heading"><h2>Attack Paths (Beta)</h2>
       <button className="ap-save" onClick={()=>{recentInventory.delete(api);refresh(v=>v+1);load({});choose("")}}>↻ Refresh</button></div>
-    {admin&&<div className="case-tools">
-      <button className="ap-save" aria-pressed={queue} onClick={()=>showQueue(!queue)}>{queue?"Hide investigations":"Investigations"} · {cases.data?.items?.length??"…"}</button>
-      {cases.error&&<span role="alert">Cases unavailable · {cases.error}</span>}
-      {(queue||cases.error)&&<button className="ap-save" onClick={()=>reloadCases(n=>n+1)}>Reload cases</button>}
-    </div>}
-    {queue&&cases.data&&<CaseList items={cases.data.items} open={editCase}/>}
-    {draft&&<div className="case-shade"><Investigation key={draft.path} api={api} seed={draft} reload={()=>reloadCases(n=>n+1)} close={()=>editCase(null)}/></div>}
     <div className="ap-tools">
       {!resource&&<>
         <SearchPicker label="Region" value={area} onPick={region=>move({region})}
@@ -577,13 +515,13 @@ function Panel({api,admin,resource,scope,path,region,openResource}){
         {audit.next&&<button disabled={audit.loading} onClick={()=>load({next:audit.next})}>Load older events</button>}
       </aside>
       {current?<Review key={JSON.stringify([active.id||active.key,area,compartment,rev])}
-        investigate={admin&&cases.data?investigate:null} group={active} groups={groups} current={current} choose={choose} nodes={nodes} resource={resource} region={current.item?.region||area}
+        group={active} groups={groups} current={current} choose={choose} nodes={nodes} resource={resource} region={current.item?.region||area}
         scope={names.get(current.rule?.compartment||current.item?.compartment_id)} observed={graph.data?.at}
         openResource={openResource&&openPath} update={update} api={api} admin={admin}/>:
       <div className="ap-empty" role="status">{ready?<><strong>Loading inventory</strong><p>{graph.data?graph.data.done+" of "+graph.data.total+" compartments checked":"Reading scope and audit history…"}</p><small>Results appear as each batch arrives. Choose a smaller compartment for a quicker review.</small></>:onlySaved?"No saved paths match these filters.":"No matching paths in the available evidence. Try another filter or load older events."}
       {(family||kind||onlySaved||query)&&<button className="ap-save" onClick={()=>{setFamily("");setKind("");showSaved(false);filter("");choose("")}}>Clear filters</button>}</div>}
     </div>
-    <small>{graph.data&&"Inventory last refreshed "+stamp(graph.data.at)+" · "}Bookmarks clear on reload. Saved investigations persist.</small>
+    <small>{graph.data&&"Inventory last refreshed "+stamp(graph.data.at)+" · "}Bookmarks clear on reload.</small>
   </section>
 }
 export class AttackPaths extends React.Component {

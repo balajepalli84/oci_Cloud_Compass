@@ -122,11 +122,9 @@
 }
 .ap .ev-panel {min-width:0;padding:16px;border-radius:13px;background:#fcfdff;border:1px solid #dae1eb;
   color:#203046;font-size:12px;line-height:1.5;box-shadow:0 5px 16px #2839520b}
-.ap .ev-heading,.ap .ev-id,.ap .ev-bottom,.ap .ev-load {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ap .ev-heading,.ap .ev-bottom,.ap .ev-load {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ap .ev-heading {font-size:15px;padding-bottom:12px;border-bottom:1px solid #e2e8ef}
 .ap .ev-heading span {font-size:11px;padding:2px 8px;border:1px solid #d9e3f4;border-radius:20px;background:#eef4fd;color:#234673}
-.ap .ev-id {margin:14px 0;font-weight:600;user-select:all}
-.ap .ev-id button {padding:4px;background:none;border:0;font-size:16px}
 .ap .ev-panel button,.ap .ev-load button {cursor:pointer}
 .ap .ev-panel .pr-actions {gap:5px;flex-wrap:wrap}
 .ap .ev-panel .pr-actions button,.ap .ev-bottom button,.ap .ev-load button {padding:6px 9px;font-size:11px;
@@ -175,32 +173,16 @@
 @media(prefers-reduced-motion:reduce){.ap .ap-pair>.ap-wire i{animation:none}}
 
 .ap .ev-confidence {display:inline-block;border-radius:20px;padding:4px 9px;background:#e5f4f1;color:#195e53;margin:10px 6px 0 0;font-weight:600}
-.ap .case-start,.ap .case-ref {background:none;color:#174d95;border:0;padding:5px 0;font-size:12px;font-weight:600}
-.ap .case-ref {display:block;text-align:left}
-.ap .ev-bottom,.ap .case-tools {display:flex;flex-wrap:wrap;gap:6px}
-.ap .case-tools {margin:4px 0 10px;align-items:center}
-.ap .case-tools button[aria-pressed=true] {background:#e9f2ff}
-.ap .case-list {background:white;border:1px solid #dae3ee;border-radius:12px;margin-bottom:15px;padding:0 12px 12px;max-height:330px;overflow:auto}
-.ap .case-row {width:100%;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;align-items:center;
-  border:0;border-top:1px solid #e4ebf5;background:#fff;padding:12px;color:#263d5e;text-align:left}
-.ap .case-row:hover {background:#f3f7ff}
-.ap .case-row small {display:block;color:#56708c}
-.ap .case-shade {position:fixed;inset:0;background:#10284455;display:grid;place-items:center;z-index:5000}
-.ap .case-form {width:min(560px,94vw);max-height:90vh;overflow:auto;box-sizing:border-box;background:white;
-  box-shadow:0 20px 100px #142c5a45;padding:22px;border-radius:15px;font-size:14px}
-.ap .case-form fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;border:0;margin:15px 0;gap:12px}
-.ap .case-form label {display:grid;gap:5px;font-size:13px;font-weight:600}
-.ap .case-form label:has(textarea){grid-column:1/-1}
-.ap .case-form :is(input,textarea,select){width:100%;box-sizing:border-box;border:1px solid #cddaea;padding:8px;border-radius:7px;color:#162f53;background:white;font:inherit;font-weight:400}
-.ap .case-form details {margin-top:12px}
+.ap .ev-ref {background:none;color:#174d95;border:0;padding:5px 0;font-size:12px;font-weight:600}
+.ap .ev-ref {display:block;text-align:left}
+.ap .ev-bottom {display:flex;flex-wrap:wrap;gap:6px}
 .ap .ev-diff {display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0;break-inside:avoid}
 .ap .ev-diff strong {grid-column:1/-1}
 .ap .ev-diff div {padding:6px;border-radius:6px;background:#fff1f0;white-space:pre-wrap;min-width:0;max-height:155px;overflow:auto}
 .ap .ev-diff div:last-child {background:#e8f6ef}
 .ap .ev-diff small {display:block;font-weight:600}
-@media(max-width:560px){.ap .case-row,.ap .case-form fieldset {grid-template-columns:minmax(0,1fr)}}
 @media print {
-  body:has(.ap .ev-panel) :is(header,nav,.ap-heading,.case-tools,.case-list,.ap-tools,.pr-filters,.ap-layout>aside,.ev-bottom,.ap-motion,.pr-actions,.case-start,.ev-id button,.ap-progress,.pr-time input) {display:none!important}
+  body:has(.ap .ev-panel) :is(header,nav,.ap-heading,.ap-tools,.pr-filters,.ap-layout>aside,.ev-bottom,.ap-motion,.pr-actions,.ocid-copy,.ap-progress,.pr-time input) {display:none!important}
   .ap .ap-layout,.ap .pr-detail,.ap .ev-main {display:block}
   .ap .ap-visual,.ap .pr-time,.ap .ev-panel {box-shadow:none;overflow:visible;margin-bottom:10pt}
   .ap .ev-diff div {max-height:none;overflow:visible}
