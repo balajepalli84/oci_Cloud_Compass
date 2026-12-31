@@ -1,6 +1,8 @@
 import React,{useState,useEffect,useMemo} from "react";
 import {filterChoices,publicPaths,auditPaths,incidentActor,resourceId,pathKind,descendants,mergeNodes,combinePaths,resourceTypes,probes} from "./intelligence.mjs";
 import "./intelligence.css";
+import {reviewGroups,preview,handoff} from "./pathReview.mjs";
+import "./pathReview.css";
 
 const bookmarks=new Set();
 function SearchPicker({label,hint,value,options,onPick}) {
@@ -157,9 +159,8 @@ function useInventory(api,base){
   return !base?{}:state.base===base?state:{loading:true};
 }
 
-function Diagram({entry:x,region,openResource,save,api,admin}){
+function Diagram({entry:x,region,openResource,api,admin}){
   const [node,inspect]=useState(null),[page,turn]=useState(0);
-  const [saved,mark]=useState(bookmarks.has(x.key));
   const item=x.item, net=x.kind==="Network",identity=x.kind==="Identity";
   const groupSize=3, rows=x.routes.slice(page*groupSize,(page+1)*groupSize);
   const more=x.routes.length>groupSize;
@@ -171,7 +172,7 @@ function Diagram({entry:x,region,openResource,save,api,admin}){
   const origin=x.live?"Internet · "+x.source:x.source;
   return <section className="ap-visual">
     <div className="ap-top"><div><strong>{x.live?"Public ingress":title}</strong><small>{x.live?"Current configuration":"Audit · "+stamp(item.event_time)} · {x.kind}</small></div>
-    <button className="ap-save" onClick={()=>{if(saved)bookmarks.delete(x.key);else bookmarks.add(x.key);mark(!saved);save()}}>{saved?"★ Saved":"☆ Save"}</button></div>
+    </div>
     <div className="ap-canvas">
       <Node icon={identity?(policy?"shield":"person"):"globe"} tone="red" type={x.live?"Public source":x.labels[0]} id={policy?targetId:null} name={origin} inspect={inspect}/>
       <Connector label={ingress}/>
@@ -223,7 +224,48 @@ function useRead(api,url){
   },[api,url]);
   return !url?{}:url===value.url?value:{loading:true};
 }
+function Review({group,groups,current,choose,region,scope,observed,openResource,api,admin,update}) {
+  const [diagram,setDiagram]=useState(false),[copied,setCopied]=useState("");
+  const {guide,rows,live,name,id}=group;
+  const saved=bookmarks.has(current.key);
+  const plan=handoff(group,region,scope,observed);
+  async function copy(){
+    try {await navigator.clipboard.writeText(plan);setCopied("Copied")}
+    catch {setCopied("Select and copy the plan below")}
+  }
+  return <div className="pr-detail">
+    <article className="pr-card">
+      <div className="pr-head"><div><small className="pr-tag">{live?"Current configuration":"Audit event · verify first"}</small>
+        <h3>{guide.title}</h3></div>
+        <button className="ap-save" aria-pressed={saved} onClick={()=>{
+          if(saved)bookmarks.delete(current.key);else bookmarks.add(current.key);update(v=>v+1)
+        }}>{saved?"★ Saved":"☆ Save path"}</button></div>
+      <div className="pr-subject"><b>{name}</b><small>{[region,scope].filter(Boolean).join(" · ")}</small>
+        {id&&openResource&&<button onClick={()=>openResource(id)}>Open resource →</button>}</div>
+      {live ? <>
+        <div className="pr-sources">{rows.map(r=><button key={r.key} aria-pressed={r===current} onClick={()=>choose(r.key)}>
+          {r.source.includes(":")?"IPv6":"IPv4"} · {r.source}</button>)}</div>
+        <p>{current.traffic.join(" · ")}</p>
+        <small>Inventory read {stamp(observed)}. A public rule alone does not establish reachability.</small>
+      </> : <>
+        <p>{current.item.title} · {stamp(current.item.event_time)}</p>
+        <small>{current.item.rule} · {current.events.length} recorded {current.events.length===1?"event":"events"}. Current access is unverified.</small>
+      </>}
+      <div className="pr-place">{guide.location}</div>
+      <ol>{guide.steps.map((s,i)=><li key={i}><div><b>{["Check first","Make the change","Verify"][i]}</b><p>{s}</p></div></li>)}</ol>
+      <details className="pr-preview"><summary>{live?"Preview the fix":"What if this was already fixed?"}</summary>
+        <p>{preview(group,groups)}</p><small>Estimate for the filtered list only. No OCI changes are made.</small></details>
+      <footer><button className="pr-primary" onClick={()=>setDiagram(!diagram)} aria-expanded={diagram}>
+        {diagram?"Hide diagram":"Show diagram & evidence"}</button>
+        <button className="ap-save" onClick={copy}>Copy fix plan</button>
+        <small role="status">{copied}</small></footer>
+      {copied&&copied!=="Copied"&&<textarea aria-label="Fix plan" readOnly rows={7} value={plan} onFocus={e=>e.target.select()}/>}
+    </article>
+    {diagram&&<Diagram key={current.key} entry={current} region={region} openResource={openResource} api={api} admin={admin}/>}
+  </div>
+}
 function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
+  const [family,setFamily]=useState("");
   const [selected,choose]=useState(""),[query,filter]=useState(""),[kind,setKind]=useState(""),[onlySaved,showSaved]=useState(false);
   const [place,setPlace]=useState(null),[rev,refresh]=useState(0),[,update]=useState(0);
   const [audit,setAudit]=useState({items:[],loading:true}),[request,load]=useState({});
@@ -254,12 +296,15 @@ function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
     return combinePaths(publicPaths(nodes,resource),auditPaths(records,nodes,resource));
   },[graph.data,resource,area,included,audit.items,compartment]);
   const types=[...new Set(all.flatMap(resourceTypes).concat(kind||[]))].sort();
-  const rows=all.filter(x=>(!onlySaved||bookmarks.has(x.key))&&(!kind||resourceTypes(x).includes(kind))
+  const matches=all.filter(x=>(!onlySaved||bookmarks.has(x.key))&&(!kind||resourceTypes(x).includes(kind))
     &&[query,search].every(q=>!q||[x.kind,x.target,x.source,...x.traffic,x.rule?.name,x.rule?.compartment,
       ...x.events.flatMap(e=>[e.title,e.region,e.compartment_id,e.resource_id,incidentActor(e)]),
       ...x.routes.flat().map(n=>n.name)].join(" ").toLowerCase().includes(q.toLowerCase().trim())));
-  const current=rows.find(x=>x.key===selected)||rows[0];
-  function move(value){setPlace({region:area,scope:compartment,...value});choose("");filter("");setKind("");showSaved(false)}
+  const rows=matches.filter(x=>!family||x.kind===family);
+  const groups=reviewGroups(rows);
+  const current=rows.find(x=>x.key===selected)||groups[0]?.rows[0];
+  const active=groups.find(g=>g.rows.includes(current));
+  function move(value){setPlace({region:area,scope:compartment,...value});choose("");filter("");setKind("");showSaved(false);setFamily("")}
   const ready=graph.loading||scopes.loading||audit.loading;
   return <section className="ap">
     <div className="ap-heading"><h2>Attack Paths (Beta)</h2>
@@ -278,20 +323,27 @@ function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
         options={[{value:"",label:"All resource types"},...types.map(pickerOption)]}/>
       <button className="ap-save" aria-pressed={onlySaved} onClick={()=>showSaved(!onlySaved)}>{onlySaved?"★ Show all":"☆ Saved only"}</button>
     </div>
-    <small>{rows.length} {rows.length===1?"path":"paths"}{graph.data&&" · "+graph.data.done+" of "+graph.data.total+" compartments checked"}
+    <div className="pr-filters" role="group" aria-label="Path category">{["","Network","Identity","Public storage"].map(k=>
+      <button key={k} aria-pressed={family===k} onClick={()=>{setFamily(k);choose("")}}>{k||"All paths"} <b>{k?matches.filter(r=>r.kind===k).length:matches.length}</b></button>)}</div>
+    <small>{rows.length} {rows.length===1?"path":"paths"} · {groups.length} {groups.length===1?"review":"reviews"}{graph.data&&" · "+graph.data.done+" of "+graph.data.total+" compartments checked"}
+      {(ready||graph.error||audit.error||scopes.error||graph.data?.warnings?.length>0)&&" · Partial results"}
       {graph.loading&&" · Checking network rules…"}{audit.next&&" · More events available"}{!admin&&" · Based on loaded Audit events"}</small>
     {[audit.error,graph.error,scopes.error,...(graph.data?.warnings||[]).slice(0,3)].filter(Boolean).map((v,i)=><p className="ap-warn" key={i}>{v}</p>)}
     {graph.data?.warnings.length>3&&<small>{graph.data.warnings.length-3} additional coverage warnings</small>}
     <div className="ap-layout">
       <aside><input type="search" aria-label="Filter attack paths" placeholder="Search paths…" value={query} onChange={e=>filter(e.target.value)}/>
-        <div className="ap-list">{rows.map(x=><button key={x.key} aria-pressed={current===x} onClick={()=>choose(x.key)}>
-          <small>{x.live?x.rule.type+" · "+(x.source.includes(":")?"IPv6":"IPv4"):x.kind+" · "+x.item.severity}</small><b>{x.target}</b>
-          <span>{x.live?x.traffic.join(" · "):x.item.title}</span>
-          <small>{names.get(x.rule?.compartment||x.item?.compartment_id)||x.item?.region}</small>
+        {groups.length>0&&<small>Current settings first · grouped by resource</small>}
+        <div className="ap-list">{groups.map(g=><button key={g.key} aria-pressed={active===g} onClick={()=>choose(g.rows[0].key)}>
+          <small>{g.live?"Current · "+g.rows[0].rule.type:"Audit · "+g.kind}</small><b>{g.name}</b>
+          <span>{g.guide.title}</span>
+          <small>{g.rows.length>1?g.rows.length+" paths · ":""}{names.get(g.rows[0].rule?.compartment||g.rows[0].item?.compartment_id)||g.rows[0].item?.region}</small>
         </button>)}</div>
         {audit.next&&<button disabled={audit.loading} onClick={()=>load({next:audit.next})}>Load older events</button>}
       </aside>
-      {current?<Diagram key={current.key+":"+area+":"+compartment+":"+rev} entry={current} region={current.item?.region||area} openResource={openResource} save={()=>update(n=>n+1)} api={api} admin={admin}/>:
+      {current?<Review key={JSON.stringify([active.key,area,compartment,rev,active.rows.map(r=>r.key)])}
+        group={active} groups={groups} current={current} choose={choose} region={current.item?.region||area}
+        scope={names.get(current.rule?.compartment||current.item?.compartment_id)} observed={graph.data?.at}
+        openResource={openResource} update={update} api={api} admin={admin}/>:
       <div className="ap-empty">{ready?"Loading paths…":onlySaved?"No saved paths match these filters.":"No matching paths in the available evidence. Try another filter or load older events."}</div>}
     </div>
     <small>{graph.data&&"Inventory read "+stamp(graph.data.at)+" · "}Saved paths last until reload.</small>
