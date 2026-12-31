@@ -1,0 +1,53 @@
+{
+  "comment": "Cloud Compass v3 tables (docs/DESIGN_V3.md). Read by terraform/nosql_v3.tf and guard/db/schema.py. {p} is the table prefix. Tables are listed parent first.",
+  "tables": [
+    {"name": "tenant", "top": true,
+     "ddl": "CREATE TABLE {p}_tenant (tid STRING, tenancy_ocid STRING, name STRING, home_region STRING, regions ARRAY(STRING), status STRING, retention JSON, created LONG, PRIMARY KEY (SHARD(tid)))"},
+    {"name": "tenant.doc",
+     "ddl": "CREATE TABLE {p}_tenant.doc (name STRING, rev LONG, saved LONG, saved_by STRING, body JSON, body_ref STRING, PRIMARY KEY (name, rev))"},
+    {"name": "tenant.admin_log",
+     "ddl": "CREATE TABLE {p}_tenant.admin_log (rtime LONG, id STRING, at LONG, actor JSON, action STRING, target STRING, detail JSON, PRIMARY KEY (rtime, id)) USING TTL 2555 DAYS"},
+    {"name": "tenant.run",
+     "ddl": "CREATE TABLE {p}_tenant.run (run_at LONG, part STRING, run_id STRING, status STRING, body JSON, PRIMARY KEY (run_at, part)) USING TTL 400 DAYS"},
+    {"name": "resource", "top": true,
+     "ddl": "CREATE TABLE {p}_resource (tid STRING, rkey STRING, ocid STRING, rtype STRING, service STRING, region STRING, name STRING, cmp_key STRING, compartment_id STRING, compartment_path STRING, lifecycle STRING, first_seen LONG, last_seen LONG, deleted_at LONG, config_hash STRING, config JSON, config_ref STRING, facets ARRAY(STRING), PRIMARY KEY (SHARD(tid, rkey)))"},
+    {"name": "resource.finding",
+     "ddl": "CREATE TABLE {p}_resource.finding (fid STRING, fkey STRING, rule_id STRING, rule_check STRING, cis_control STRING, cis_level INTEGER, status STRING, severity STRING, sev_rank INTEGER, state STRING, first_seen LONG, last_seen LONG, resolved_at LONG, last_run STRING, segments JSON, rtype STRING, service STRING, region STRING, cmp_key STRING, message STRING, summary JSON, facets ARRAY(STRING), PRIMARY KEY (fid))"},
+    {"name": "resource.finding.check",
+     "ddl": "CREATE TABLE {p}_resource.finding.check (at LONG, run_id STRING, status STRING, state STRING, evidence_ref STRING, PRIMARY KEY (at)) USING TTL 90 DAYS"},
+    {"name": "resource.change",
+     "ddl": "CREATE TABLE {p}_resource.change (rtime LONG, cid STRING, changed_at LONG, detected_at LONG, seq INTEGER, op STRING, paths ARRAY(STRING), diff JSON, diff_ref STRING, run_id STRING, actor JSON, time_source STRING, record JSON, rtype STRING, service STRING, cmp_key STRING, facets ARRAY(STRING), PRIMARY KEY (rtime, cid)) USING TTL 365 DAYS"},
+    {"name": "resource.event",
+     "ddl": "CREATE TABLE {p}_resource.event (rtime LONG, eid STRING, event_time LONG, service STRING, operation STRING, category STRING, actor_key STRING, actor JSON, cmp_key STRING, region STRING, request_id STRING, record JSON, facets ARRAY(STRING), PRIMARY KEY (rtime, eid)) USING TTL 365 DAYS"},
+    {"name": "rollup", "top": true,
+     "ddl": "CREATE TABLE {p}_rollup (tid STRING, day STRING, dim STRING, counts JSON, updated LONG, PRIMARY KEY (SHARD(tid, day), dim)) USING TTL 800 DAYS"}
+  ],
+  "indexes": {
+    "resource": {
+      "res_type": ["tid", "rtype", "last_seen"],
+      "res_cmp": ["tid", "cmp_key", "rtype"],
+      "res_svc": ["tid", "service", "rtype"],
+      "res_facet": ["tid", "facets[]"]
+    },
+    "resource.finding": {
+      "fnd_status": ["tid", "status", "sev_rank", "last_seen"],
+      "fnd_rule": ["tid", "rule_id", "status"],
+      "fnd_cmp": ["tid", "cmp_key", "status"],
+      "fnd_facet": ["tid", "facets[]", "status"],
+      "fnd_seen": ["tid", "last_seen"]
+    },
+    "resource.change": {
+      "chg_time": ["tid", "rtime"],
+      "chg_cmp": ["tid", "cmp_key", "rtime"],
+      "chg_type": ["tid", "rtype", "rtime"],
+      "chg_facet": ["tid", "facets[]"]
+    },
+    "resource.event": {
+      "ev_time": ["tid", "rtime"],
+      "ev_cmp": ["tid", "cmp_key", "rtime"],
+      "ev_svc": ["tid", "service", "rtime"],
+      "ev_actor": ["tid", "actor_key", "rtime"],
+      "ev_facet": ["tid", "facets[]"]
+    }
+  }
+}
