@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resourceTimeline,reviewGroups,preview,handoff,resourceFromPath,mergePathFindings} from "../src/pathReview.mjs";
+import {withLifecycle,resourceTimeline,reviewGroups,preview,handoff,resourceFromPath,mergePathFindings} from "../src/pathReview.mjs";
 import {loadExactResource} from "../src/data.js";
 import {auditPaths,combinePaths} from "../src/intelligence.mjs";
 
@@ -90,4 +90,24 @@ test("grouped audit events keep separate timeline markers and ignore duplicate c
   const groups=reviewGroups(combinePaths([],auditPaths(items,[])));
   assert.equal(groups.length,1);
   assert.deepEqual(resourceTimeline(groups,groups[0]).map(p=>p.item.event_id),["1","2"]);
+});
+
+test("lifecycle distinguishes discovery from creation and joins linked records once",()=>{
+  const id="ocid1.group.oc1..group",resource={id};
+  const created={event_id:"a",resource,event_name:"CreateGroup",event_time:"2026-02-01T09:00:00Z"};
+  const updated={event_id:"b",resource,event_name:"UpdateGroup",event_time:"2026-02-02T09:00:00Z"};
+  const discovery={operation:"CREATED",change_id:"1",resource,changed_at:"2026-02-01T09:05:00Z"};
+  const change={operation:"UPDATED",change_id:"2",resource,changed_at:"2026-02-02T09:10:00Z",audit_events:[{event_id:"b"}]};
+  const points=withLifecycle([{item:updated,time:Date.parse(updated.event_time)}],id,[created,updated],[discovery,change]);
+  assert.deepEqual(points.map(x=>x.label),["Created","First seen","Updated"]);
+  assert.equal(points[2].c.change_id,"2");
+  assert.equal(points[2].history,undefined);
+});
+
+test("lifecycle skips unrelated, suppressed and undated records",()=>{
+  const id="group",resource={id},event_time="2026-03-04T09:00:00Z";
+  const a={event_time,resource,event_name:"AddUserToGroup"};
+  const points=withLifecycle([],id,[a,{...a,ignored:true},{...a,resource:{id:"other"}},{resource}],
+    [{resource,suppressed:true,changed_at:event_time}]);
+  assert.deepEqual(points.map(x=>x.label),["Changed"]);
 });

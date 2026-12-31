@@ -1,8 +1,10 @@
 import React,{useState,useEffect,useMemo} from "react";
 import {filterChoices,publicPaths,auditPaths,incidentActor,resourceId,pathKind,descendants,mergeNodes,combinePaths,resourceTypes,probes} from "./intelligence.mjs";
 import "./intelligence.css";
-import {reviewGroups,preview,handoff,resourceFromPath,mergePathFindings,resourceTimeline} from "./pathReview.mjs";
+import {reviewGroups,preview,handoff,resourceFromPath,mergePathFindings,resourceTimeline,withLifecycle} from "./pathReview.mjs";
 import "./pathReview.css";
+import {supportsIndexedHistory,loadResourceHistoryPage,foldChanges,foldActivity} from "./data.js";
+import {currentIgnoredFields,categorizeActivity} from "./activity.js";
 
 const bookmarks=new Set();
 function SearchPicker({label,hint,value,options,onPick}) {
@@ -81,15 +83,8 @@ const glyphs={
   balancer:"M9 2h6v6H9z M12 8v4M5 16v-4h14v4M2 16h6v5H2zM16 16h6v5h-6z"
 };
 function Icon({name}){return <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.65" aria-hidden="true"><path d={glyphs[name]}/></svg>}
-function Connector({label,ribbon}){
-  return <div className="ap-wire"><i aria-hidden="true"/>
-    {ribbon&&<svg className="pr-ribbon" viewBox="0 0 240 86" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id={ribbon}><stop stopColor="#d74a67"/><stop offset="1" stopColor="#2767ce"/></linearGradient></defs>
-      <path d="M0 12 C105 12 125 45 240 45 V79 C125 79 105 46 0 46Z" fill={"url(#"+ribbon+")"} opacity=".23"/>
-      <path className="pr-stream" d="M0 29 C105 29 125 62 230 62" fill="none" stroke={"url(#"+ribbon+")"} strokeWidth="2.5" strokeDasharray="8 6"/>
-      <path d="M227 55L240 62L227 69Z" fill="#245bad"/>
-    </svg>}
-    {label&&<span>{label}</span>}</div>
+function Connector({label,time}){
+  return <div className="ap-wire"><i aria-hidden="true"/>{label&&<span>{label}</span>}{time&&<small>{time}</small>}</div>
 }
 function Node({name,type,id,icon,tone,inspect}){
   return <button className={"ap-node ap-"+tone} title={name} onClick={()=>inspect({name,type,id})}>
@@ -195,7 +190,6 @@ function useInventory(api,base){
 }
 
 function Diagram({entry:x,region,openResource,api,admin}){
-  const ribbon="flow"+React.useId().replace(/:/g,"");
   const [node,setNode]=useState(null),[page,turn]=useState(0),[paused,pause]=useState(false);
   function inspect(n){if(n.id&&openResource)openResource(n.id);else setNode(n)}
   const item=x.item, net=x.kind==="Network",identity=x.kind==="Identity";
@@ -215,7 +209,7 @@ function Diagram({entry:x,region,openResource,api,admin}){
     <div className="ap-canvas">
       <div className="ap-pair">
       <Node icon={identity?(policy?"shield":"person"):"globe"} tone="red" type={x.live?"Public source":x.labels[0]} id={policy?targetId:null} name={origin} inspect={inspect}/>
-      <Connector label={ingress} ribbon={ribbon}/>
+      <Connector label={ingress} time={item&&stamp(item.event_time)}/>
       <Node icon={identity?"key":net?"shield":"bucket"} tone="amber" name={x.target} type={x.rule?.type||x.labels?.[1]||title} id={policy?null:targetId} inspect={inspect}/>
       </div>
       <section className="ap-zone">
@@ -242,13 +236,6 @@ function Diagram({entry:x,region,openResource,api,admin}){
     </div>
     <div className="ap-foot"><b>Potential path</b> · {net?"Membership alone cannot establish reachability. Verify routes, public addresses, host controls and listeners.":"Access was recorded at event time. Current effective privileges and actual use are unverified."}
       {x.live&&x.source==="0.0.0.0/0"&&x.routes.some(r=>r.some(n=>n.type==="VNIC"))&&probes(x.traffic).length>0&&<small>OCI Network Path Analyzer models the displayed port from 192.0.2.1 to the primary public IP. No packets are sent. Results are estimates, not proof of service access.</small>}
-      <details><summary>Evidence &amp; verification</summary>
-        {x.events.map(e=><small key={e.event_id+e.rule}>{stamp(e.event_time)} · {e.title} · {incidentActor(e)}</small>)}
-        {item&&<><p>{item.reason||item.title}</p><small>{item.rule} · {incidentActor(item)} · {item.event_id}</small></>}
-        {x.traffic.map((v,i)=><div key={i}>{v}</div>)}
-        {item?.review?.map((step,i)=><p key={i}>{step}</p>)}
-        {x.live&&<p>Internet-wide source ranges only. Inventory covers the selected compartment tree. Other attachments may be missing.</p>}
-      </details>
     </div>
   </section>;
 }
@@ -264,23 +251,98 @@ function useRead(api,url){
   },[api,url]);
   return !url?{}:url===value.url?value:{loading:true};
 }
-function ResourceTimeline({groups,group,observed,choose,event}){
-  const points=useMemo(()=>resourceTimeline(groups,group,observed),[groups,group,observed]);
-  const index=points.findIndex(p=>p.group===group&&p.item===event), selected=points[index];
+function useLifecycle(id){
+  const [pages,setPages]=useState({}),[batch,request]=useState(0);
+  const enabled=!!id&&supportsIndexedHistory();
+  const parts=["activity","changes"];
+  useEffect(()=>{
+    if(!enabled)return;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>{
+      for(const part of parts){
+        const previous=pages[part]?.data;
+        if(previous&&previous.next==null)continue;
+        setPages(old=>({...old,[part]:{data:previous,loading:true}}));
+        loadResourceHistoryPage(id,part,previous,controller.signal).then(data=>{
+          if(!controller.signal.aborted)setPages(old=>({...old,[part]:{data}}));
+        }).catch(()=>{
+          if(!controller.signal.aborted)setPages(old=>({...old,[part]:{data:previous,error:true}}));
+        });
+      }
+    },batch?0:250);
+    return ()=>{clearTimeout(timer);controller.abort()};
+  },[id,enabled,batch]);
+  const records=useMemo(()=>{
+    const settings=pages.activity?.data?.settings;
+    const ignored=currentIgnoredFields([...(settings?.ignore_fields||[]),...Object.values(settings?.categories||{}).flat()],settings?.transitions||{});
+    return {activity:foldActivity(pages.activity?.data?.rows||[]).map(a=>categorizeActivity(a,ignored)),
+      changes:foldChanges(pages.changes?.data?.rows||[])};
+  },[pages]);
+  const busy=enabled&&parts.some(k=>!pages[k]||pages[k].loading);
+  const error=parts.some(k=>pages[k]?.error), more=parts.some(k=>pages[k]?.data?.next!=null);
+  return {...records,busy,error,more,enabled,load:()=>request(n=>n+1)};
+}
+
+function EvidencePane({point,current,id,name,region,scope,observed,actions}){
+  const [status,notify]=useState("");
+  const a=point?.a,c=point?.c,item=point?.history?null:current.item;
+  const record=item||a||c;
+  const when=point?stamp(new Date(point.time).toISOString()):stamp(item?.event_time||observed);
+  const action=point?.title||item?.event_name||"Inventory read";
+  const actor=record?.actor||a?.actor||c?.actor;
+  const eventId=item?.event_id||a?.event_id;
+  const description=item?.reason||item?.title||a?.description||
+    (point?.label==="First seen"?"This scan first recorded the resource. Its creation time is unknown.":
+      point?.history?"Recorded in resource history. Check the actor and operation against the approved change.":
+      "Current inventory observation. An inventory read does not establish when a rule was created.");
+  const fields=[["Timestamp",when],["Actor / principal",actor?.principal_name||actor?.principal_id],
+    ["Event action",action],["Target",name],["Event ID",eventId],["Rule",item?.rule],
+    ["Request ID",a?.request_id||item?.request_id],["Change ID",c?.change_id],["Event source",a?.source||item?.event_source||c?.time_source],
+    ["Region",region],["Compartment",scope],["Compliance & tags",[item?.compliance,item?.tags].flat().filter(v=>typeof v==="string").join(" · ")]];
+  const diff=(c?.diff||a?.audit_diff||[]).filter(d=>!a?.ignoredMatches?.includes(d.path?.replace(/\[\]$/,"")));
+  const score=item?.risk_score??item?.score, risk=item?.severity||item?.risk_level;
+  const details=point?.history?[]:current.traffic;
+  const exportData={resource:id,description,fields:Object.fromEntries(fields.filter(([,v])=>v)),risk,score,details,changedFields:diff.map(d=>d.path)};
+  function download(){
+    const url=URL.createObjectURL(new Blob([JSON.stringify(exportData,null,2)],{type:"application/json"}));
+    const link=document.createElement("a");link.href=url;link.download="compass-evidence.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  }
+  return <section className="ev-panel" aria-label="Evidence and verification">
+    <div className="ev-heading"><strong>Evidence &amp; Verification</strong>
+      <span>{[typeof risk==="string"?risk:null,Number.isFinite(score)?"Score "+score:null].filter(Boolean).join(" · ")|| (item?"Audit":point?.history?"History":"Inventory")}</span></div>
+    {id&&<div className="ev-id"><span>{id}</span><button aria-label="Copy resource ID" title="Copy resource ID" onClick={async()=>{
+      try{await navigator.clipboard.writeText(id);notify("Copied")}catch{notify("Select the ID to copy")}}}>{status||"⧉"}</button></div>}
+    {actions}
+    <p className="ev-note"><b>{point?.label||"Observation"} · </b>{description}</p>
+    <dl>{fields.map(([label,value],i)=>i<6||value?<div key={label}><dt>{label}</dt><dd>{value||"Not recorded"}</dd></div>:null)}</dl>
+    {details.length>0&&<div className="ev-info"><b>Evidence</b>{details.map((v,i)=><div key={i}>{v}</div>)}</div>}
+    {!!diff.length&&<div className="ev-info"><b>Changed fields</b>{diff.map((d,i)=><div key={i}>{d.path} · {d.op||"Changed"}</div>)}</div>}
+    <div className="ev-info"><b>Verification</b>{point?.history?"Use the event and change IDs to confirm the recorded operation.":current.live?"Inventory confirms the displayed configuration. Reachability remains unverified.":"Audit records the event. Current permissions remain unverified."}
+    {item?.review?.map((v,i)=><p key={i}>{v}</p>)}</div>
+    {(a||item||c)&&<details className="ev-info"><summary>Event log</summary>{fields.filter(([,v])=>v).map(([k,v])=><p key={k}>{k} · {v}</p>)}</details>}
+    <div className="ev-bottom"><button onClick={download}>Download evidence</button></div>
+  </section>
+}
+
+function ResourceTimeline({points,selected,history,choose}){
+  const index=points.indexOf(selected);
   const last=points.length-1;
-  if(!selected)return <div className="pr-time">Resource timeline · {group.live?"Inventory timestamp unavailable":"Audit timestamp unavailable"}</div>;
+
   const format=t=>new Date(t).toISOString().replace("T"," ").slice(0,19);
+  const created=points.find(p=>p.label==="Created");
   const start=Math.max(0,Math.min(index-2,last-4));
   return <section className="pr-time" aria-label="Resource timeline">
-    <div className="pr-timehead"><strong>Resource timeline</strong><span>{last? (index+1)+" of "+points.length+" · In time order":"One observation"} · UTC</span></div>
+    <div className="pr-timehead"><strong>Resource timeline</strong><span>{index<0?points.length+" recorded":last? (index+1)+" of "+points.length:"One observation"} · UTC</span></div>
     <div className="pr-ticks" role="group" aria-label="Loaded observations for this resource">
       {points.slice(start,start+5).map((p,i)=><button key={p.key} title={format(p.time)+" UTC · "+p.title}
-        aria-pressed={p===selected} onClick={()=>choose(p)} aria-label={format(p.time)+" UTC · "+p.title}>
-        <span>{format(p.time).slice(5,10)}</span><i/><b>{format(p.time).slice(11)}</b></button>)}
+        aria-pressed={p===selected} onClick={()=>choose(p)} aria-label={(p.label||"Audit")+" "+format(p.time)+" UTC · "+p.title}>
+        <span>{p.label||"Audit"}</span><i/><b>{format(p.time).slice(5,10)}<br/>{format(p.time).slice(11)}</b></button>)}
     </div>
-    {last>0&&<input type="range" min="0" max={last} value={index} aria-label="Browse resource observations"
+    {last>0&&selected&&<input type="range" min="0" max={last} value={index} aria-label="Browse resource observations"
       aria-valuetext={format(selected.time)+" UTC · "+selected.title} onChange={e=>choose(points[Number(e.target.value)])}/>}
-    <div className="pr-when" aria-live="polite"><strong>{selected.title}</strong> · {format(selected.time)} UTC</div>
+    <div className="pr-when" aria-live="polite">{selected?<><strong>{selected.label} · {selected.title}</strong> · {format(selected.time)} UTC</>:"Timestamp unavailable"}</div>
+    <div className="ev-load">{created&&<button onClick={()=>choose(created)}>Created · {format(created.time)} UTC</button>}{history.busy?"Loading activity and changes…":history.error?"Partial history":!history.enabled?"Path observations only":!points.some(p=>p.label==="Created")?"Creation time unavailable":""}
+      {!history.busy&&(history.more||history.error)&&<button onClick={history.load}>{history.error?"Retry history":"Load older history"}</button>}</div>
   </section>
 }
 function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,observed,openResource,api,admin,update,nodes,resource}) {
@@ -292,23 +354,29 @@ function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,obse
   const [fix,setFix]=useState(false),[copied,setCopied]=useState("");
   const {guide,rows,live,name,id}=group;
   useEffect(()=>{setFix(false);setCopied('')},[group.key]);
+  const history=useLifecycle(id);
+  const points=useMemo(()=>withLifecycle(resourceTimeline(groups,baseGroup,observed),id,history.activity,history.changes),
+    [groups,baseGroup,observed,id,history.activity,history.changes]);
+  const selected=(pick?.row===baseRow.key&&points.find(p=>p.history&&p.key===pick.history))||
+    points.find(p=>p.group===baseGroup&&p.item===event);
   const saved=bookmarks.has(baseRow.key);
   const plan=handoff(group,region,scope,observed);
   async function copy(){
     try {await navigator.clipboard.writeText(plan);setCopied("Copied")}
     catch {setCopied("Select and copy the plan below")}
   }
-  return <div className="pr-detail">
-    <article className="pr-card">
-      <div className="pr-head"><div><small className="pr-tag">{[region,scope].filter(Boolean).join(" · ")}</small>
-        <h3>{name}</h3></div>
-        <div className="pr-actions">
+  const actions=(<div className="pr-actions">
         {id&&openResource&&<button className="ap-save" onClick={()=>openResource(id)}>Open resource ↗</button>}
         <button className="ap-save" aria-pressed={saved} onClick={()=>{
           if(saved)bookmarks.delete(baseRow.key);else bookmarks.add(baseRow.key);update(v=>v+1)
         }}>{saved?"★ Saved":"☆ Save path"}</button>
-        <button className="pr-primary" onClick={()=>setFix(!fix)} aria-expanded={fix}>{fix?"Show diagram":"How to fix"}</button>
-        </div></div>
+        <button className="pr-primary" onClick={()=>setFix(!fix)} aria-expanded={fix}>{fix?"Show diagram":selected?.history?"Path fix plan":"How to fix"}</button>
+        </div>);
+  return <div className="pr-detail">
+    <div className="ev-main">
+    <article className="pr-card">
+      <div className="pr-head"><div><small className="pr-tag">{[region,scope].filter(Boolean).join(" · ")}</small>
+        <h3>{name}</h3></div>{fix&&actions}</div>
       {live && rows.length>1&&<div className="pr-sources">{rows.map(r=><button key={r.key} aria-pressed={r===current} onClick={()=>choose(r.key)}>
           {r.source.includes(":")?"IPv6":"IPv4"} · {r.source}</button>)}</div>
       }
@@ -325,9 +393,25 @@ function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,obse
       {copied&&copied!=="Copied"&&<textarea aria-label="Fix plan" readOnly rows={7} value={plan} onFocus={e=>e.target.select()}/>}
       </div>}
     </article>
-    {!fix&&<ResourceTimeline groups={groups} group={baseGroup} observed={observed} event={event}
-      choose={p=>{const row=p.group.rows[0].key;setCopied("");selectPoint({row,item:p.item});choose(row)}}/>}
-    {!fix&&<Diagram key={current.key} entry={current} region={region} openResource={openResource} api={api} admin={admin}/>}
+    {!fix&&<ResourceTimeline points={points} selected={selected} history={history} choose={p=>{
+      setCopied("");
+      if(p.history){selectPoint({row:baseRow.key,item:event,history:p.key});return}
+      const row=p.group.rows[0].key;selectPoint({row,item:p.item});choose(row);
+    }}/>}
+    {!fix&&selected?.history&&<section className="ap-visual" data-paused="true">
+      <div className="ap-top"><strong>{selected.label} · {selected.title}</strong>
+        <button className="ap-save" onClick={()=>selectPoint(null)}>Return to path</button></div>
+      <div className="ap-canvas"><div className="ap-pair">
+        <div className="ap-node ap-red"><i><Icon name="person"/></i><span><small>Recorded actor</small>
+          <b>{incidentActor(selected.a?.actor?selected.a:selected.c||{})}</b></span></div>
+        <Connector label={selected.title} time={stamp(new Date(selected.time).toISOString())}/>
+        <Node name={name} id={id} type="Resource" icon="shield" tone="amber" inspect={()=>openResource?.(id)}/>
+      </div></div>
+    </section>}
+    {!fix&&!selected?.history&&<Diagram key={current.key} entry={current} region={region} openResource={openResource} api={api} admin={admin}/>}
+    </div>
+    {!fix&&<EvidencePane key={selected?.key||baseRow.key} point={selected} current={current} id={id} name={name}
+      region={region} scope={scope} observed={observed} actions={actions}/>}
   </div>
 }
 function Panel({api,admin,resource,scope,path,region,openResource}){

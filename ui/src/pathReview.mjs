@@ -98,3 +98,39 @@ export function handoff(group,region,scope,observed) {
     ...rows.map(r=>r.live?r.source+" • "+r.traffic.join(", "):[r.item.rule,r.item.title,r.item.event_id].filter(Boolean).join(" • ")),
     guide.location,...guide.steps.map((s,i)=>(i+1)+". "+s)].filter(Boolean).join("\n");
 }
+
+// A scan discovery establishes a lower bound on recorded history, not creation.
+export function lifecycleLabel(a,c) {
+  const op=String(c?.operation||a?.operation||a?.event_name||"");
+  if(c?.operation==="CREATED"&&c.time_source!=="audit")return "First seen";
+  if(/^create/i.test(op))return "Created";
+  if(/^update/i.test(op))return "Updated";
+  if(/^delete/i.test(op))return "Deleted";
+  return c||/^(add|remove|change|modify|attach|detach|move|enable|disable|patch)/i.test(op)?"Changed":"Activity";
+}
+
+export function withLifecycle(points,id,activity,changes){
+  if(!id)return points;
+  const result=points.map(p=>({...p,label:p.item?lifecycleLabel(p.item):"Inventory"}));
+  const events=new Map(result.filter(p=>p.item?.event_id).map(p=>[p.item.event_id,p]));
+  const linked=new Set();
+  const valid=changes.filter(c=>c.resource?.id===id&&!c.suppressed);
+  function add(a,c){
+    const time=Date.parse(a?.event_time||c?.changed_at);
+    if(!Number.isFinite(time))return;
+    const found=a?.event_id&&events.get(a.event_id);
+    const point=found||{key:JSON.stringify(["history",a?.event_id,c?.change_id,time,a?.event_name,a?.request_id]),
+      time,title:a?.event_name||a?.operation||c?.operation||"Configuration change",history:true};
+    if(!found)result.push(point);
+    Object.assign(point,{a,c,label:lifecycleLabel(a,c)});
+    if(c)linked.add(c.change_id);
+  }
+  for(const a of activity){
+    if((a.resource?.id||a.resource_id)!==id||a.ignored)continue;
+    const c=valid.find(change=>change.audit_events?.some(e=>
+      (a.event_id&&a.event_id===e.event_id)||(a.request_id&&a.request_id===e.request_id)));
+    add(a,c);
+  }
+  for(const c of valid)if(!linked.has(c.change_id))add(null,c);
+  return result.sort((a,b)=>a.time-b.time);
+}
