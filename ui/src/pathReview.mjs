@@ -134,3 +134,33 @@ export function withLifecycle(points,id,activity,changes){
   for(const c of valid)if(!linked.has(c.change_id))add(null,c);
   return result.sort((a,b)=>a.time-b.time);
 }
+
+export function lifecycleEvents(points,id,activity,changes,createdAt){
+  const events=withLifecycle(points.filter(p=>p.item),id,activity,changes);
+  const source=changes.find(c=>c.resource?.id===id&&!c.suppressed&&c.resource_created_at);
+  const time=Date.parse(createdAt||source?.resource_created_at);
+  if(Number.isFinite(time)&&!events.some(p=>p.label==="Created"&&Math.abs(p.time-time)<60000)){
+    events.push({history:true,metadata:true,time,key:"created-"+time,title:"Resource creation timestamp",label:"Created"});
+  }
+  return events.sort((a,b)=>a.time-b.time);
+}
+
+export function reviewDiff(change,activity){
+  const ignored=new Set(activity?.ignoredMatches||[]);
+  const show=value=>value===undefined?"Unavailable":typeof value==="string"?value:JSON.stringify(value);
+  return (change?.diff||activity?.audit_diff||[]).filter(d=>d&&typeof d.path==="string"&&!ignored.has(d.path.replace(/\[\]$/,""))).map(d=>{
+    const hidden=/secret|password|credential|private.?key|token|user.?data|metadata|statement|auth.?key|certificate|connection.?string/i.test(d.path);
+    const display=v=>hidden?"Hidden":v&&typeof v==="object"?"Structured value":show(v);
+    return {path:d.path,op:d.op||"Changed",before:d.op==="added"?"—":display(d.before),after:d.op==="removed"?"—":display(d.after)};
+  });
+}
+
+export function evidenceState(point,current,history){
+  if(point?.metadata)return "Resource metadata";
+  if(point?.item||point?.a?.source?.includes("audit"))return "Audit recorded";
+  if(point?.c)return "Configuration change";
+  if(point?.a)return "Activity recorded";
+  if(current.item)return "Audit recorded";
+  if(history?.error)return "Partial evidence";
+  return current.live?"Configuration observed":"Unknown";
+}

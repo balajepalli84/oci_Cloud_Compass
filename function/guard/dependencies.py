@@ -118,6 +118,14 @@ def _fields(row):
                  isinstance(config[k], list) and all(isinstance(v, str) for v in config[k]))}
 
 
+def _business_tags(row):
+    config = row.get("config") or {}
+    tags = config.get("freeform_tags") if isinstance(config, dict) else None
+    allowed = {"application", "environment", "owner", "criticality", "classification"}
+    return {k.lower(): v.strip()[:120] for k, v in tags.items()
+            if isinstance(k, str) and k.lower() in allowed and isinstance(v, str) and v.strip()} if isinstance(tags, dict) else {}
+
+
 def resource_snapshot(reader, params):
     rid = params.get("id", "")
     if not rid.startswith("ocid1.") or len(rid) > 512:
@@ -125,7 +133,7 @@ def resource_snapshot(reader, params):
     row = reader.repos.resources.get(reader.tid, rid) if reader else None
     if not row:
         return 200, {"fields": {}}
-    return 200, {"fields": _fields(row), "lastSeen": row.get("last_seen"),
+    return 200, {"fields": _fields(row), "business": _business_tags(row), "lastSeen": row.get("last_seen"),
                  "deleted": row.get("deleted_at"), "lifecycle": row.get("lifecycle"),
                  "service": row.get("service"), "compartment": row.get("compartment_path")}
 

@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useMemo} from "react";
 import {filterChoices,publicPaths,auditPaths,incidentActor,resourceId,pathKind,descendants,mergeNodes,combinePaths,resourceTypes,probes} from "./intelligence.mjs";
 import "./intelligence.css";
-import {reviewGroups,preview,handoff,resourceFromPath,mergePathFindings,resourceTimeline,withLifecycle} from "./pathReview.mjs";
+import {reviewGroups,preview,handoff,resourceFromPath,mergePathFindings,resourceTimeline,lifecycleEvents,evidenceState,reviewDiff} from "./pathReview.mjs";
 import "./pathReview.css";
 import {supportsIndexedHistory,loadResourceHistoryPage,foldChanges,foldActivity} from "./data.js";
 import {currentIgnoredFields,categorizeActivity} from "./activity.js";
@@ -163,12 +163,14 @@ function useInventory(api,base){
   useEffect(()=>{
     if(!base)return;
     const last=recentInventory.get(api);
-    const cached=last?.base===base&&Date.now()-last.time<120000?last.data:null;
+    const cacheKey=base.split("&refresh=")[0];
+    const cached=last?.base===cacheKey&&Date.now()-last.time<900000?last.data:null;
+    const stale=cached&&cached.next==null&&Date.now()-last.time>=120000;
     if(cached){
-      set({base,data:cached,loading:cached.next!=null,reused:true});
-      if(cached.next==null)return;
+      set({base,data:cached,loading:stale||cached.next!=null,reused:true,stale});
+      if(cached.next==null&&!stale)return;
     }
-    const controller=new AbortController(),index=new Map((cached?.nodes||[]).map(n=>[n.id,n])),warnings=new Set(cached?.warnings||[]);
+    const controller=new AbortController(),index=new Map((stale?[]:cached?.nodes||[]).map(n=>[n.id,n])),warnings=new Set(stale?[]:cached?.warnings||[]);
     const read=async()=>{
       let offset=cached?.next??0;
       do{
@@ -179,8 +181,8 @@ function useInventory(api,base){
         if(data.next!=null&&data.next<=offset)throw Error("Invalid inventory continuation.");
         offset=data.next;
         const view={...data,nodes,warnings:[...warnings]};
-        recentInventory.set(api,{base,time:Date.now(),data:view});
-        set({base,data:view,loading:offset!=null});
+        if(!stale||offset==null)recentInventory.set(api,{base:cacheKey,time:Date.now(),data:view});
+        if(!stale||offset==null)set({base,data:view,loading:offset!=null});
       }while(offset!=null&&!controller.signal.aborted);
     };
     read().catch(e=>{if(!controller.signal.aborted){recentInventory.delete(api);set(prev=>({...(prev.base===base?prev:{}),base,error:e.message,loading:false}))}});
@@ -283,26 +285,75 @@ function useLifecycle(id){
   return {...records,busy,error,more,enabled,load:()=>request(n=>n+1)};
 }
 
-function EvidencePane({point,current,id,name,region,scope,observed,actions}){
+const caseStates=["Open","Assigned","In progress","Pending verification","Resolved","Reopened"];
+function Investigation({api,seed,reload,close}){
+  const [draft,edit]=useState(seed),[message,notify]=useState(""),[busy,setBusy]=useState(false);
+  function field(key,label,options,max=160){
+    const props={value:draft[key]||"",onChange:e=>edit({...draft,[key]:e.target.value})};
+    return <label>{label}{options?<select {...props}>{options.map(v=><option key={v}>{v}</option>)}</select>:
+      key==="notes"||key==="verification"?<textarea {...props} rows="2" maxLength={max}/>:
+      <input {...props} maxLength={max} type={key==="due"?"date":"text"}/>}</label>
+  }
+  async function save(){
+    setBusy(true);notify("");
+    const {updated,history,created,id,...data}=draft;
+    try{
+      const reply=await api("POST","investigations",{...data,expected:updated||""});
+      edit(reply.item);reload();notify(reply.audited?"Investigation saved":"Saved · Audit receipt unavailable");
+    }catch(e){notify(e.message)}finally{setBusy(false)}
+  }
+  return <section className="case-form">
+    <div className="ev-heading"><strong>{draft.name||draft.resource}</strong><button className="ap-save" onClick={close}>Close</button></div>
+    <small>Shared with Compass administrators · {draft.region}</small>
+    <p>{draft.action} · {draft.when}<br/>{draft.summary}</p>
+    <small>{draft.resource} {draft.rule} {draft.event}</small>
+    <fieldset disabled={busy}>
+      {field("status","Status",caseStates)}{field("owner","Owner")}
+      {field("due","Due date")}{field("impact","Business impact",["Unclassified","Low","Medium","High","Critical"])}
+      {field("application","Application",null,120)}
+      {field("notes","Investigation notes",null,1500)}
+      {field("verification","Verification notes",null,500)}
+    </fieldset>
+    <button disabled={busy} className="pr-primary" onClick={save}>{busy?"Saving…":"Save investigation"}</button>
+    <span role="status"> {message}</span>
+    {!!draft.history?.length&&<details><summary>Status history</summary>{draft.history.map(h=><p key={h.at}>{stamp(h.at)} · {h.status} · {h.by}</p>)}</details>}
+  </section>
+}
+function CaseList({items,open}){
+  const [state,filter]=useState("");
+  const rows=items.filter(r=>!state||r.status===state).sort((a,b)=>b.updated.localeCompare(a.updated));
+  return <section className="case-list">
+    <div className="pr-filters"><button aria-pressed={!state} onClick={()=>filter("")}>All investigations · {items.length}</button>
+      {caseStates.map(v=><button key={v} aria-pressed={v===state} onClick={()=>filter(v)}>{v} · {items.filter(i=>i.status===v).length}</button>)}</div>
+    {!rows.length&&<p>No investigations in this view.</p>}
+    {rows.map(r=><button className="case-row" key={r.id} onClick={()=>open(r)}>
+      <span><b>{r.name||r.resource}</b><small>{r.action} · {r.when}</small></span>
+      <span>{r.impact} · {r.application||r.region}</span><span>{r.owner||"Unassigned"} · {r.status}</span><span>{r.due||"No due date"} →</span>
+    </button>)}
+  </section>
+}
+
+function EvidencePane({point,current,id,name,region,scope,observed,actions,history,investigate,baseKey,related,openResource,business={}}){
+  const confidence=evidenceState(point,current,history);
   const [status,notify]=useState("");
   const a=point?.a,c=point?.c,item=point?.history?null:current.item;
   const record=item||a||c;
-  const when=point?stamp(new Date(point.time).toISOString()):stamp(item?.event_time||observed);
-  const action=point?.title||item?.event_name||"Inventory read";
+  const when=point?stamp(new Date(point.time).toISOString()):item?stamp(item.event_time):"No event selected";
+  const action=point?.title||item?.event_name||"Current configuration";
   const actor=record?.actor||a?.actor||c?.actor;
   const eventId=item?.event_id||a?.event_id;
-  const description=item?.reason||item?.title||a?.description||
+  const description=point?.metadata?"Creation time recorded in the resource configuration. Actor details require a matching audit event.":item?.reason||item?.title||a?.description||
     (point?.label==="First seen"?"This scan first recorded the resource. Its creation time is unknown.":
       point?.history?"Recorded in resource history. Check the actor and operation against the approved change.":
       "Current inventory observation. An inventory read does not establish when a rule was created.");
   const fields=[["Timestamp",when],["Actor / principal",actor?.principal_name||actor?.principal_id],
     ["Event action",action],["Target",name],["Event ID",eventId],["Rule",item?.rule],
     ["Request ID",a?.request_id||item?.request_id],["Change ID",c?.change_id],["Event source",a?.source||item?.event_source||c?.time_source],
-    ["Region",region],["Compartment",scope],["Compliance & tags",[item?.compliance,item?.tags].flat().filter(v=>typeof v==="string").join(" · ")]];
-  const diff=(c?.diff||a?.audit_diff||[]).filter(d=>!a?.ignoredMatches?.includes(d.path?.replace(/\[\]$/,"")));
+    ["Region",region],["Compartment",scope],["Owner",business.owner],["Application",business.application],["Environment",business.environment],["Criticality",business.criticality],["Classification",business.classification],["Compliance & tags",[item?.compliance,item?.tags].flat().filter(v=>typeof v==="string").join(" · ")]];
+  const diff=reviewDiff(c,a);
   const score=item?.risk_score??item?.score, risk=item?.severity||item?.risk_level;
   const details=point?.history?[]:current.traffic;
-  const exportData={resource:id,description,fields:Object.fromEntries(fields.filter(([,v])=>v)),risk,score,details,changedFields:diff.map(d=>d.path)};
+  const exportData={resource:id,description,fields:Object.fromEntries(fields.filter(([,v])=>v)),risk,score,details,confidence,changes:diff};
   function download(){
     const url=URL.createObjectURL(new Blob([JSON.stringify(exportData,null,2)],{type:"application/json"}));
     const link=document.createElement("a");link.href=url;link.download="compass-evidence.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
@@ -313,14 +364,23 @@ function EvidencePane({point,current,id,name,region,scope,observed,actions}){
     {id&&<div className="ev-id"><span>{id}</span><button aria-label="Copy resource ID" title="Copy resource ID" onClick={async()=>{
       try{await navigator.clipboard.writeText(id);notify("Copied")}catch{notify("Select the ID to copy")}}}>{status||"⧉"}</button></div>}
     {actions}
+    <div className="ev-confidence">{confidence}{history.error&&confidence!=="Partial evidence"?" · Partial history":""}</div>
+    {investigate&&id&&region&&<button className="case-start" onClick={()=>investigate({resource:id,path:baseKey,region,name:String(name||id).slice(0,300),
+      event:String(eventId||c?.change_id||"").slice(0,512),rule:item?.rule||"",when,action:String(action).slice(0,240),
+      summary:String(description).slice(0,600),owner:business.owner||"",application:business.application||"",status:"Open",impact:["Low","Medium","High","Critical"].find(v=>v.toLowerCase()===business.criticality?.toLowerCase())||"Unclassified"})}>Investigate →</button>}
     <p className="ev-note"><b>{point?.label||"Observation"} · </b>{description}</p>
     <dl>{fields.map(([label,value],i)=>i<6||value?<div key={label}><dt>{label}</dt><dd>{value||"Not recorded"}</dd></div>:null)}</dl>
     {details.length>0&&<div className="ev-info"><b>Evidence</b>{details.map((v,i)=><div key={i}>{v}</div>)}</div>}
-    {!!diff.length&&<div className="ev-info"><b>Changed fields</b>{diff.map((d,i)=><div key={i}>{d.path} · {d.op||"Changed"}</div>)}</div>}
+    {!!diff.length&&<section className="ev-info"><b>Before and after</b>
+      {diff.map((d,i)=><div className="ev-diff" key={i}><strong>{d.path} · {d.op}</strong>
+        <div><small>Before</small>{d.before}</div><div><small>After</small>{d.after}</div></div>)}</section>}
+    {!!related.length&&<details className="ev-info"><summary>Related resources ({related.length})</summary>
+      <small>Current inventory references · access unverified</small>
+      {related.map(n=><button className="case-ref" key={n.id} onClick={()=>openResource?.(n.id)}>{n.type} · {n.name||n.id} →</button>)}</details>}
     <div className="ev-info"><b>Verification</b>{point?.history?"Use the event and change IDs to confirm the recorded operation.":current.live?"Inventory confirms the displayed configuration. Reachability remains unverified.":"Audit records the event. Current permissions remain unverified."}
     {item?.review?.map((v,i)=><p key={i}>{v}</p>)}</div>
     {(a||item||c)&&<details className="ev-info"><summary>Event log</summary>{fields.filter(([,v])=>v).map(([k,v])=><p key={k}>{k} · {v}</p>)}</details>}
-    <div className="ev-bottom"><button onClick={download}>Download evidence</button></div>
+    <div className="ev-bottom"><button onClick={()=>window.print()}>Print / PDF</button><button onClick={download}>Download evidence</button></div>
   </section>
 }
 
@@ -338,14 +398,14 @@ function ResourceTimeline({points,selected,history,choose}){
         aria-pressed={p===selected} onClick={()=>choose(p)} aria-label={(p.label||"Audit")+" "+format(p.time)+" UTC · "+p.title}>
         <span>{p.label||"Audit"}</span><i/><b>{format(p.time).slice(5,10)}<br/>{format(p.time).slice(11)}</b></button>)}
     </div>
-    {last>0&&selected&&<input type="range" min="0" max={last} value={index} aria-label="Browse resource observations"
-      aria-valuetext={format(selected.time)+" UTC · "+selected.title} onChange={e=>choose(points[Number(e.target.value)])}/>}
-    <div className="pr-when" aria-live="polite">{selected?<><strong>{selected.label} · {selected.title}</strong> · {format(selected.time)} UTC</>:"Timestamp unavailable"}</div>
+    {last>0&&<input type="range" min="0" max={last} value={index<0?last:index} aria-label="Browse resource observations"
+      aria-valuetext={selected?format(selected.time)+" UTC · "+selected.title:"Select an event"} onChange={e=>choose(points[Number(e.target.value)])}/>}
+    <div className="pr-when" aria-live="polite">{selected?<><strong>{selected.label} · {selected.title}</strong> · {format(selected.time)} UTC</>:points.length?"Select an event to inspect its evidence":history.busy?"Loading recorded events…":history.error?"History could not be fully loaded":history.enabled?"No recorded events in the loaded history":"Indexed resource history is unavailable"}</div>
     <div className="ev-load">{created&&<button onClick={()=>choose(created)}>Created · {format(created.time)} UTC</button>}{history.busy?"Loading activity and changes…":history.error?"Partial history":!history.enabled?"Path observations only":!points.some(p=>p.label==="Created")?"Creation time unavailable":""}
       {!history.busy&&(history.more||history.error)&&<button onClick={history.load}>{history.error?"Retry history":"Load older history"}</button>}</div>
   </section>
 }
-function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,observed,openResource,api,admin,update,nodes,resource}) {
+function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,observed,openResource,api,admin,update,nodes,resource,investigate}) {
   const [pick,selectPoint]=useState(null);
   const event=pick?.row===baseRow.key&&baseGroup.rows.some(r=>r.events?.includes(pick.item))?pick.item:baseRow.item;
   const detail=event&&event!==baseRow.item?auditPaths([event],nodes,resource)[0]:null;
@@ -355,8 +415,15 @@ function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,obse
   const {guide,rows,live,name,id}=group;
   useEffect(()=>{setFix(false);setCopied('')},[group.key]);
   const history=useLifecycle(id);
-  const points=useMemo(()=>withLifecycle(resourceTimeline(groups,baseGroup,observed),id,history.activity,history.changes),
-    [groups,baseGroup,observed,id,history.activity,history.changes]);
+  const snapshot=useRead(api,admin&&id?"resource-snapshot?"+new URLSearchParams({id}):null);
+  const createdAt=snapshot.data?.fields?.time_created;
+  const related=useMemo(()=>{
+    if(!id)return [];
+    const refs=new Set(nodes.find(n=>n.id===id)?.uses||[]);
+    return nodes.filter(n=>n.id!==id&&(refs.has(n.id)||n.uses?.includes(id)));
+  },[nodes,id]);
+  const points=useMemo(()=>lifecycleEvents(resourceTimeline(groups,baseGroup,observed),id,history.activity,history.changes,createdAt),
+    [groups,baseGroup,observed,id,history.activity,history.changes,createdAt]);
   const selected=(pick?.row===baseRow.key&&points.find(p=>p.history&&p.key===pick.history))||
     points.find(p=>p.group===baseGroup&&p.item===event);
   const saved=bookmarks.has(baseRow.key);
@@ -371,7 +438,7 @@ function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,obse
           title={saved?"Remove this bookmark":"Bookmark this path in Saved only until you reload this tab"}
           onClick={()=>{
           if(saved)bookmarks.delete(baseRow.key);else bookmarks.add(baseRow.key);update(v=>v+1)
-        }}>{saved?"★ Saved":"☆ Save path"}</button>
+        }}>{saved?"★ Saved":"☆ Bookmark"}</button>
         <button className="pr-primary" onClick={()=>setFix(!fix)} aria-expanded={fix}>{fix?"Show diagram":selected?.history?"Path fix plan":"How to fix"}</button>
         </div>);
   return <div className="pr-detail">
@@ -413,10 +480,13 @@ function Review({group:baseGroup,groups,current:baseRow,choose,region,scope,obse
     {!fix&&!selected?.history&&<Diagram key={current.key} entry={current} region={region} openResource={openResource} api={api} admin={admin}/>}
     </div>
     {!fix&&<EvidencePane key={selected?.key||baseRow.key} point={selected} current={current} id={id} name={name}
-      region={region} scope={scope} observed={observed} actions={actions}/>}
+      region={region} scope={scope} observed={observed} actions={actions} history={history} investigate={investigate} baseKey={baseRow.key} related={related} business={snapshot.data?.business} openResource={openResource}/>}
   </div>
 }
 function Panel({api,admin,resource,scope,path,region,openResource}){
+  const [caseRev,reloadCases]=useState(0),[draft,editCase]=useState(null),[queue,showQueue]=useState(false);
+  const cases=useRead(api,admin?"investigations?revision="+caseRev:null);
+  const investigate=seed=>editCase(cases.data?.items?.find(r=>r.resource===seed.resource&&r.region===seed.region&&r.path===seed.path)||seed);
   const [family,setFamily]=useState("");
   const [selected,choose]=useState(""),[query,filter]=useState(""),[kind,setKind]=useState(""),[onlySaved,showSaved]=useState(false);
   const [place,setPlace]=useState(null),[rev,refresh]=useState(0),[bookmarkVersion,update]=useState(0);
@@ -467,6 +537,13 @@ function Panel({api,admin,resource,scope,path,region,openResource}){
   return <section className="ap">
     <div className="ap-heading"><h2>Attack Paths (Beta)</h2>
       <button className="ap-save" onClick={()=>{recentInventory.delete(api);refresh(v=>v+1);load({});choose("")}}>↻ Refresh</button></div>
+    {admin&&<div className="case-tools">
+      <button className="ap-save" aria-pressed={queue} onClick={()=>showQueue(!queue)}>{queue?"Hide investigations":"Investigations"} · {cases.data?.items?.length??"…"}</button>
+      {cases.error&&<span role="alert">Cases unavailable · {cases.error}</span>}
+      {(queue||cases.error)&&<button className="ap-save" onClick={()=>reloadCases(n=>n+1)}>Reload cases</button>}
+    </div>}
+    {queue&&cases.data&&<CaseList items={cases.data.items} open={editCase}/>}
+    {draft&&<div className="case-shade"><Investigation key={draft.path} api={api} seed={draft} reload={()=>reloadCases(n=>n+1)} close={()=>editCase(null)}/></div>}
     <div className="ap-tools">
       {!resource&&<>
         <SearchPicker label="Region" value={area} onPick={region=>move({region})}
@@ -485,7 +562,7 @@ function Panel({api,admin,resource,scope,path,region,openResource}){
       <button key={k} aria-pressed={family===k} onClick={()=>{setFamily(k);choose("")}}>{k||"All paths"} <b>{k?matches.filter(r=>r.kind===k).length:matches.length}</b></button>)}</div>
     <small>{rows.length} {rows.length===1?"path":"paths"} · {groups.length} {groups.length===1?"review":"reviews"}{graph.data&&" · "+graph.data.done+" of "+graph.data.total+" compartments checked"}
       {(ready||graph.error||audit.error||scopes.error||graph.data?.warnings?.length>0)&&" · Partial results"}
-      {graph.loading&&" · Checking network rules…"}{graph.reused&&" · Recent inventory"}{audit.next&&" · More events available"}{!admin&&" · Based on loaded Audit events"}</small>
+      {graph.loading&&" · Checking network rules…"}{graph.stale?" · Previous inventory shown":graph.reused&&" · Recent inventory"}{audit.next&&" · More events available"}{!admin&&" · Based on loaded Audit events"}</small>
     {ready&&<progress className="ap-progress" aria-label="Loading path inventory" max={graph.data?.total||1} value={graph.data?.done}/>}
     {[audit.error,graph.error,scopes.error,...(graph.data?.warnings||[]).slice(0,3)].filter(Boolean).map((v,i)=><p className="ap-warn" key={i}>{v}</p>)}
     {graph.data?.warnings.length>3&&<small>{graph.data.warnings.length-3} additional coverage warnings</small>}
@@ -500,13 +577,13 @@ function Panel({api,admin,resource,scope,path,region,openResource}){
         {audit.next&&<button disabled={audit.loading} onClick={()=>load({next:audit.next})}>Load older events</button>}
       </aside>
       {current?<Review key={JSON.stringify([active.id||active.key,area,compartment,rev])}
-        group={active} groups={groups} current={current} choose={choose} nodes={nodes} resource={resource} region={current.item?.region||area}
+        investigate={admin&&cases.data?investigate:null} group={active} groups={groups} current={current} choose={choose} nodes={nodes} resource={resource} region={current.item?.region||area}
         scope={names.get(current.rule?.compartment||current.item?.compartment_id)} observed={graph.data?.at}
         openResource={openResource&&openPath} update={update} api={api} admin={admin}/>:
       <div className="ap-empty" role="status">{ready?<><strong>Loading inventory</strong><p>{graph.data?graph.data.done+" of "+graph.data.total+" compartments checked":"Reading scope and audit history…"}</p><small>Results appear as each batch arrives. Choose a smaller compartment for a quicker review.</small></>:onlySaved?"No saved paths match these filters.":"No matching paths in the available evidence. Try another filter or load older events."}
       {(family||kind||onlySaved||query)&&<button className="ap-save" onClick={()=>{setFamily("");setKind("");showSaved(false);filter("");choose("")}}>Clear filters</button>}</div>}
     </div>
-    <small>{graph.data&&"Inventory read "+stamp(graph.data.at)+" · "}Saved paths last until reload.</small>
+    <small>{graph.data&&"Inventory last refreshed "+stamp(graph.data.at)+" · "}Bookmarks clear on reload. Saved investigations persist.</small>
   </section>
 }
 export class AttackPaths extends React.Component {

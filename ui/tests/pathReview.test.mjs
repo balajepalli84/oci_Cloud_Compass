@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {withLifecycle,resourceTimeline,reviewGroups,preview,handoff,resourceFromPath,mergePathFindings} from "../src/pathReview.mjs";
+import {lifecycleEvents,evidenceState,reviewDiff,withLifecycle,resourceTimeline,reviewGroups,preview,handoff,resourceFromPath,mergePathFindings} from "../src/pathReview.mjs";
 import {loadExactResource} from "../src/data.js";
 import {auditPaths,combinePaths} from "../src/intelligence.mjs";
 
@@ -110,4 +110,22 @@ test("lifecycle skips unrelated, suppressed and undated records",()=>{
   const points=withLifecycle([],id,[a,{...a,ignored:true},{...a,resource:{id:"other"}},{resource}],
     [{resource,suppressed:true,changed_at:event_time}]);
   assert.deepEqual(points.map(x=>x.label),["Changed"]);
+});
+
+test("inventory observations never become events and recorded creation dates survive",()=>{
+  const at="2026-12-01T12:34:56Z";
+  const inventory=[{title:"Inventory read",time:Date.now()}];
+  assert.deepEqual(lifecycleEvents(inventory,"r",[],[]),[]);
+  const events=lifecycleEvents(inventory,"r",[],[],at);
+  assert.equal(events[0].label,"Created");
+  assert.equal(evidenceState(events[0],{},{}),"Resource metadata");
+  assert.equal(evidenceState(null,{live:true},{error:true}),"Partial evidence");
+  assert.equal(evidenceState(null,{live:true},{}),"Configuration observed");
+});
+test("diff respects ignored paths, hidden values and additions",()=>{
+  const diff=reviewDiff({diff:[{path:"ignored[]",after:true},{path:"secret",before:"private"},{path:"logging",op:"added",after:true}]},{ignoredMatches:["ignored"]});
+  assert.equal(diff.length,2);
+  assert.equal(diff[0].before,"Hidden");
+  assert.equal(diff[1].before,"—");
+  assert.equal(diff[1].after,"true");
 });

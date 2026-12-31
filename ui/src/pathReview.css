@@ -173,3 +173,36 @@
 }
 @container (max-width:335px){.ap .pr-ticks button {font-size:10px}}
 @media(prefers-reduced-motion:reduce){.ap .ap-pair>.ap-wire i{animation:none}}
+
+.ap .ev-confidence {display:inline-block;border-radius:20px;padding:4px 9px;background:#e5f4f1;color:#195e53;margin:10px 6px 0 0;font-weight:600}
+.ap .case-start,.ap .case-ref {background:none;color:#174d95;border:0;padding:5px 0;font-size:12px;font-weight:600}
+.ap .case-ref {display:block;text-align:left}
+.ap .ev-bottom,.ap .case-tools {display:flex;flex-wrap:wrap;gap:6px}
+.ap .case-tools {margin:4px 0 10px;align-items:center}
+.ap .case-tools button[aria-pressed=true] {background:#e9f2ff}
+.ap .case-list {background:white;border:1px solid #dae3ee;border-radius:12px;margin-bottom:15px;padding:0 12px 12px;max-height:330px;overflow:auto}
+.ap .case-row {width:100%;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;align-items:center;
+  border:0;border-top:1px solid #e4ebf5;background:#fff;padding:12px;color:#263d5e;text-align:left}
+.ap .case-row:hover {background:#f3f7ff}
+.ap .case-row small {display:block;color:#56708c}
+.ap .case-shade {position:fixed;inset:0;background:#10284455;display:grid;place-items:center;z-index:5000}
+.ap .case-form {width:min(560px,94vw);max-height:90vh;overflow:auto;box-sizing:border-box;background:white;
+  box-shadow:0 20px 100px #142c5a45;padding:22px;border-radius:15px;font-size:14px}
+.ap .case-form fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;border:0;margin:15px 0;gap:12px}
+.ap .case-form label {display:grid;gap:5px;font-size:13px;font-weight:600}
+.ap .case-form label:has(textarea){grid-column:1/-1}
+.ap .case-form :is(input,textarea,select){width:100%;box-sizing:border-box;border:1px solid #cddaea;padding:8px;border-radius:7px;color:#162f53;background:white;font:inherit;font-weight:400}
+.ap .case-form details {margin-top:12px}
+.ap .ev-diff {display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0;break-inside:avoid}
+.ap .ev-diff strong {grid-column:1/-1}
+.ap .ev-diff div {padding:6px;border-radius:6px;background:#fff1f0;white-space:pre-wrap;min-width:0;max-height:155px;overflow:auto}
+.ap .ev-diff div:last-child {background:#e8f6ef}
+.ap .ev-diff small {display:block;font-weight:600}
+@media(max-width:560px){.ap .case-row,.ap .case-form fieldset {grid-template-columns:minmax(0,1fr)}}
+@media print {
+  body:has(.ap .ev-panel) :is(header,nav,.ap-heading,.case-tools,.case-list,.ap-tools,.pr-filters,.ap-layout>aside,.ev-bottom,.ap-motion,.pr-actions,.case-start,.ev-id button,.ap-progress,.pr-time input) {display:none!important}
+  .ap .ap-layout,.ap .pr-detail,.ap .ev-main {display:block}
+  .ap .ap-visual,.ap .pr-time,.ap .ev-panel {box-shadow:none;overflow:visible;margin-bottom:10pt}
+  .ap .ev-diff div {max-height:none;overflow:visible}
+  .ap .ev-panel dl div,.ap .ap-pair {break-inside:avoid}
+}
