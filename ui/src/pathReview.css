@@ -35,6 +35,62 @@
 .ap .pr-primary {padding:9px 14px;font-size:14px}
 .ap .pr-card textarea {width:100%;box-sizing:border-box;margin-top:10px}
 .ap :is(button,summary):focus-visible {outline:3px solid #3b82f6;outline-offset:2px}
+.ap .pr-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ap .pr-head>div:first-child {min-width:0;flex:1 1 200px}
+.ap .pr-card {padding:15px 20px}
+.ap .pr-plan {border-top:1px solid var(--border);margin-top:14px}
+.ap .pr-plan h3 {font-size:17px;margin:16px 0 4px}
+.ap .ap-progress {display:block;margin:8px 0 0;width:100%;height:5px;accent-color:#217cbe}
+.ap .ap-top {padding:14px 18px 3px}
+.ap .ap-motion {font-size:12px;white-space:nowrap}
+.ap .ap-caption {font-size:12px;color:#526989;padding:0 18px 14px}
+.ap .ap-canvas {
+  background:radial-gradient(circle,#b9cce3 0.65px,transparent 1px) 0 0/18px 18px,
+    linear-gradient(130deg,#f3f8ff,#f4f9fb);
+  padding:20px 18px
+}
+.ap .ap-zone {position:relative;margin-top:14px;background:#e5f1ff9c;padding-top:9px}
+.ap .ap-cap {font-weight:650;letter-spacing:.045em}
+.ap .ap-node {min-height:68px;padding:11px 14px;border-radius:12px;border-left:4px solid var(--color);
+  background:linear-gradient(100deg,color-mix(in srgb,var(--bg) 34%,white),white);
+  box-shadow:0 3px 9px #21406512;transition:box-shadow .18s}
+.ap .ap-node:hover {box-shadow:0 4px 13px #21406526}
+.ap .ap-node i {border-radius:50%}
+.ap .ap-node small {font-size:11px;letter-spacing:.055em;text-transform:uppercase}
+.ap .ap-node b {font-size:14px}
+.ap .ap-branch {background:#fff9;padding:10px}
+.ap .ap-stop {text-align:center;font-size:13px;padding:12px;color:#4d6381}
+.ap .ap-wire {min-height:38px;padding:10px 0;box-sizing:border-box}
+.ap .ap-wire i {position:absolute;inset:0 auto 0 50%;width:3px;margin-left:-1.5px;
+  background:repeating-linear-gradient(180deg,#2277de 0 7px,#b0cceb 7px 14px);animation:pr-down .85s linear infinite}
+.ap .ap-wire i::after {content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+  border-top:8px solid #2261c1;border-left:6px solid transparent;border-right:6px solid transparent}
+.ap .ap-wire span {background:#fff;color:#24538f;box-shadow:0 1px 3px #0c295210}
+.ap .ap-pair>.ap-wire {min-height:60px}
+.ap .ap-branch:after {content:"";position:absolute;left:50%;top:-6px;transform:translateX(-50%);
+  border-top:8px solid #2261c1;border-inline:6px solid transparent}
+@keyframes pr-down {to{background-position:0 14px}}
+@keyframes pr-across {to{background-position:14px 0}}
+@container (min-width:760px) {
+  .ap .ap-pair {display:grid;align-items:center;grid-template-columns:34% 32% 34%}
+  .ap .ap-pair>.ap-node {width:100%;box-sizing:border-box}
+  .ap .ap-pair>.ap-wire {padding:0 3px 20px;min-height:68px}
+  .ap .ap-pair>.ap-wire i {inset:auto 0 12px 0;width:auto;height:3px;margin:0;
+    background:repeating-linear-gradient(90deg,#2277de 0 7px,#b0cceb 7px 14px);animation-name:pr-across}
+  .ap .ap-pair>.ap-wire i:after {left:auto;right:0;bottom:50%;transform:translateY(50%);
+    border:6px solid transparent;border-left:9px solid #2261c1;border-right:0}
+  .ap .ap-zone:has(.ap-branches) {margin-top:28px}
+  .ap .ap-zone:has(.ap-branches):before {content:"";position:absolute;bottom:100%;left:50%;width:33%;height:27px;
+    background:linear-gradient(#729ed0,#729ed0) right top/2px 50% no-repeat,
+      linear-gradient(#729ed0,#729ed0) center/100% 2px no-repeat,
+      linear-gradient(#729ed0,#729ed0) left bottom/2px 50% no-repeat}
+}
+@container (max-width:640px) {.ap .ap-branch:after {display:none}}
+.ap [data-paused=true] .ap-wire i {animation-play-state:paused}
+@media (prefers-reduced-motion:reduce) {
+  .ap .ap-wire i,.ap .ap-pair>.ap-wire i {animation:none}
+  .ap .ap-motion {display:none}
+}
 @container (max-width:540px) {
   .ap .pr-filters {display:grid;grid-template-columns:1fr 1fr}
   .ap .pr-card footer button {width:100%}

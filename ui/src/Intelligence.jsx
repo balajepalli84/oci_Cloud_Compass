@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useMemo} from "react";
 import {filterChoices,publicPaths,auditPaths,incidentActor,resourceId,pathKind,descendants,mergeNodes,combinePaths,resourceTypes,probes} from "./intelligence.mjs";
 import "./intelligence.css";
-import {reviewGroups,preview,handoff} from "./pathReview.mjs";
+import {reviewGroups,preview,handoff,resourceFromPath,mergePathFindings} from "./pathReview.mjs";
 import "./pathReview.css";
 
 const bookmarks=new Set();
@@ -82,7 +82,7 @@ const glyphs={
 };
 function Icon({name}){return <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.65" aria-hidden="true"><path d={glyphs[name]}/></svg>}
 function Connector({label}){
-  return <div className="ap-wire"><svg width="16" height="100%" viewBox="0 0 16 32" preserveAspectRatio="none" aria-hidden="true"><path d="M8 0V30M3 24l5 6 5-6" stroke="currentColor" strokeWidth="1.6" fill="none"/></svg>{label&&<span>{label}</span>}</div>
+  return <div className="ap-wire"><i aria-hidden="true"/>{label&&<span>{label}</span>}</div>
 }
 function Node({name,type,id,icon,tone,inspect}){
   return <button className={"ap-node ap-"+tone} title={name} onClick={()=>inspect({name,type,id})}>
@@ -136,13 +136,39 @@ function Reachability({api,region,vnic,traffic}){
     </div>
   </section>
 }
+export function usePathDetail(row,days,load){
+  const [result,setResult]=useState(null),[attempt,retry]=useState(0);
+  const id=row.fromPath?row.id:"";
+  useEffect(()=>{
+    if(!id)return;
+    const controller=new AbortController();
+    setResult(null);
+    const publish=value=>{if(!controller.signal.aborted)setResult({id,days,value})};
+    load(id,days,controller.signal,publish,true).catch(()=>publish({parts:{findings:{rows:[]}},failures:{findings:true}}));
+    return ()=>controller.abort();
+  },[id,days,attempt,load]);
+  if(!id)return row;
+  if(result?.id!==id||result.days!==days)return {...row,pathStatus:"Loading findings…"};
+  const detail=mergePathFindings(row,result.value);
+  return detail.findingsIncomplete?{...detail,retryPath:()=>retry(n=>n+1)}:detail;
+}
+
+// Keep one recent view per API instance, in memory only. A manual refresh
+// invalidates it, and an interrupted read resumes at the next page.
+const recentInventory=new WeakMap();
 function useInventory(api,base){
   const [state,set]=useState({});
   useEffect(()=>{
     if(!base)return;
-    const controller=new AbortController(),index=new Map(),warnings=new Set();
+    const last=recentInventory.get(api);
+    const cached=last?.base===base&&Date.now()-last.time<120000?last.data:null;
+    if(cached){
+      set({base,data:cached,loading:cached.next!=null,reused:true});
+      if(cached.next==null)return;
+    }
+    const controller=new AbortController(),index=new Map((cached?.nodes||[]).map(n=>[n.id,n])),warnings=new Set(cached?.warnings||[]);
     const read=async()=>{
-      let offset=0;
+      let offset=cached?.next??0;
       do{
         const data=await api("GET",base+"&offset="+offset,null,controller.signal);
         if(controller.signal.aborted)return;
@@ -150,17 +176,20 @@ function useInventory(api,base){
         const nodes=mergeNodes(index,data.nodes);
         if(data.next!=null&&data.next<=offset)throw Error("Invalid inventory continuation.");
         offset=data.next;
-        set({base,data:{...data,nodes,warnings:[...warnings]},loading:offset!=null});
+        const view={...data,nodes,warnings:[...warnings]};
+        recentInventory.set(api,{base,time:Date.now(),data:view});
+        set({base,data:view,loading:offset!=null});
       }while(offset!=null&&!controller.signal.aborted);
     };
-    read().catch(e=>{if(!controller.signal.aborted)set(prev=>({...(prev.base===base?prev:{}),base,error:e.message,loading:false}))});
+    read().catch(e=>{if(!controller.signal.aborted){recentInventory.delete(api);set(prev=>({...(prev.base===base?prev:{}),base,error:e.message,loading:false}))}});
     return ()=>controller.abort();
   },[base,api]);
   return !base?{}:state.base===base?state:{loading:true};
 }
 
 function Diagram({entry:x,region,openResource,api,admin}){
-  const [node,inspect]=useState(null),[page,turn]=useState(0);
+  const [node,setNode]=useState(null),[page,turn]=useState(0),[paused,pause]=useState(false);
+  function inspect(n){if(n.id&&openResource)openResource(n.id);else setNode(n)}
   const item=x.item, net=x.kind==="Network",identity=x.kind==="Identity";
   const groupSize=3, rows=x.routes.slice(page*groupSize,(page+1)*groupSize);
   const more=x.routes.length>groupSize;
@@ -170,16 +199,20 @@ function Diagram({entry:x,region,openResource,api,admin}){
   const policy=["AD-004","AD-006"].includes(item?.rule);
   const ingress=net&&x.traffic.length?x.traffic.slice(0,3).join(" · ")+(x.traffic.length>3?" +"+(x.traffic.length-3)+" more":""):traffic;
   const origin=x.live?"Internet · "+x.source:x.source;
-  return <section className="ap-visual">
+  return <section className="ap-visual" data-paused={paused} aria-label="Potential path diagram">
     <div className="ap-top"><div><strong>{x.live?"Public ingress":title}</strong><small>{x.live?"Current configuration":"Audit · "+stamp(item.event_time)} · {x.kind}</small></div>
+      <button className="ap-motion" aria-pressed={paused} onClick={()=>pause(!paused)}>{paused?"▶ Resume flow":"Ⅱ Pause flow"}</button>
     </div>
+    <div className="ap-caption">Arrows illustrate potential relationships, not measured traffic. Select a resource for details.</div>
     <div className="ap-canvas">
+      <div className="ap-pair">
       <Node icon={identity?(policy?"shield":"person"):"globe"} tone="red" type={x.live?"Public source":x.labels[0]} id={policy?targetId:null} name={origin} inspect={inspect}/>
       <Connector label={ingress}/>
+      <Node icon={identity?"key":net?"shield":"bucket"} tone="amber" name={x.target} type={x.rule?.type||x.labels?.[1]||title} id={policy?null:targetId} inspect={inspect}/>
+      </div>
       <section className="ap-zone">
         <div className="ap-cap"><span>{identity?"Identity & access":"OCI region"} · {region||"Unspecified"}</span>
         {x.vcn&&<button onClick={()=>inspect(x.vcn)}>VCN · {x.vcn.name}</button>}</div>
-        <Node icon={identity?"key":net?"shield":"bucket"} tone="amber" name={x.target} type={x.rule?.type||x.labels?.[1]||title} id={policy?null:targetId} inspect={inspect}/>
         {rows.length>0?<><Connector label={x.live?"Attached resources":"Current inventory"}/>
         <div className="ap-branches" style={{"--count":rows.length}}>
           {rows.map((route,i)=><div className="ap-branch" key={i}>
@@ -197,8 +230,7 @@ function Diagram({entry:x,region,openResource,api,admin}){
         </>:net&&<div className="ap-stop">No further attachments verified in this view</div>}
       </section>
       {node&&<div className="ap-inspect"><div><small>{node.type}</small><strong>{node.name}</strong>{node.id&&<small>{node.id}</small>}</div>
-        {openResource&&node.id&&<button onClick={()=>openResource(node.id)}>Open resource →</button>}
-        <button aria-label="Close resource details" onClick={()=>inspect(null)}>×</button></div>}
+        <button aria-label="Close resource details" onClick={()=>setNode(null)}>×</button></div>}
     </div>
     <div className="ap-foot"><b>Potential path</b> · {net?"Membership alone cannot establish reachability. Verify routes, public addresses, host controls and listeners.":"Access was recorded at event time. Current effective privileges and actual use are unverified."}
       {x.live&&x.source==="0.0.0.0/0"&&x.routes.some(r=>r.some(n=>n.type==="VNIC"))&&probes(x.traffic).length>0&&<small>OCI Network Path Analyzer models the displayed port from 192.0.2.1 to the primary public IP. No packets are sent. Results are estimates, not proof of service access.</small>}
@@ -225,7 +257,7 @@ function useRead(api,url){
   return !url?{}:url===value.url?value:{loading:true};
 }
 function Review({group,groups,current,choose,region,scope,observed,openResource,api,admin,update}) {
-  const [diagram,setDiagram]=useState(false),[copied,setCopied]=useState("");
+  const [fix,setFix]=useState(false),[copied,setCopied]=useState("");
   const {guide,rows,live,name,id}=group;
   const saved=bookmarks.has(current.key);
   const plan=handoff(group,region,scope,observed);
@@ -235,39 +267,38 @@ function Review({group,groups,current,choose,region,scope,observed,openResource,
   }
   return <div className="pr-detail">
     <article className="pr-card">
-      <div className="pr-head"><div><small className="pr-tag">{live?"Current configuration":"Audit event · verify first"}</small>
-        <h3>{guide.title}</h3></div>
+      <div className="pr-head"><div><small className="pr-tag">{[region,scope].filter(Boolean).join(" · ")}</small>
+        <h3>{name}</h3></div>
+        <div className="pr-actions">
+        {id&&openResource&&<button className="ap-save" onClick={()=>openResource(id)}>Open resource ↗</button>}
         <button className="ap-save" aria-pressed={saved} onClick={()=>{
           if(saved)bookmarks.delete(current.key);else bookmarks.add(current.key);update(v=>v+1)
-        }}>{saved?"★ Saved":"☆ Save path"}</button></div>
-      <div className="pr-subject"><b>{name}</b><small>{[region,scope].filter(Boolean).join(" · ")}</small>
-        {id&&openResource&&<button onClick={()=>openResource(id)}>Open resource →</button>}</div>
-      {live ? <>
-        <div className="pr-sources">{rows.map(r=><button key={r.key} aria-pressed={r===current} onClick={()=>choose(r.key)}>
+        }}>{saved?"★ Saved":"☆ Save path"}</button>
+        <button className="pr-primary" onClick={()=>setFix(!fix)} aria-expanded={fix}>{fix?"Show diagram":"How to fix"}</button>
+        </div></div>
+      {live && rows.length>1&&<div className="pr-sources">{rows.map(r=><button key={r.key} aria-pressed={r===current} onClick={()=>choose(r.key)}>
           {r.source.includes(":")?"IPv6":"IPv4"} · {r.source}</button>)}</div>
-        <p>{current.traffic.join(" · ")}</p>
-        <small>Inventory read {stamp(observed)}. A public rule alone does not establish reachability.</small>
-      </> : <>
-        <p>{current.item.title} · {stamp(current.item.event_time)}</p>
-        <small>{current.item.rule} · {current.events.length} recorded {current.events.length===1?"event":"events"}. Current access is unverified.</small>
-      </>}
+      }
+      {fix&&<div className="pr-plan">
+      <h3>{guide.title}</h3>
+      {live?<p>{rows.map(r=>r.source+" · "+r.traffic.join(", ")).join(" / ")}</p>:<p>{current.item.title} · {stamp(current.item.event_time)} · Current access is unverified.</p>}
       <div className="pr-place">{guide.location}</div>
       <ol>{guide.steps.map((s,i)=><li key={i}><div><b>{["Check first","Make the change","Verify"][i]}</b><p>{s}</p></div></li>)}</ol>
       <details className="pr-preview"><summary>{live?"Preview the fix":"What if this was already fixed?"}</summary>
         <p>{preview(group,groups)}</p><small>Estimate for the filtered list only. No OCI changes are made.</small></details>
-      <footer><button className="pr-primary" onClick={()=>setDiagram(!diagram)} aria-expanded={diagram}>
-        {diagram?"Hide diagram":"Show diagram & evidence"}</button>
+      <footer>
         <button className="ap-save" onClick={copy}>Copy fix plan</button>
         <small role="status">{copied}</small></footer>
       {copied&&copied!=="Copied"&&<textarea aria-label="Fix plan" readOnly rows={7} value={plan} onFocus={e=>e.target.select()}/>}
+      </div>}
     </article>
-    {diagram&&<Diagram key={current.key} entry={current} region={region} openResource={openResource} api={api} admin={admin}/>}
+    {!fix&&<Diagram key={current.key} entry={current} region={region} openResource={openResource} api={api} admin={admin}/>}
   </div>
 }
-function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
+function Panel({api,admin,resource,scope,path,region,openResource}){
   const [family,setFamily]=useState("");
   const [selected,choose]=useState(""),[query,filter]=useState(""),[kind,setKind]=useState(""),[onlySaved,showSaved]=useState(false);
-  const [place,setPlace]=useState(null),[rev,refresh]=useState(0),[,update]=useState(0);
+  const [place,setPlace]=useState(null),[rev,refresh]=useState(0),[bookmarkVersion,update]=useState(0);
   const [audit,setAudit]=useState({items:[],loading:true}),[request,load]=useState({});
   const scopes=useRead(api,admin?"dependencies?exposure=scopes&refresh="+rev:null);
   useEffect(()=>{
@@ -286,6 +317,7 @@ function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
   const graph=useInventory(api,admin&&area&&compartment&&(resource||place||!audit.loading||audit.items.length)?
     "dependencies?"+new URLSearchParams({region:area,scope:compartment,exposure:"tree",refresh:rev}):null);
   const nodes=graph.data?.nodes||[];
+  const byId=useMemo(()=>new Map(nodes.map(n=>[n.id,n])),[graph.data]);
   const scopesList=useMemo(()=>options?[...options.scopes].sort((a,b)=>a.path.localeCompare(b.path)):
     [...new Set(audit.items.map(x=>x.compartment_id).filter(Boolean))].map(id=>({id,path:id})),[options,audit.items]);
   const names=new Map(scopesList.map(c=>[c.id,c.path]));
@@ -295,20 +327,25 @@ function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
     const records=audit.items.filter(x=>(!area||x.region===area)&&(!compartment||included.has(x.compartment_id)||resource&&resourceId(x)===resource.id));
     return combinePaths(publicPaths(nodes,resource),auditPaths(records,nodes,resource));
   },[graph.data,resource,area,included,audit.items,compartment]);
-  const types=[...new Set(all.flatMap(resourceTypes).concat(kind||[]))].sort();
-  const matches=all.filter(x=>(!onlySaved||bookmarks.has(x.key))&&(!kind||resourceTypes(x).includes(kind))
-    &&[query,search].every(q=>!q||[x.kind,x.target,x.source,...x.traffic,x.rule?.name,x.rule?.compartment,
+  const types=useMemo(()=>[...new Set(all.flatMap(resourceTypes).concat(kind||[]))].sort(),[all,kind]);
+  const needle=query.trim().toLowerCase();
+  const matches=useMemo(()=>all.filter(x=>(!onlySaved||bookmarks.has(x.key))&&(!kind||resourceTypes(x).includes(kind))
+    &&(!needle||[x.kind,x.target,x.source,...x.traffic,x.rule?.name,x.rule?.id,x.rule?.compartment,
       ...x.events.flatMap(e=>[e.title,e.region,e.compartment_id,e.resource_id,incidentActor(e)]),
-      ...x.routes.flat().map(n=>n.name)].join(" ").toLowerCase().includes(q.toLowerCase().trim())));
-  const rows=matches.filter(x=>!family||x.kind===family);
-  const groups=reviewGroups(rows);
+      ...x.routes.flat().flatMap(n=>[n.name,n.id])].join(" ").toLowerCase().includes(needle))),[all,onlySaved,kind,needle,bookmarkVersion]);
+  const rows=useMemo(()=>matches.filter(x=>!family||x.kind===family),[matches,family]);
+  const groups=useMemo(()=>reviewGroups(rows),[rows]);
   const current=rows.find(x=>x.key===selected)||groups[0]?.rows[0];
   const active=groups.find(g=>g.rows.includes(current));
+  function openPath(id){
+    const node=byId.get(id)||{id,name:active.name,type:resourceTypes(current)[0],compartment:current.item?.compartment_id};
+    openResource(id,resourceFromPath(id,node,current.item?.region||area,names));
+  }
   function move(value){setPlace({region:area,scope:compartment,...value});choose("");filter("");setKind("");showSaved(false);setFamily("")}
   const ready=graph.loading||scopes.loading||audit.loading;
   return <section className="ap">
     <div className="ap-heading"><h2>Attack Paths (Beta)</h2>
-      <button className="ap-save" onClick={()=>{refresh(v=>v+1);load({});choose("")}}>↻ Refresh</button></div>
+      <button className="ap-save" onClick={()=>{recentInventory.delete(api);refresh(v=>v+1);load({});choose("")}}>↻ Refresh</button></div>
     <div className="ap-tools">
       {!resource&&<>
         <SearchPicker label="Region" value={area} onPick={region=>move({region})}
@@ -327,7 +364,8 @@ function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
       <button key={k} aria-pressed={family===k} onClick={()=>{setFamily(k);choose("")}}>{k||"All paths"} <b>{k?matches.filter(r=>r.kind===k).length:matches.length}</b></button>)}</div>
     <small>{rows.length} {rows.length===1?"path":"paths"} · {groups.length} {groups.length===1?"review":"reviews"}{graph.data&&" · "+graph.data.done+" of "+graph.data.total+" compartments checked"}
       {(ready||graph.error||audit.error||scopes.error||graph.data?.warnings?.length>0)&&" · Partial results"}
-      {graph.loading&&" · Checking network rules…"}{audit.next&&" · More events available"}{!admin&&" · Based on loaded Audit events"}</small>
+      {graph.loading&&" · Checking network rules…"}{graph.reused&&" · Recent inventory"}{audit.next&&" · More events available"}{!admin&&" · Based on loaded Audit events"}</small>
+    {ready&&<progress className="ap-progress" aria-label="Loading path inventory" max={graph.data?.total||1} value={graph.data?.done}/>}
     {[audit.error,graph.error,scopes.error,...(graph.data?.warnings||[]).slice(0,3)].filter(Boolean).map((v,i)=><p className="ap-warn" key={i}>{v}</p>)}
     {graph.data?.warnings.length>3&&<small>{graph.data.warnings.length-3} additional coverage warnings</small>}
     <div className="ap-layout">
@@ -343,8 +381,9 @@ function Panel({api,admin,resource,scope,path,region,openResource,search=""}){
       {current?<Review key={JSON.stringify([active.key,area,compartment,rev,active.rows.map(r=>r.key)])}
         group={active} groups={groups} current={current} choose={choose} region={current.item?.region||area}
         scope={names.get(current.rule?.compartment||current.item?.compartment_id)} observed={graph.data?.at}
-        openResource={openResource} update={update} api={api} admin={admin}/>:
-      <div className="ap-empty">{ready?"Loading paths…":onlySaved?"No saved paths match these filters.":"No matching paths in the available evidence. Try another filter or load older events."}</div>}
+        openResource={openResource&&openPath} update={update} api={api} admin={admin}/>:
+      <div className="ap-empty" role="status">{ready?<><strong>Loading inventory</strong><p>{graph.data?graph.data.done+" of "+graph.data.total+" compartments checked":"Reading scope and audit history…"}</p><small>Results appear as each batch arrives. Choose a smaller compartment for a quicker review.</small></>:onlySaved?"No saved paths match these filters.":"No matching paths in the available evidence. Try another filter or load older events."}
+      {(family||kind||onlySaved||query)&&<button className="ap-save" onClick={()=>{setFamily("");setKind("");showSaved(false);filter("");choose("")}}>Clear filters</button>}</div>}
     </div>
     <small>{graph.data&&"Inventory read "+stamp(graph.data.at)+" · "}Saved paths last until reload.</small>
   </section>

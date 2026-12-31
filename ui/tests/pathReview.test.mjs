@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reviewGroups,preview,handoff} from "../src/pathReview.mjs";
+import {reviewGroups,preview,handoff,resourceFromPath,mergePathFindings} from "../src/pathReview.mjs";
+import {loadExactResource} from "../src/data.js";
 import {auditPaths,combinePaths} from "../src/intelligence.mjs";
 
 function setting(id,source) {
@@ -18,6 +19,38 @@ test("combine reviews only for matching control IDs, with impact limited to visi
   assert.ok(!copy.includes("second"));
   const one=reviewGroups(rows.slice(0,1));
   assert.match(preview(one[0],one),/1 of 1/);
+});
+
+test("open a group by OCID even with no findings, and never attach another resource's findings",()=>{
+  const id="ocid1.networksecuritygroup.oc1.iad.test";
+  const node={id,type:"Network security group",name:"Example group",compartment:"c1"};
+  const row=resourceFromPath(id,node,"test-region",new Map([["c1","/Example"]]));
+  assert.equal(row.compartment_path,"/Example");
+  assert.equal(row.resource_type,node.type);
+  assert.equal(resourceFromPath("unrelated",node,"",new Map()),null);
+  const withRows=rows=>mergePathFindings(row,{parts:{findings:{rows}},failures:{}});
+  assert.equal(withRows([]).id,id);
+  assert.equal(withRows([]).findingsIncomplete,false);
+  assert.equal(withRows([{resource_id:"other"}]).findings.length,0);
+  assert.equal(withRows([{resource_id:"other"}]).findingsIncomplete,true);
+  assert.equal(withRows([{resource_id:id}]).findings.length,1);
+});
+
+test("opening Resource 360 from the diagram only fetches exact findings",async t=>{
+  const id="ocid1.networksecuritygroup.oc1.iad.example", requests=[];
+  const before=globalThis.window;
+  globalThis.window={location:{href:"https://example.test/admin/"}};
+  t.after(()=>{if(before===undefined)delete globalThis.window;else globalThis.window=before});
+  t.mock.method(globalThis,"fetch",async url=>{
+    requests.push(new URL(url).searchParams);
+    return Response.json({current:[],rules:{},manual:{},next:null});
+  });
+  let result;
+  await loadExactResource(id,7,new AbortController().signal,x=>{result=x},true);
+  assert.deepEqual(result.failures,{});
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].get("part"),"findings");
+  assert.equal(requests[0].get("resource"),id);
 });
 
 test("audit evidence stays distinct from current rules and never claims a projected reduction",()=>{

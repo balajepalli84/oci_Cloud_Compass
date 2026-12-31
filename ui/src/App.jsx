@@ -1,5 +1,5 @@
 import ScanFailureBanner from "./ScanFailureBanner.jsx";
-import {AttackPaths} from "./Intelligence.jsx";
+import {AttackPaths,usePathDetail} from "./Intelligence.jsx";
 import DependencyMap from "./DependencyMap.jsx";
 import {demoResources,drill} from "./dependencies.js";
 import ResizableTable from "./ResizableTable.jsx";
@@ -830,14 +830,14 @@ function ResourcePanel({r,view,demo,loadHistory,scope,path}) {
 }
 
 
-function ResourceDrawer({ r:original, resources, trackers, demo, allowMap, onClose, openFinding, onTrackerChanged, loadHistory, changeOverrides }) {
+function ResourceDrawer({ r:original, days, resources, trackers, demo, allowMap, onClose, openFinding, onTrackerChanged, loadHistory, changeOverrides }) {
   const [trail,setTrail]=useState(()=>demo&&location.hash==="#drill"&&original.id==="sub"
     ? [original,demoResources().find(n=>n.id==="api")] : [original]);
   const [view,setView]=useState(()=>demo&&original.id==="sub"&&["#dependencies","#drill"].includes(location.hash)?"Dependencies":"Overview");
   const focus=trail.at(-1);
-  const r=focus.id===original.id?original:resources.find(item=>item.id===focus.id)||focus;
+  const r=usePathDetail(focus.id===original.id?original:focus.fromPath?focus:resources.find(item=>item.id===focus.id)||focus,days,loadExactResource);
   const tracker=trackers?.[r.id];
-  const scope=original.compartment_id||original.findings[0]?.compartment_id||
+  const scope=r.compartment_id||original.compartment_id||original.findings[0]?.compartment_id||
     original.changes[0]?.resource?.compartment_id||original.activity[0]?.resource?.compartment_id;
   const choose=node=>setTrail(current=>drill(current,{...node,resource_type:node.type,
     region:original.region,compartment_path:node.type==="Referenced resource"?"":original.compartment_path,
@@ -868,7 +868,8 @@ function ResourceDrawer({ r:original, resources, trackers, demo, allowMap, onClo
           <button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}
       </div></div>
       {["Activity","Configuration","Cost"].includes(view)?<ResourcePanel key={r.id+view} r={r} view={view} demo={demo} loadHistory={loadHistory} scope={scope} path={original.compartment_path}/>:
-      allowMap&&!demo&&view==="Attack Paths (Beta)"?<AttackPaths key={r.id} api={adminApi} admin resource={r} region={original.region} scope={scope} path={original.compartment_path}/>:
+      allowMap&&!demo&&view==="Attack Paths (Beta)"?<AttackPaths key={r.id} api={adminApi} admin resource={r} region={original.region} scope={scope} path={r.compartment_path}
+        openResource={(id,row)=>{if(row&&id!==r.id)setTrail(old=>drill(old,row));setView("Overview")}}/>:
       allowMap&&view==="Dependencies"?<DependencyMap api={adminApi} resource={r} scope={scope} path={original.compartment_path}
         region={original.region} demo={demo} choose={choose} details={()=>setView("Overview")}/>:<>
       {view==="Timeline"&&<section aria-label="Resource timeline">
@@ -887,7 +888,8 @@ function ResourceDrawer({ r:original, resources, trackers, demo, allowMap, onClo
                 <button className="btn ghost" onClick={() => openFinding(f, "suppress")}>Suppress</button>}
             </div></td>
           </tr>))}</tbody></ResizableTable>
-      ) : <div className="mute">{r.findingsIncomplete ? "Findings for this resource are still incomplete." : "No findings in the loaded period."}</div>}
+      ) : <div className="mute">{r.pathStatus || (r.findingsIncomplete ? "Findings for this resource are still incomplete." : "No findings in the loaded period.")}</div>}
+      {r.retryPath&&<button className="btn ghost sm" onClick={r.retryPath}>Retry findings</button>}
 
       </>}
       </>}
@@ -1773,7 +1775,7 @@ export default function App() {
     scopedIds ? scopedIds.has(r.id) : (!r.findings.length || r.findings.some((f) => f.status !== "SUPPRESSED")))
     .map((r) => ({ ...r, findings: r.findings.filter((f) => (f.status === "SUPPRESSED") === suppressedFindingsOnly),
       ...(suppressedFindingsOnly ? { worst: r.findings.filter((f) => f.status === "SUPPRESSED").reduce((worst, f) => Math.max(worst, SEV[f.severity] ?? 0), -1) } : {}) }));
-  const resourceForDrawer = resource && (tab === "resources"
+  const resourceForDrawer = resource?.fromPath ? resource : resource && (tab === "resources"
     ? scopedResources.find((row) => row.id === resource.id)
     : m.resources.find((row) => row.id === resource.id)) || resource;
   const manualOnly = tab==="findings" && suppressedFindingsOnly && canLoadFindingByKey();
@@ -1947,7 +1949,8 @@ export default function App() {
     {inFleet ? <Fleet api={adminApi} Drawer={Drawer}/> : tab==="advisor" ? <main><CloudAdvisor api={adminApi} Drawer={Drawer} Table={DataTable} savedView={savedView} search={q}
       ResourceTimeline={ResourceTimeline} indexed={supportsIndexedHistory()} changeOverrides={changeOverrides} onActivity={setAct}
       onChange={setChange} onResource={openResourceById} trackers={trackers} onTrackerChanged={trackerChanged}/></main> : tab==="privileged" ? <main><PrivilegedAccess ResourceTimeline={ResourceTimeline} changeOverrides={changeOverrides} searchFilters={searchFilters} savedView={savedView} linkedId={target.get("profile") || (target.has("access-event") ? "audit-"+target.get("access-event").split("/").pop() : "")} initialStatus={accessStatus} api={adminApi} Table={DataTable} Drawer={Drawer} search={q} onClearSearch={()=>setQ("")}/></main>
-      : tab==="investigations" && live && adminSettings()?.enabled ? <main><AttackPaths api={adminApi} admin={administrator} search={q} openResource={openResourceById}/></main>
+      : tab==="investigations" && live && adminSettings()?.enabled ? <main><AttackPaths api={adminApi} admin={administrator}
+        openResource={(id,row)=>{if(row&&row.id===id){closeAll();setResource(row)}else openResourceById(id)}}/></main>
       : tab==="anomalies" ? <main><AnomalyActivity searchFilters={searchFilters} savedView={savedView} api={adminApi} Table={DataTable} Drawer={Drawer} search={q}/></main>
       : inFinOps ? <main><FinOps savedKey={target.has("cost")?null:savedView?.key} endpoint={finopsTabEndpoint()} /></main> : <main className={inTimeline ? "timeline-main" : undefined}>
       {tab !== "timeline" && <div className="category-bar"><label>Category <select aria-label="Category" value={category} onChange={(e) => { closeAll(); setCategory(e.target.value); }}>
@@ -2029,7 +2032,7 @@ export default function App() {
     {finding && <FindingDrawer key={finding.key} initialAction={finding.initialAction} f={{ ...(m.findings.find((row) => row.key === finding.key) || finding), tracker: trackers?.[finding.resource_id] }} onClose={() => setFinding(null)} showScanEvidence={live && adminSettings()?.enabled} showScanTimeline={live && adminSettings()?.enabled && canLoadFindingByKey()}
       onChanged={(k, item) => { setSupp((x) => ({ ...x, [k]: item })); setFinding((cur) => (cur && cur.key === k ? manual(cur, item) : cur)); }}
       onTrackerChanged={trackers && trackerChanged} onRefresh={refreshFindings} />}
-    {resource && <ResourceDrawer key={resource.id} r={resourceForDrawer} resources={m.resources} trackers={trackers}
+    {resource && <ResourceDrawer key={resource.id} r={resourceForDrawer} days={days} resources={m.resources} trackers={trackers}
       demo={lastSrc?.src==="demo"} allowMap={administrator||Boolean(lastSrc?.src==="demo"&&resourceForDrawer.uses)} onClose={() => setResource(null)}
       loadHistory={live && supportsIndexedHistory()} changeOverrides={changeOverrides}
       openFinding={(f, initialAction) => { setResource(null); setFinding({ ...f, initialAction }); }} onTrackerChanged={trackers && trackerChanged} />}

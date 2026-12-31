@@ -1,5 +1,20 @@
 import {resourceId, incidentName} from "./intelligence.mjs";
 
+export function resourceFromPath(id, node, region, names) {
+  if (!id || node?.id !== id) return null;
+  return {id, name:node.name || id, resource_type:node.type || "Resource", region,
+    compartment_id:node.compartment, compartment_path:names.get(node.compartment) || "",
+    findings:[], changes:[], activity:[], findingsIncomplete:true, fromPath:true};
+}
+
+export function mergePathFindings(resource, result) {
+  const rows=result.parts.findings.rows;
+  const findings=rows.filter(row=>row.resource_id===resource.id);
+  const incomplete=!!result.failures.findings || findings.length!==rows.length;
+  return {...resource, findings, findingsIncomplete:incomplete,
+    pathStatus:incomplete?"Some findings could not be loaded. Try again.":""};
+}
+
 const guides = {
   network: ["Restrict public ingress", "Networking → Security Lists or Network Security Groups",
     "Confirm which clients need access. Record the current rules and keep a separate management connection available.",

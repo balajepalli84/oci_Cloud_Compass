@@ -424,10 +424,10 @@ export function canLoadFindingByKey() {
   return Boolean(health.current_findings);
 }
 
-export async function loadExactResource(id, days, signal, onProgress) {
+export async function loadExactResource(id, days, signal, onProgress, findingsOnly=false) {
   const params = {days: days || "all"};
   const parts = {findings:{rows:[],meta:{days,rules:{}}}, changes:[], activity:[]};
-  const pending = new Set(Object.keys(parts));
+  const pending = new Set(findingsOnly ? ["findings"] : Object.keys(parts));
   const failures = {};
   function publish() {
     if (!signal.aborted) onProgress?.({parts:{...parts},pending:[...pending],failures:{...failures}});
