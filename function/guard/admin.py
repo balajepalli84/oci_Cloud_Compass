@@ -671,7 +671,7 @@ def _serve(svc, method: str, url: str, headers: dict | None = None, body: bytes 
         reader = getattr(svc, "v3_reader", None)
         if route == "resource-snapshot":
             return _j(*resource_snapshot(reader, params))
-        return _j(*dependencies(svc.ctx, params, reader))
+        return _j(*dependencies(svc.ctx, params, reader, user))
     if route.startswith("fleet-"):
         if method != "GET" or _headers(headers).get("x-compass-role") != "administrator":
             return _j(403, {"error": "Central administrator access required."})

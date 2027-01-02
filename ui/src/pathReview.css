@@ -188,3 +188,8 @@
   .ap .ev-diff div {max-height:none;overflow:visible}
   .ap .ev-panel dl div,.ap .ap-pair {break-inside:avoid}
 }
+
+.ap .inventory-stamp {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:8px 0;color:#4a627d;font-size:12px}
+.ap .inventory-stamp b {padding:4px 9px;background:#edf3fa;border-radius:7px;color:#254870}
+.ap .ap-check strong[data-status=STALE] {color:#8f5208}
+.ap .ap-check strong[data-status=UNVERIFIED] {color:#526888}

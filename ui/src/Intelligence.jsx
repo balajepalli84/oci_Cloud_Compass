@@ -93,7 +93,7 @@ function Node({name,type,id,icon,tone,inspect}){
   </button>
 }
 const checks=new Map();
-function Reachability({api,region,vnic,traffic}){
+function Reachability({api,region,vnic,traffic,observed}){
   const options=probes(traffic);
   const [choice,setChoice]=useState("");
   const flow=options.includes(choice)?choice:options[0];
@@ -105,7 +105,7 @@ function Reachability({api,region,vnic,traffic}){
     const timer=setTimeout(async()=>{
       try{
         const response=await api("GET","path-check?"+new URLSearchParams({region,job:result.job}));
-        checks.set(key,response);
+        checks.set(key,{...response,received:new Date().toISOString()});
       }catch(e){checks.set(key,{error:e.message,job:result.job})}
       update(i=>i+1);
     },8000);
@@ -119,21 +119,23 @@ function Reachability({api,region,vnic,traffic}){
     checks.set(key,{status:"STARTING"});update(i=>i+1);
     try{
       const response=await api("POST","path-check",{region,vnic,protocol,port:+port});
-      checks.set(key,response);
+      checks.set(key,{...response,received:new Date().toISOString()});
     }catch(e){checks.set(key,{error:e.message})}
     update(i=>i+1);
   }
   if(!options.length)return null;
   const busy=["PENDING","STARTING"].includes(result?.status);
-  const labels={REACHABLE:"Route allowed",UNREACHABLE:"Route blocked",INDETERMINATE:"Inconclusive",PRIVATE:"No primary public IP"};
+  const outdated=result?.received&&Date.parse(observed)>Date.parse(result.received);
+  const labels={REACHABLE:"Modeled · Allowed",UNREACHABLE:"Modeled · Blocked",INDETERMINATE:"Inconclusive",PRIVATE:"No primary public IP"};
   return <section className="ap-check">
     {options.length>1?<SearchPicker label="Protocol and port" options={options.map(pickerOption)} value={flow} onPick={setChoice}/>:<small>{flow}</small>}
     <button disabled={busy} onClick={run}>{busy?"Analyzing…":result?.error?"Retry":result?"Check again":"Check reachability"}</button>
     <div aria-live="polite">
-      {result&&<strong data-status={result.status}>{labels[result.status]||(!busy&&"Unverified")}</strong>}
+      {!busy&&<strong data-status={outdated?"STALE":result?.status||"UNVERIFIED"}>{outdated?"Stale · Newer inventory available":labels[result?.status]||"Unverified"}</strong>}
+      {!busy&&result?.received&&<small>OCI model result · {stamp(result.received)}</small>}
       {busy&&<small>OCI analysis can take several minutes.</small>}
       {(result?.message||result?.error)&&<small>{result.error||result.message}</small>}
-      {result?.paths?.map((p,i)=><details key={i}><summary>Route {i+1} · {labels[p.status]||"Inconclusive"}</summary>
+      {!outdated&&result?.paths?.map((p,i)=><details key={i}><summary>Route {i+1} · {labels[p.status]||"Inconclusive"}</summary>
         {p.steps.map((step,j)=><small key={j}>{step.kind} · {step.actions.join(", ")||"Unknown"}</small>)}
       </details>)}
     </div>
@@ -174,16 +176,25 @@ function useInventory(api,base){
     const controller=new AbortController(),index=new Map((stale?[]:cached?.nodes||[]).map(n=>[n.id,n])),warnings=new Set(stale?[]:cached?.warnings||[]);
     const read=async()=>{
       let offset=cached?.next??0;
+      let oldest=cached&&!stale?last.time:Date.now(),reused=!!cached&&!stale;
+      const reuse=!stale&&new URLSearchParams(base.split("?")[1]).get("refresh")==="0";
       do{
-        const data=await api("GET",base+"&offset="+offset,null,controller.signal);
+        const data=await api("GET",base+"&offset="+offset+(reuse?"&reuse=1":""),null,controller.signal);
         if(controller.signal.aborted)return;
+        if(data.cached){
+          oldest=Math.min(oldest,Date.now()-(data.ageMs||0));
+          reused=true;
+        }
         for(const w of data.warnings||[])warnings.add(w);
-        const nodes=mergeNodes(index,(data.nodes||[]).map(n=>({...n,inventoryAt:data.at})));
+        const nodes=mergeNodes(index,(data.nodes||[]).map(n=>({...n,inventoryAt:n.inventoryAt||data.at})));
         if(data.next!=null&&data.next<=offset)throw Error("Invalid inventory continuation.");
         offset=data.next;
         const view={...data,nodes,warnings:[...warnings]};
-        if(!stale||offset==null)recentInventory.set(api,{base:cacheKey,time:Date.now(),data:view});
-        if(!stale||offset==null)set({base,data:view,loading:offset!=null});
+        if(!stale||offset==null){
+          if(warnings.size)recentInventory.delete(api);
+          else recentInventory.set(api,{base:cacheKey,time:oldest,data:view});
+        }
+        if(!stale||offset==null)set({base,data:view,loading:offset!=null,reused});
       }while(offset!=null&&!controller.signal.aborted);
     };
     read().catch(e=>{if(!controller.signal.aborted){recentInventory.delete(api);set(prev=>({...(prev.base===base?prev:{}),base,error:e.message,loading:false}))}});
@@ -226,7 +237,7 @@ function Diagram({entry:x,region,openResource,api,admin}){
               <Node {...n} inspect={inspect} tone={n.type==="Subnet"?"blue":n.type==="VNIC"?"teal":"purple"}
                 icon={({Subnet:"subnet",VNIC:"nic","Load balancer":"balancer"})[n.type]||"compute"}/>
             </React.Fragment>)}
-            {admin&&x.live&&x.source==='0.0.0.0/0'&&route.some(n=>n.type==='VNIC')&&<Reachability key={route.find(n=>n.type==='VNIC').id} vnic={route.find(n=>n.type==='VNIC').id} traffic={x.traffic} region={region} api={api}/>}
+            {admin&&x.live&&x.source==='0.0.0.0/0'&&route.some(n=>n.type==='VNIC')&&<Reachability observed={x.rule?.inventoryAt} key={route.find(n=>n.type==='VNIC').id} vnic={route.find(n=>n.type==='VNIC').id} traffic={x.traffic} region={region} api={api}/>}
           </div>)}
         </div>
         {more&&<div className="ap-pages"><button disabled={!page} onClick={()=>turn(page-1)}>← Previous</button>
@@ -500,7 +511,10 @@ function Panel({api,admin,resource,scope,path,region,openResource}){
       <button key={k} aria-pressed={family===k} onClick={()=>{setFamily(k);choose("")}}>{k||"All paths"} <b>{k?matches.filter(r=>r.kind===k).length:matches.length}</b></button>)}</div>
     <small>{rows.length} {rows.length===1?"path":"paths"} · {groups.length} {groups.length===1?"review":"reviews"}{graph.data&&" · "+graph.data.done+" of "+graph.data.total+" compartments checked"}
       {(ready||graph.error||audit.error||scopes.error||graph.data?.warnings?.length>0)&&" · Partial results"}
-      {graph.loading&&" · Checking network rules…"}{graph.stale?" · Previous inventory shown":graph.reused&&" · Recent inventory"}{audit.next&&" · More events available"}{!admin&&" · Based on loaded Audit events"}</small>
+      {graph.loading&&" · Checking network rules…"}{graph.stale?" · Previous inventory shown":graph.reused&&" · Cached inventory"}{audit.next&&" · More events available"}{!admin&&" · Based on loaded Audit events"}</small>
+    {graph.data&&<div className="inventory-stamp" role="status"><b>{graph.stale?"Previous inventory":graph.loading?"Loading inventory":graph.reused?"Cached inventory":"Inventory"}</b>
+      <span>Latest batch · {stamp(graph.data.at)}</span>
+      <span>{graph.stale&&graph.loading?"Refreshing in background":graph.error?"Refresh incomplete":"Dependencies show configuration only"}</span></div>}
     {ready&&<progress className="ap-progress" aria-label="Loading path inventory" max={graph.data?.total||1} value={graph.data?.done}/>}
     {[audit.error,graph.error,scopes.error,...(graph.data?.warnings||[]).slice(0,3)].filter(Boolean).map((v,i)=><p className="ap-warn" key={i}>{v}</p>)}
     {graph.data?.warnings.length>3&&<small>{graph.data.warnings.length-3} additional coverage warnings</small>}
@@ -521,7 +535,7 @@ function Panel({api,admin,resource,scope,path,region,openResource}){
       <div className="ap-empty" role="status">{ready?<><strong>Loading inventory</strong><p>{graph.data?graph.data.done+" of "+graph.data.total+" compartments checked":"Reading scope and audit history…"}</p><small>Results appear as each batch arrives. Choose a smaller compartment for a quicker review.</small></>:onlySaved?"No saved paths match these filters.":"No matching paths in the available evidence. Try another filter or load older events."}
       {(family||kind||onlySaved||query)&&<button className="ap-save" onClick={()=>{setFamily("");setKind("");showSaved(false);filter("");choose("")}}>Clear filters</button>}</div>}
     </div>
-    <small>{graph.data&&"Inventory last refreshed "+stamp(graph.data.at)+" · "}Bookmarks clear on reload.</small>
+    <small>Bookmarks clear on reload.</small>
   </section>
 }
 export class AttackPaths extends React.Component {

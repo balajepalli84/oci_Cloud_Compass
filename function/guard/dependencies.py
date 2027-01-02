@@ -289,7 +289,65 @@ def _tree_page(ctx, tree, region, scope, offset):
                               for warning in result["warnings"]]}
 
 
-def dependencies(ctx, params, reader=None):
+# Short-lived response cache for already-authorized inventory reads. No disk copies.
+from collections import OrderedDict
+from threading import Lock
+from time import monotonic
+import json
+
+_inventory_lock = Lock()
+_inventory_pages = OrderedDict()
+_PAGE_TTL = 120
+_CACHE_BYTES = 16 * 1024 * 1024
+_RESPONSE_BYTES = 1024 * 1024
+
+
+def _inventory_response(ctx, tree, region, scope, params, principal):
+    offset = params.get("offset", "0")
+    if not principal or principal.startswith("unknown ") or not offset.isdecimal() or len(offset) > 8:
+        return _tree_page(ctx, tree, region, scope, offset)
+    start = int(offset)
+    scopes = [scope] + sorted(tree.subtree(scope) - {scope})
+    if start >= len(scopes) or start % 4:
+        return _tree_page(ctx, tree, region, scope, offset)
+    # Invalidate after compartment membership or path changes, even within the TTL.
+    import hashlib
+    fingerprint = hashlib.sha256(json.dumps([(cid, tree.by_id[cid].path) for cid in scopes]).encode()).digest()
+    prefix = (principal, tree.root_id, region, scope, fingerprint)
+    now = monotonic()
+    pages = []
+    used = 0
+    with _inventory_lock:
+        for key in list(_inventory_pages):
+            if now - _inventory_pages[key][0] >= _PAGE_TTL:
+                del _inventory_pages[key]
+        if params.get("reuse") == "1":
+            for cursor in range(start, len(scopes), 4):
+                hit = _inventory_pages.get((prefix, cursor))
+                if not hit or used + len(hit[1]) > _RESPONSE_BYTES:
+                    break
+                used += len(hit[1])
+                pages.append(hit)
+    if pages:
+        batches = [json.loads(raw) for _, raw in pages]
+        return 200, {**batches[-1], "cached": True,
+                     "ageMs": int(1000 * (now - min(t for t, _ in pages))),
+                     "nodes": [dict(node, inventoryAt=b["at"]) for b in batches for node in b["nodes"]]}
+    status, data = _tree_page(ctx, tree, region, scope, offset)
+    if status == 200:
+        raw = json.dumps(data, separators=(",", ":"), default=str).encode()
+        with _inventory_lock:
+            key = (prefix, start)
+            _inventory_pages.pop(key, None)
+            if not data.get("warnings") and len(raw) <= _RESPONSE_BYTES:
+                _inventory_pages[key] = (monotonic(), raw)
+                size = sum(len(v[1]) for v in _inventory_pages.values())
+                while size > _CACHE_BYTES or len(_inventory_pages) > 256:
+                    size -= len(_inventory_pages.popitem(last=False)[1][1])
+    return status, data
+
+
+def dependencies(ctx, params, reader=None, principal=None):
     if params.get("exposure") == "scopes":
         tree = CompartmentTree.load(ctx)
         return 200, {"regions": sorted(ctx.subscribed_regions()), "home": ctx.home_region,
@@ -302,7 +360,7 @@ def dependencies(ctx, params, reader=None):
     if scope not in tree.by_id:
         return 400, {"error": "Unable to identify the compartment for this resource."}
     if params.get("exposure") == "tree":
-        return _tree_page(ctx, tree, region, scope, params.get("offset", "0"))
+        return _inventory_response(ctx, tree, region, scope, params, principal)
     if params.get("exposure") == "1":
         return 200, _exposure(ctx, region, scope)
     return 200, _combine(_summary(ctx, region, scope), reader, region, scope)
